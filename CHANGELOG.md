@@ -76,7 +76,13 @@ the workspace share the same version.
 - `gildtext-compat-tests`: runs each test line through Yarn Spinner 0.10 (compiler and
   runtime) and through `gildtext-core`, and checks that both agree. Five deliberate
   differences, on inputs Yarn mishandles or rejects, are listed and checked too.
+- Standalone example binaries in `examples/` (`cargo run -p <name>`): `rich-text` (styles,
+  sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
+  (tooltips, links, cursors, `TagEvent` log), `typewriter` (`Reveal`), `string-tables` (RON
+  string tables with a fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent
+  interface and a Yarn dialogue sharing one language and one tooltip).
 - Example assets in `assets/`: tag sheets, DejaVu fonts (with their license), icons, Fluent
-  files and RON string tables in English and French, a Yarn Spinner dialogue and its string tables.
+  files and RON string tables in English and French, a Yarn Spinner dialogue and its string
+  tables.
 - CI workflow (format, Clippy, tests, asset check), `justfile` (`just ci` runs the same
   steps locally), pinned toolchain, README and MIT / Apache-2.0 licenses.

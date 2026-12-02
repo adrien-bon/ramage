@@ -1,0 +1,119 @@
+# Examples
+
+Each example is a standalone binary, a crate of its own in this folder. Run one from anywhere
+in the workspace:
+
+```sh
+cargo run -p <name>
+```
+
+All of them read the workspace's [`assets/`](../assets) folder (tag sheets, fonts, icons,
+string tables, Fluent files, Yarn dialogue), whatever directory they are started from. Bevy's
+`file_watcher` feature is on: edit an asset while an example runs and the texts follow,
+without recompiling.
+
+| Example | Text source | Shows |
+|---|---|---|
+| [`rich-text`](#rich-text) | Literal markup | Styles, sizes, icons, escaping, custom tags |
+| [`interactive`](#interactive) | Literal markup | Tooltips, links, cursors, tag events |
+| [`typewriter`](#typewriter) | Literal markup | Progressive reveal |
+| [`string-tables`](#string-tables) | RON string tables | Localization without Fluent |
+| [`fluent`](#fluent) | Fluent | Localized rich text, plurals |
+| [`yarn`](#yarn) | Yarn Spinner | Dialogue view |
+| [`fluent-yarn`](#fluent-yarn) | Fluent and Yarn Spinner | Both together, as in a game |
+
+## Plain markup
+
+### `rich-text`
+
+Rich text written in the code with `RichText::literal`, no localization. It shows:
+
+- styles (bold, underline, strikethrough, highlight, colors);
+- relative and nested sizes, and overlapping tags (`[b]bold [gold]bold gold[/b] gold[/gold]`);
+- inline icons, including a tile cut from an atlas, that follow the text size;
+- `escape` of an untrusted value (a player name containing `[b]`), and literal `\[`, `\\`;
+- two custom tags whose behavior is written in Rust and registered with
+  `register_tag_behavior`: `[pulse]` changes the alpha of the span, `[shake]` moves its glyphs
+  after layout, so the text is never laid out again.
+
+Try editing `assets/ui/tags.ron` (colors) or `assets/ui/tags_base.ron` (styles) while it runs.
+
+### `interactive`
+
+Interactive tags, whose behavior is data (`assets/ui/tags_base.ron`):
+
+- hover a `[term]` to get a tooltip, itself rich text, placed under the term's rectangles. A
+  term may hold an icon, or wrap over two lines and still have one tooltip;
+- click a `[link]`: the game decides what it does (here, a status line);
+- the cursor changes over terms and links;
+- the right panel lists every `TagEvent` (hover, unhover, click) as it happens.
+
+### `typewriter`
+
+`Reveal` displays a text character by character. Icons count as one character, `[pause=…/]`
+waits, and underlines and highlights grow with the text. A counter shows `RevealFinished`
+events.
+
+| Key | Action |
+|---|---|
+| `Space` | Show everything, or start over once finished |
+| `↑` / `↓` | Faster / slower |
+
+## Localization
+
+### `string-tables`
+
+The built-in resolver of the `strings-ron` feature: `RichText::key` looks up
+`assets/locales/{lang}/strings.ron`, `{name}` placeholders take the text's arguments (escaped).
+German has no table, so it falls back to English. The last line is a missing key, shown as the
+key itself.
+
+| Key | Action |
+|---|---|
+| `L` | Next language: English, French, German (falls back to English) |
+
+### `fluent`
+
+`gildtext-fluent`: the markup lives in `assets/locales/{lang}/ui.ftl`, Fluent inserts the
+arguments.
+
+- a player name with brackets is shown as written, and cannot inject tags;
+- plural rules come from Fluent (in French, 0 is singular);
+- a message attribute is read with the `message.attribute` key;
+- hovering a term shows the Fluent message `tooltip-<term>`, localized rich text too.
+
+| Key | Action |
+|---|---|
+| `L` | English / French |
+| `↑` / `↓` | Number of crates (plurals) |
+
+## Dialogue
+
+### `yarn`
+
+`gildtext-yarn` with `bevy_yarnspinner`: the dialogue `assets/dialogue/merchant.yarn` and its
+French string table. The dialogue box shows the speaker, the line revealed progressively
+(markup, icons and pauses included), and the options as clickable rich texts. Terms in the
+lines emit the usual `TagEvent`s, so the example adds tooltips above them.
+
+| Key | Action |
+|---|---|
+| `Space`, `Enter` or click | Show the whole line, then continue |
+| `1`, `2`, … or click | Choose an option |
+| `L` | English / French |
+| `R` | Start over |
+
+### `fluent-yarn`
+
+Both resolvers together, as in a game: a market board from Fluent and a merchant dialogue from
+Yarn share one tag sheet, one `Locale` and one tooltip. The tooltip of a term is the Fluent
+message `tooltip-<term>`, whether the term is on the board or in a dialogue line. It opens
+under the term in the upper half of the screen, above it in the lower half.
+
+| Key | Action |
+|---|---|
+| `L` | English / French, for the board and the dialogue at once |
+| `Space`, `Enter` or click | Continue the dialogue |
+| `1`, `2` | Choose an option |
+| `R` | Talk to the merchant again |
+| `↑` / `↓` | Crates of wheat (plurals) |

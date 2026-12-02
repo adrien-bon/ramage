@@ -1,0 +1,122 @@
+//! Typewriter effect with `Reveal`: text appears character by character, icons count as one
+//! character, `[pause=…/]` waits, underlines and highlights grow with the text.
+//!
+//! ```sh
+//! cargo run -p typewriter
+//! ```
+//!
+//! `Space`: show everything (skip), or start over once finished. `↑` / `↓`: speed.
+
+use bevy::{asset::AssetPlugin, prelude::*};
+use gildtext::prelude::*;
+
+fn main() {
+    App::new()
+        .add_plugins((
+            DefaultPlugins.set(AssetPlugin {
+                // The workspace's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                ..default()
+            }),
+            GildTextPlugin::default()
+                .tags("ui/tags.ron")
+                .fonts("ui/fonts.ron")
+                .icons("ui/icons.ron"),
+        ))
+        .add_systems(Startup, setup)
+        .add_systems(Update, (controls, show_status))
+        .add_observer(finished)
+        .run();
+}
+
+const STORY: &str = "Well…[pause=0.8/] the [term=iron_price]iron[/term] price rises[icon=iron/] \
+     again. [pause=0.4/]The army buys [u]every ingot[/u] it can find, and the \
+     [mark]northern roads[/mark] are closed.[pause=0.6/] Wheat[icon=wheat/] is next, \
+     they say. [pause=1.0/][b][gold]Buy now.[/gold][/b]";
+
+#[derive(Component)]
+struct Story;
+
+#[derive(Component)]
+struct Status;
+
+/// How many times the reveal finished.
+#[derive(Component, Default)]
+struct Finished(u32);
+
+fn setup(mut commands: Commands) {
+    commands.spawn(Camera2d);
+    commands
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(20),
+            padding: UiRect::all(px(32)),
+            width: px(760),
+            ..default()
+        })
+        .with_children(|parent| {
+            parent.spawn((
+                RichText::literal("[b]Typewriter[/b]"),
+                TextFont::from_font_size(28.0),
+            ));
+            parent.spawn((
+                Story,
+                RichText::literal(STORY),
+                TextFont::from_font_size(26.0),
+                Reveal::per_second(25.0),
+                Finished::default(),
+            ));
+            parent.spawn((
+                Status,
+                RichText::literal(""),
+                TextFont::from_font_size(18.0),
+                TextColor(Color::srgb(0.6, 0.6, 0.6)),
+            ));
+        });
+}
+
+fn controls(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut story: Single<(&mut Reveal, &mut RichText), With<Story>>,
+) {
+    let (reveal, text) = &mut *story;
+    if keys.just_pressed(KeyCode::Space) {
+        if reveal.is_finished() {
+            // New content restarts the reveal; marking the text changed is enough.
+            text.set_changed();
+        } else {
+            reveal.skip();
+        }
+    }
+    if keys.just_pressed(KeyCode::ArrowUp) {
+        reveal.speed = (reveal.speed * 1.5).min(400.0);
+    }
+    if keys.just_pressed(KeyCode::ArrowDown) {
+        reveal.speed = (reveal.speed / 1.5).max(2.0);
+    }
+}
+
+fn finished(event: On<RevealFinished>, mut counts: Query<&mut Finished>) {
+    if let Ok(mut count) = counts.get_mut(event.entity) {
+        count.0 += 1;
+    }
+}
+
+fn show_status(
+    story: Single<(&Reveal, &Finished), With<Story>>,
+    mut status: Single<&mut RichText, (With<Status>, Without<Story>)>,
+) {
+    let (reveal, finished) = *story;
+    let state = if reveal.is_finished() {
+        "finished: [b]Space[/b] to start over".to_owned()
+    } else {
+        format!("revealing ({} shown): [b]Space[/b] to skip", reveal.shown())
+    };
+    let text = RichText::literal(format!(
+        "{state}\n[b]↑[/b] [b]↓[/b] speed: {:.0} per second   RevealFinished × {}",
+        reveal.speed, finished.0
+    ));
+    if **status != text {
+        **status = text;
+    }
+}

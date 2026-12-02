@@ -1,0 +1,203 @@
+//! Rich text written in the code (`RichText::literal`), no localization: styles, fonts,
+//! sizes, colors, decorations, inline icons, escaping of untrusted values and custom tags.
+//!
+//! ```sh
+//! cargo run -p rich-text
+//! ```
+//!
+//! Every tag is defined in `assets/ui/tags_base.ron` and `assets/ui/tags.ron`, fonts in
+//! `assets/ui/fonts.ron`, icons in `assets/ui/icons.ron`. Edit them while the example runs:
+//! the text changes without recompiling.
+
+use bevy::{
+    asset::AssetPlugin,
+    ecs::change_detection::Tick,
+    prelude::*,
+    text::{ComputedTextBlock, PositionedGlyph, TextLayoutInfo},
+    ui::UiSystems,
+};
+use gildtext::{RichSpan, core::escape, prelude::*};
+
+fn main() {
+    App::new()
+        .add_plugins((
+            DefaultPlugins.set(AssetPlugin {
+                // The workspace's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                ..default()
+            }),
+            GildTextPlugin::default()
+                .tags("ui/tags.ron")
+                .fonts("ui/fonts.ron")
+                .icons("ui/icons.ron"),
+        ))
+        // Custom tags: `"pulse": Custom("pulse")` in the tag sheet, Rust behavior here.
+        .register_tag_behavior("pulse", |args| {
+            let speed = args.num("speed", 3.0);
+            Box::new(bsn! { Pulse { speed: {speed} } })
+        })
+        .register_tag_behavior("shake", |args| {
+            let amplitude = args.num("amp", 1.5);
+            Box::new(bsn! { Shake { amplitude: {amplitude} } })
+        })
+        .add_systems(Startup, setup)
+        .add_systems(Update, (pulse, track_shaking_texts))
+        .add_systems(PostUpdate, shake.after(UiSystems::PostLayout))
+        .run();
+}
+
+/// A name typed by a player: it may contain brackets.
+const PLAYER_NAME: &str = "[b]Mallory[/b] the \\ sly";
+
+fn setup(mut commands: Commands) {
+    commands.spawn(Camera2d);
+    let sections: Vec<(&str, String)> = vec![
+        (
+            "Styles",
+            "[b]Bold[/b], [u]underlined[/u], [s]struck[/s], [mark]highlighted[/mark], \
+             [gold]gold[/gold], [red]red[/red], [green]green[/green], and \
+             [b][u][gold]all at once[/gold][/u][/b]."
+                .into(),
+        ),
+        (
+            "Sizes",
+            "Sizes are relative: [small]small (0.8 em)[/small], normal, and nested \
+             [small]small [small]smaller[/small][/small]."
+                .into(),
+        ),
+        (
+            "Overlapping tags",
+            "Tags may overlap: [b]bold [gold]bold gold[/b] gold only[/gold].".into(),
+        ),
+        (
+            "Inline icons",
+            "Iron[icon=iron/], gold[icon=gold/] and wheat[icon=wheat/] (a tile cut from an \
+             atlas). Icons follow the text size: [small]small iron[icon=iron/][/small]."
+                .into(),
+        ),
+        (
+            "Escaping",
+            format!(
+                "Untrusted values are escaped before insertion: hello, {}! Literal brackets: \
+                 \\[b\\] and a backslash \\\\.",
+                escape(PLAYER_NAME)
+            ),
+        ),
+        (
+            "Custom tags",
+            "Behaviors written in Rust, used from data: [pulse speed=4]pulsing[/pulse] and \
+             [shake amp=2]shaking[/shake] text."
+                .into(),
+        ),
+    ];
+    commands
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(8),
+            padding: UiRect::all(px(24)),
+            // A definite width: Bevy 0.20.1 can measure a text one line short when its
+            // container only has a `max_width`.
+            width: px(820),
+            ..default()
+        })
+        .with_children(|parent| {
+            parent.spawn((
+                RichText::literal("[b]gildtext[/b]: rich text from data"),
+                TextFont::from_font_size(30.0),
+            ));
+            for (title, text) in sections {
+                parent.spawn((
+                    RichText::literal(format!("[small][gold]{}[/gold][/small]", escape(title))),
+                    TextFont::from_font_size(20.0),
+                    Node {
+                        margin: UiRect::top(px(6)),
+                        ..default()
+                    },
+                ));
+                parent.spawn((RichText::literal(text), TextFont::from_font_size(22.0)));
+            }
+            parent.spawn((
+                RichText::literal(
+                    "[small]Edit [u]assets/ui/tags.ron[/u] (colors) or \
+                     [u]assets/ui/tags_base.ron[/u] (styles) while this runs.[/small]",
+                ),
+                TextFont::from_font_size(22.0),
+                TextColor(Color::srgb(0.6, 0.6, 0.6)),
+                Node {
+                    margin: UiRect::top(px(10)),
+                    ..default()
+                },
+            ));
+        });
+}
+
+/// `[pulse]`: the span's alpha oscillates. Changing a color does not lay the text out again.
+#[derive(Component, Default, Clone)]
+struct Pulse {
+    speed: f32,
+}
+
+fn pulse(time: Res<Time>, mut spans: Query<(&Pulse, &mut TextColor)>) {
+    for (pulse, mut color) in &mut spans {
+        color
+            .0
+            .set_alpha(0.55 + 0.45 * (time.elapsed_secs() * pulse.speed).sin());
+    }
+}
+
+/// `[shake]`: the glyphs of the span jitter. Glyph positions are moved after the layout, so
+/// the text is never laid out again.
+#[derive(Component, Default, Clone)]
+struct Shake {
+    amplitude: f32,
+}
+
+/// Glyph positions of a text as laid out, and the tick of our last write (to tell our own
+/// writes apart from a new layout).
+#[derive(Component, Default)]
+struct GlyphOrigins(Vec<PositionedGlyph>, Option<Tick>);
+
+fn track_shaking_texts(
+    mut commands: Commands,
+    spans: Query<&RichSpan, Added<Shake>>,
+    tracked: Query<(), With<GlyphOrigins>>,
+) {
+    for span in &spans {
+        if !tracked.contains(span.root) {
+            commands.entity(span.root).insert(GlyphOrigins::default());
+        }
+    }
+}
+
+fn shake(
+    time: Res<Time>,
+    shaking: Query<&Shake>,
+    mut texts: Query<(&ComputedTextBlock, &mut TextLayoutInfo, &mut GlyphOrigins)>,
+) {
+    let t = time.elapsed_secs();
+    for (block, mut info, mut origins) in &mut texts {
+        if info.is_changed() && Some(info.last_changed()) != origins.1 {
+            origins.0 = info.glyphs.clone();
+        }
+        let amplitudes: Vec<f32> = block
+            .entities()
+            .iter()
+            .map(|e| shaking.get(e.entity).map_or(0.0, |s| s.amplitude))
+            .collect();
+        if origins.0.len() != info.glyphs.len() {
+            continue;
+        }
+        for (i, (glyph, origin)) in info.glyphs.iter_mut().zip(&origins.0).enumerate() {
+            let amplitude = amplitudes
+                .get(glyph.section_index as usize)
+                .copied()
+                .unwrap_or(0.0);
+            if amplitude > 0.0 {
+                let phase = t * 30.0 + i as f32 * 1.7;
+                glyph.position =
+                    origin.position + amplitude * Vec2::new(phase.sin(), (phase * 1.3).cos());
+            }
+        }
+        origins.1 = Some(info.last_changed());
+    }
+}

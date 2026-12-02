@@ -42,6 +42,22 @@ self-closing tag preceded by whitespace swallows one whitespace character after 
 `rises[icon=iron/] by` to keep it. Names and bare values only contain letters, digits and
 `_`: quote anything else (`[term="iron-price"]`).
 
+## Examples
+
+Each example is a standalone binary in [`examples/`](examples), run with
+`cargo run -p <name>`, presented in [`examples/README.md`](examples/README.md). They read
+the workspace's [`assets/`](assets): edit them while an example runs.
+
+| Example | Shows |
+|---|---|
+| `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, custom tags written in Rust |
+| `interactive` | Hovered terms with rich tooltips, links, cursors, every `TagEvent` |
+| `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
+| `string-tables` | RON string tables (`strings-ron` feature), language switch and fallback |
+| `fluent` | Fluent messages: arguments, plurals, attributes, localized tooltips |
+| `yarn` | Yarn Spinner dialogue view: speaker, reveal, options, terms in lines |
+| `fluent-yarn` | Both: a Fluent interface and a Yarn dialogue sharing one language and one tooltip |
+
 ## Validation
 
 ```sh

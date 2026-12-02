@@ -2932,6 +2932,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "fluent"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "gildtext",
+ "gildtext-fluent",
+]
+
+[[package]]
 name = "fluent-bundle"
 version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2964,6 +2973,17 @@ checksum = "54f0d287c53ffd184d04d8677f590f4ac5379785529e5e08b1c8083acdd5c198"
 dependencies = [
  "memchr",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fluent-yarn"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "bevy_yarnspinner",
+ "gildtext",
+ "gildtext-fluent",
+ "gildtext-yarn",
 ]
 
 [[package]]
@@ -3667,6 +3687,14 @@ dependencies = [
  "js-sys",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "interactive"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "gildtext",
 ]
 
 [[package]]
@@ -5326,6 +5354,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "rich-text"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "gildtext",
+]
+
+[[package]]
 name = "rodio"
 version = "0.22.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5696,6 +5732,14 @@ name = "strict-num"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
+
+[[package]]
+name = "string-tables"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "gildtext",
+]
 
 [[package]]
 name = "strsim"
@@ -6091,6 +6135,14 @@ name = "typewit"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "214ca0b2191785cbc06209b9ca1861e048e39b5ba33574b3cedd58363d5bb5f6"
+
+[[package]]
+name = "typewriter"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "gildtext",
+]
 
 [[package]]
 name = "unarray"
@@ -7250,6 +7302,16 @@ name = "xml-rs"
 version = "0.8.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
+
+[[package]]
+name = "yarn"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+ "bevy_yarnspinner",
+ "gildtext",
+ "gildtext-yarn",
+]
 
 [[package]]
 name = "yarnspinner"
