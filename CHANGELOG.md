@@ -11,8 +11,8 @@ the workspace share the same version.
 ### Added
 
 - Cargo workspace with six crates: `gildtext-core`, `gildtext`, `gildtext-fluent`,
-  `gildtext-yarn`, `gildtext-cli` and `gildtext-compat-tests`. `gildtext`, `gildtext-fluent`
-  and `gildtext-yarn` are placeholders for now.
+  `gildtext-yarn`, `gildtext-cli` and `gildtext-compat-tests`. `gildtext-fluent` and
+  `gildtext-yarn` are placeholders for now.
 - `gildtext-core`, with no Bevy dependency:
   - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) ported from Yarn Spinner's
     markup parser: opening, closing and self-closing tags, main values (`[term=iron_price]`),
@@ -29,6 +29,22 @@ the workspace share the same version.
   - `validate` module: checks of texts (unknown or unclosed tags, inline tags that are not
     self-closing, unknown icons), tag sheets and font sets, and tag signatures to compare
     translations.
+- `gildtext`, the Bevy plugin (no localization yet):
+  - `GildTextPlugin`, with `.tags()`, `.fonts()` and `.icons()`, and asset loaders for tag
+    sheets (`extends` included), font sets and icon sets (atlas tiles are cut into their own
+    images). Editing any of them on disk recomposes every text (Bevy's `file_watcher`
+    feature).
+  - `RichText` component (`RichText::literal`, `RichText::attributed`): the markup becomes
+    text spans and inline images, styled from the tag sheet (font variant or alias, color,
+    size in px, em or rem, underline, strikethrough, background) on top of the entity's own
+    `TextFont` and `TextColor`.
+  - `TagEvent` (hover, unhover, click) on wrapper tags, with the tag's value, properties,
+    spans and on-screen rectangles; inline images inside a tag count too. The window cursor
+    follows the tag's `cursor`.
+  - Custom tags: `register_tag_behavior` maps a `Custom("…")` tag to a BSN patch applied to
+    the spans it covers; self-closing custom tags are kept in `RichTextState::points`.
+  - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.
+- `pulse` custom tag in the example tag sheet.
 - `gildtext-cli`, providing the `gildtext check` command for CI: checks the tag sheet,
   fonts, icons and the files they reference, Fluent messages (select variants included) and
   Yarn Spinner string tables, then compares translations (missing keys, different behavior
