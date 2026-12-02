@@ -40,6 +40,9 @@ fn broken_fixture_is_reported() {
         "road-danger [fr]  ERROR  [term=bandits] missing (present in `en`)",
         "iron-price [fr]  ERROR  uses $reason, which `en` does not use",
         "only-english [fr]  WARN   missing in `fr`",
+        // String tables.
+        "locales/fr/strings.ron:2  hp [fr]  ERROR  unknown tag [blink]",
+        "hp [fr]  ERROR  uses $extra, which `en` does not use",
         "unclosed [en]  WARN   missing in `en`",
     ];
     // Compare with the column padding squeezed.

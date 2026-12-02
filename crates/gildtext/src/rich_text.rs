@@ -6,7 +6,7 @@ use bevy::{
     text::{FontSource, RemSize},
 };
 use gildtext_core::{
-    Attribute, MarkedText, Segment,
+    ArgValue, Args, Attribute, MarkedText, Segment,
     assets::{self as data, Cursor, FontRef, Size, TagDef, TagSheet, parse_color},
 };
 
@@ -16,12 +16,17 @@ use crate::{
     behaviors::{TagArgs, TagBehaviors},
     events::{TagEvent, TagEventKind},
     geometry::{BlockQuery, span_rects},
+    localization::{Locale, Resolver},
 };
 
 /// Rich text: put it on a UI entity, it becomes a [`Text`] whose spans are built from the
 /// markup and the tag sheet.
 ///
 /// The entity's own [`TextFont`] and [`TextColor`] are the base style; tags apply on top.
+///
+/// The text is either written in the code ([`RichText::literal`]), looked up by key in the
+/// active language ([`RichText::key`], through the [`Resolver`]), or already parsed
+/// ([`RichText::attributed`]).
 ///
 /// ```no_run
 /// # use bevy::prelude::*;
@@ -44,6 +49,13 @@ pub struct RichText {
 pub enum RichTextSource {
     /// A string with markup, parsed by gildtext.
     Literal(String),
+    /// A localized string, resolved by the [`Resolver`] in the active language, then parsed.
+    Key {
+        /// Message key.
+        key: String,
+        /// Arguments; string values are escaped before resolution, so they cannot inject tags.
+        args: Args,
+    },
     /// A text already parsed elsewhere (Yarn Spinner lines).
     Attributed(MarkedText),
 }
@@ -53,6 +65,37 @@ impl RichText {
     pub fn literal(text: impl Into<String>) -> Self {
         Self {
             source: RichTextSource::Literal(text.into()),
+        }
+    }
+
+    /// A localized string, looked up by key in the active language. Add arguments with
+    /// [`RichText::arg`]:
+    ///
+    /// ```
+    /// # use gildtext::RichText;
+    /// let text = RichText::key("greeting").arg("name", "Ada").arg("gold", 42);
+    /// ```
+    pub fn key(key: impl Into<String>) -> Self {
+        Self {
+            source: RichTextSource::Key {
+                key: key.into(),
+                args: Args::new(),
+            },
+        }
+    }
+
+    /// Adds (or replaces) an argument of a [`RichText::key`] text. Ignored, with a warning,
+    /// on other texts.
+    pub fn arg(mut self, name: impl Into<String>, value: impl Into<ArgValue>) -> Self {
+        self.set_arg(name, value);
+        self
+    }
+
+    /// Sets an argument of a [`RichText::key`] text, in place: the text is composed again.
+    pub fn set_arg(&mut self, name: impl Into<String>, value: impl Into<ArgValue>) {
+        match &mut self.source {
+            RichTextSource::Key { args, .. } => args.set(name, value),
+            _ => warn!("gildtext: arguments only apply to RichText::key texts"),
         }
     }
 
@@ -74,6 +117,10 @@ impl RichText {
 pub struct RichTextState {
     /// [`GildTextAssets::revision`] this text was composed with, if composed.
     revision: Option<u64>,
+    /// Language this text was composed in.
+    language: Option<String>,
+    /// [`Resolver::version`] a key text was resolved with.
+    resolver: Option<(u64, u64)>,
     /// Spans (and inline images) spawned for the text.
     spans: Vec<Entity>,
     /// Interactive zones (wrapper tags), by index.
@@ -131,10 +178,17 @@ struct StyleState<'a> {
     strikethrough: bool,
     background: Option<Color>,
     fonts: Option<&'a FontSetAsset>,
+    language: &'a str,
 }
 
 impl<'a> StyleState<'a> {
-    fn new(base: &TextFont, color: Color, fonts: Option<&'a FontSetAsset>, rem: f32) -> Self {
+    fn new(
+        base: &TextFont,
+        color: Color,
+        fonts: Option<&'a FontSetAsset>,
+        language: &'a str,
+        rem: f32,
+    ) -> Self {
         let base_px = match base.font_size {
             FontSize::Px(px) => px,
             FontSize::Rem(r) => r * rem,
@@ -153,6 +207,7 @@ impl<'a> StyleState<'a> {
             strikethrough: false,
             background: None,
             fonts,
+            language,
         }
     }
 
@@ -207,7 +262,11 @@ impl<'a> StyleState<'a> {
         let faces = self
             .fonts
             .zip(self.alias.as_deref())
-            .and_then(|(fonts, alias)| fonts.families.get(fonts.data.resolve_alias(alias, None)));
+            .and_then(|(fonts, alias)| {
+                fonts
+                    .families
+                    .get(fonts.data.resolve_alias(alias, Some(self.language)))
+            });
         match faces {
             Some(faces) => {
                 let (face, exact) = faces.face(self.bold, self.italic);
@@ -248,6 +307,7 @@ pub(crate) struct Resources<'a> {
     pub(crate) tags: &'a TagSheet,
     pub(crate) fonts: Option<&'a FontSetAsset>,
     pub(crate) icons: Option<&'a IconSetAsset>,
+    pub(crate) language: &'a str,
 }
 
 /// The assets, if every configured one is loaded (or failed to load).
@@ -277,6 +337,7 @@ pub(crate) fn resources<'a>(
         tags,
         fonts: ready(assets.fonts.as_ref(), fonts, server)?,
         icons: ready(assets.icons.as_ref(), icons, server)?,
+        language: "",
     })
 }
 
@@ -292,6 +353,8 @@ pub(crate) fn compose(
     icon_sets: Res<Assets<IconSetAsset>>,
     behaviors: Option<Res<TagBehaviors>>,
     rem: Option<Res<RemSize>>,
+    locale: Option<Res<Locale>>,
+    resolver: Option<Res<Resolver>>,
     mut roots: Query<(
         Entity,
         Ref<RichText>,
@@ -306,7 +369,7 @@ pub(crate) fn compose(
         return;
     };
     let empty = TagSheet::default();
-    let Some(resources) = resources(
+    let Some(mut resources) = resources(
         &assets,
         &server,
         &tag_sheets,
@@ -317,8 +380,16 @@ pub(crate) fn compose(
         return;
     };
     let rem = rem.map_or(bevy::text::DEFAULT_REM_SIZE_PX, |r| r.0);
+    let language = locale.as_ref().map_or("", |l| l.language.as_str());
+    resources.language = language;
+    let resolver_version = resolver.as_ref().map(|r| r.version());
     for (root, rich, font, color, mut state) in &mut roots {
-        if !rich.is_changed() && state.revision == Some(assets.revision) {
+        let is_key = matches!(rich.source(), RichTextSource::Key { .. });
+        let up_to_date = !rich.is_changed()
+            && state.revision == Some(assets.revision)
+            && state.language.as_deref() == Some(language)
+            && (!is_key || state.resolver == resolver_version);
+        if up_to_date {
             continue;
         }
         // Hovered zones disappear with the old spans: tell listeners.
@@ -345,6 +416,7 @@ pub(crate) fn compose(
         }
         let marked = match rich.source() {
             RichTextSource::Literal(text) => parse(text),
+            RichTextSource::Key { key, args } => resolve(resolver.as_deref(), key, args, language),
             RichTextSource::Attributed(marked) => marked.clone(),
         };
         compose_one(
@@ -360,6 +432,26 @@ pub(crate) fn compose(
         );
         state.marked = marked;
         state.revision = Some(assets.revision);
+        state.language = Some(language.to_owned());
+        state.resolver = resolver_version;
+    }
+}
+
+/// Resolves and parses a key text. A missing key shows the key itself. Until an adapter
+/// installs a resolver (its files may still be loading), the text stays empty.
+fn resolve(resolver: Option<&Resolver>, key: &str, args: &Args, language: &str) -> MarkedText {
+    let Some(resolver) = resolver.filter(|r| r.is_installed()) else {
+        debug!("gildtext: no resolver yet for key `{key}`");
+        return MarkedText::plain("");
+    };
+    match resolver.get().resolve(key, &args.escaped()) {
+        Some(text) => parse(&text),
+        None => {
+            warn_once(&format!(
+                "gildtext: no string for key `{key}` in `{language}`"
+            ));
+            MarkedText::plain(key)
+        }
     }
 }
 
@@ -424,7 +516,13 @@ fn compose_one(
     }
 
     let style_for = |active: &[usize]| {
-        let mut style = StyleState::new(base_font, base_color, resources.fonts, rem);
+        let mut style = StyleState::new(
+            base_font,
+            base_color,
+            resources.fonts,
+            resources.language,
+            rem,
+        );
         for &index in active {
             if let Some(s) = defs[index].and_then(TagDef::style) {
                 style.apply(s);

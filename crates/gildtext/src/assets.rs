@@ -91,7 +91,7 @@ pub enum LoadError {
     },
 }
 
-async fn read_ron<T: serde::de::DeserializeOwned>(
+pub(crate) async fn read_ron<T: serde::de::DeserializeOwned>(
     reader: &mut dyn bevy::asset::io::Reader,
 ) -> Result<T, LoadError> {
     let mut bytes = Vec::new();

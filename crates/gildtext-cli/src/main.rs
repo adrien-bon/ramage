@@ -5,8 +5,8 @@
 //! ```
 //!
 //! Checks the tag sheet, fonts and icons (and the files they reference), then every Fluent
-//! message (`locales/<language>/*.ftl`) and every Yarn Spinner string table
-//! (`dialogue/**/*.csv`): tags exist and are closed, icons exist, and all the translations
+//! message (`locales/<language>/*.ftl`), every RON string table
+//! (`locales/<language>/*.ron`) and every Yarn Spinner string table (`dialogue/**/*.csv`): tags exist and are closed, icons exist, and all the translations
 //! of a string use the same behavior tags (`[term=…]`, icons…) and the same variables.
 //! Exits with status 1 when an error is found.
 
@@ -55,7 +55,8 @@ struct CheckArgs {
     /// Icon set, checked if it exists [default: <ROOT>/ui/icons.ron].
     #[arg(long)]
     icons: Option<PathBuf>,
-    /// Fluent files, one folder per language [default: <ROOT>/locales].
+    /// Fluent files and RON string tables, one folder per language
+    /// [default: <ROOT>/locales].
     #[arg(long)]
     locales: Option<PathBuf>,
     /// Yarn Spinner string tables (*.csv) [default: <ROOT>/dialogue].
@@ -115,9 +116,10 @@ fn check(args: &CheckArgs) -> Report {
         .clone()
         .unwrap_or_else(|| root.join("dialogue"));
     let fluent = sources::fluent(root, &locales, &mut report);
+    let strings = sources::strings(root, &locales, &mut report);
     let yarn = sources::yarn(root, &dialogue, &mut report);
 
-    for texts in [&fluent, &yarn] {
+    for texts in [&fluent, &strings, &yarn] {
         let signatures = check_texts(texts, &tags, loaded.icons.as_ref(), &mut report);
         check_consistency(texts, &signatures, args.reference.as_deref(), &mut report);
     }

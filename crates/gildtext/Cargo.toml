@@ -7,6 +7,11 @@ license.workspace = true
 keywords = ["bevy", "rich-text", "ui", "gamedev", "localization"]
 categories = ["game-development", "gui"]
 
+[features]
+default = []
+## Built-in resolver over RON string tables (`locales/{lang}/strings.ron`), without Fluent.
+strings-ron = []
+
 [dependencies]
 bevy = { workspace = true, features = [
     "bevy_log",

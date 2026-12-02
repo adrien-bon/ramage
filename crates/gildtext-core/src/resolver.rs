@@ -11,6 +11,17 @@ pub enum ArgValue {
     Number(f64),
 }
 
+impl std::fmt::Display for ArgValue {
+    /// Strings as is, whole numbers without a decimal part (`18`, not `18.0`).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ArgValue::String(s) => f.write_str(s),
+            ArgValue::Number(n) if n.fract() == 0.0 && n.abs() < 1e15 => write!(f, "{}", *n as i64),
+            ArgValue::Number(n) => write!(f, "{n}"),
+        }
+    }
+}
+
 macro_rules! number_from {
     ($($t:ty),*) => {$(
         impl From<$t> for ArgValue {

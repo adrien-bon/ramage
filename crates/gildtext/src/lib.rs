@@ -33,13 +33,18 @@ pub mod assets;
 pub mod behaviors;
 pub mod events;
 mod geometry;
+pub mod localization;
 pub mod rich_text;
+#[cfg(feature = "strings-ron")]
+pub mod strings;
 
 use bevy::{asset::AssetEvent, picking::PickingSystems, prelude::*, ui::UiSystems};
 
 pub use behaviors::{GildTextAppExt, TagArgs, TagBehaviors};
 pub use events::{TagEvent, TagEventKind};
 pub use gildtext_core as core;
+pub use gildtext_core::{ArgValue, Args, TextResolver};
+pub use localization::{LanguageFiles, Locale, Resolver};
 pub use rich_text::{RichSpan, RichText, RichTextSource, RichTextState};
 
 use assets::{
@@ -48,7 +53,9 @@ use assets::{
 
 /// Everything needed to use gildtext.
 pub mod prelude {
-    pub use crate::{GildTextAppExt, GildTextPlugin, RichText, TagArgs, TagEvent, TagEventKind};
+    pub use crate::{
+        GildTextAppExt, GildTextPlugin, Locale, RichText, TagArgs, TagEvent, TagEventKind,
+    };
     pub use bevy::scene::bsn;
 }
 
@@ -122,6 +129,8 @@ impl Plugin for GildTextPlugin {
             .register_asset_loader(FontSetLoader)
             .register_asset_loader(IconSetLoader)
             .init_resource::<TagBehaviors>()
+            .init_resource::<Locale>()
+            .init_resource::<Resolver>()
             .insert_resource(GildTextPaths(self.clone()))
             .add_systems(PreStartup, load_assets)
             .add_systems(

@@ -1,4 +1,5 @@
-//! Extraction of the strings to check: Fluent files and Yarn Spinner string tables.
+//! Extraction of the strings to check: Fluent files, RON string tables and Yarn Spinner
+//! string tables.
 
 use std::{
     collections::BTreeSet,
@@ -7,6 +8,11 @@ use std::{
 
 use fluent_syntax::ast::{
     Expression, InlineExpression, Pattern, PatternElement, Variant, VariantKey,
+};
+use gildtext_core::{
+    Args,
+    assets::from_ron,
+    strings::{StringTable, interpolate, placeholders},
 };
 use walkdir::WalkDir;
 
@@ -46,17 +52,20 @@ fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
     files
 }
 
+/// The language of a file under `<locales>/<language>/`.
+fn language_of<'a>(locales: &Path, path: &'a Path) -> Option<&'a str> {
+    path.strip_prefix(locales)
+        .ok()
+        .and_then(|p| p.components().next())
+        .and_then(|c| c.as_os_str().to_str())
+        .filter(|_| path.parent() != Some(locales))
+}
+
 /// Fluent files: `<locales>/<language>/**/*.ftl`.
 pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     let mut texts = Vec::new();
     for path in files(locales, "ftl") {
-        let Some(language) = path
-            .strip_prefix(locales)
-            .ok()
-            .and_then(|p| p.components().next())
-            .and_then(|c| c.as_os_str().to_str())
-            .filter(|_| path.parent() != Some(locales))
-        else {
+        let Some(language) = language_of(locales, &path) else {
             report.error(
                 display(root, &path),
                 "",
@@ -118,6 +127,56 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
                     variables,
                 });
             }
+        }
+    }
+    texts
+}
+
+/// String tables of the built-in resolver: `<locales>/<language>/**/*.ron`.
+pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
+    let mut texts = Vec::new();
+    for path in files(locales, "ron") {
+        let location = display(root, &path);
+        let Some(language) = language_of(locales, &path) else {
+            report.error(location, "", "string tables go in a folder per language");
+            continue;
+        };
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(error) => {
+                report.error(location, "", format!("cannot read: {error}"));
+                continue;
+            }
+        };
+        let table: StringTable = match from_ron(&source) {
+            Ok(table) => table,
+            Err(error) => {
+                report.error(
+                    format!("{location}:{}", error.span.start.line),
+                    "",
+                    format!("invalid string table: {}", error.code),
+                );
+                continue;
+            }
+        };
+        for (key, template) in table.0 {
+            let quoted = format!("\"{key}\"");
+            let line = source
+                .lines()
+                .position(|line| line.trim_start().starts_with(&quoted))
+                .map_or(1, |i| i + 1);
+            let variables = placeholders(&template);
+            let args = variables.iter().fold(Args::new(), |args, name| {
+                args.with(name.as_str(), PLACEHOLDER)
+            });
+            texts.push(Text {
+                language: language.to_owned(),
+                key,
+                location: format!("{location}:{line}"),
+                text: interpolate(&template, &args),
+                variants: Vec::new(),
+                variables,
+            });
         }
     }
     texts

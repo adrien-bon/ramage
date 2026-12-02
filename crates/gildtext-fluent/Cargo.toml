@@ -7,5 +7,15 @@ license.workspace = true
 keywords = ["bevy", "fluent", "localization", "i18n", "rich-text"]
 categories = ["game-development", "internationalization"]
 
+[dependencies]
+bevy = { workspace = true, features = ["bevy_log", "bevy_text", "bevy_ui"] }
+fluent-bundle.workspace = true
+gildtext = { path = "../gildtext", version = "0.1.0" }
+thiserror.workspace = true
+unic-langid.workspace = true
+
+[dev-dependencies]
+bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+
 [lints]
 workspace = true
