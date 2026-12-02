@@ -131,9 +131,35 @@ pub struct RichTextState {
     points: Vec<Attribute>,
     /// The composed text.
     marked: MarkedText,
+    /// What the revealer shows, in order.
+    pub(crate) timeline: Timeline,
+    /// Bumped when the content of the text changes (not on a mere recomposition after a
+    /// language or asset change): a running reveal starts over.
+    pub(crate) content: u64,
 }
 
+/// The reveal order of a composed text: text spans (one unit per grapheme), inline images
+/// (one unit each) and pauses.
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Timeline {
+    /// Spans and images: entity, first unit, number of units.
+    pub(crate) items: Vec<(Entity, usize, usize)>,
+    /// Pauses: unit after which to pause, and for how long (seconds).
+    pub(crate) pauses: Vec<(usize, f32)>,
+    /// Total number of units.
+    pub(crate) units: usize,
+}
+
+/// Name of the custom behavior the revealer treats as a pause: `"pause": Custom("pause")` in
+/// the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
+pub const PAUSE_BEHAVIOR: &str = "pause";
+
 impl RichTextState {
+    /// Whether the text has been composed at least once.
+    pub fn is_composed(&self) -> bool {
+        self.revision.is_some()
+    }
+
     /// The text as last composed (tags removed, attributes kept).
     pub fn marked(&self) -> &MarkedText {
         &self.marked
@@ -162,6 +188,13 @@ pub struct RichSpan {
     pub root: Entity,
     /// Interactive zones covering the span.
     pub(crate) zones: Vec<usize>,
+}
+
+impl RichSpan {
+    /// Whether the span is covered by an interactive (wrapper) tag.
+    pub fn is_interactive(&self) -> bool {
+        !self.zones.is_empty()
+    }
 }
 
 /// Style accumulated while walking the active tags.
@@ -430,6 +463,9 @@ pub(crate) fn compose(
             rem,
             &mut state,
         );
+        if rich.is_changed() {
+            state.content += 1;
+        }
         state.marked = marked;
         state.revision = Some(assets.revision);
         state.language = Some(language.to_owned());
@@ -499,6 +535,7 @@ fn compose_one(
 
     state.zones.clear();
     state.points.clear();
+    state.timeline = Timeline::default();
     let mut zone_of = vec![None; attributes.len()];
     for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
         if let Some(TagDef::Wrapper(wrapper)) = def {
@@ -533,7 +570,12 @@ fn compose_one(
 
     for segment in marked.segments() {
         match segment {
-            Segment::Text { text, active, .. } => {
+            Segment::Text {
+                text,
+                active,
+                graphemes,
+                ..
+            } => {
                 let style = style_for(&active);
                 let zones: Vec<usize> = active.iter().filter_map(|&i| zone_of[i]).collect();
                 let mut span = commands.spawn((
@@ -565,6 +607,11 @@ fn compose_one(
                 for zone in zones {
                     state.zones[zone].spans.push(entity);
                 }
+                let timeline = &mut state.timeline;
+                timeline
+                    .items
+                    .push((entity, timeline.units, graphemes.len()));
+                timeline.units += graphemes.len();
             }
             Segment::Point {
                 position,
@@ -602,8 +649,18 @@ fn compose_one(
                         for zone in zones {
                             state.zones[zone].spans.push(entity);
                         }
+                        let timeline = &mut state.timeline;
+                        timeline.items.push((entity, timeline.units, 1));
+                        timeline.units += 1;
                     }
-                    Some(TagDef::Custom(_)) => state.points.push(attribute.clone()),
+                    Some(TagDef::Custom(name)) => {
+                        if name == PAUSE_BEHAVIOR {
+                            let seconds = attribute.value().and_then(|v| v.as_f32()).unwrap_or(0.5);
+                            let timeline = &mut state.timeline;
+                            timeline.pauses.push((timeline.units, seconds.max(0.0)));
+                        }
+                        state.points.push(attribute.clone());
+                    }
                     _ => {}
                 }
             }

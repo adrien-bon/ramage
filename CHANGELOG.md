@@ -11,8 +11,7 @@ the workspace share the same version.
 ### Added
 
 - Cargo workspace with six crates: `gildtext-core`, `gildtext`, `gildtext-fluent`,
-  `gildtext-yarn`, `gildtext-cli` and `gildtext-compat-tests`. `gildtext-yarn` is a
-  placeholder for now.
+  `gildtext-yarn`, `gildtext-cli` and `gildtext-compat-tests`.
 - `gildtext-core`, with no Bevy dependency:
   - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) ported from Yarn Spinner's
     markup parser: opening, closing and self-closing tags, main values (`[term=iron_price]`),
@@ -52,6 +51,10 @@ the workspace share the same version.
     key. `LanguageFiles` helps adapters load per-language files.
   - `strings-ron` feature: `GildTextStrings`, a resolver over
     `locales/{lang}/strings.ron` string tables, reloaded when they change.
+  - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or
+    inline image, pauses on `[pause=…/]` (a `Custom("pause")` tag), `skip()`, and emits
+    `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
+    images are cut after layout, so revealing never lays the text out again.
   - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.
 - `gildtext-fluent`: `GildTextFluent` loads `locales/{lang}/*.ftl` files for the active
   locale and its fallbacks and installs a `FluentResolver` (on `fluent-bundle`: plurals,
@@ -59,6 +62,12 @@ the workspace share the same version.
   resolver is rebuilt when the locale or a file changes. `fluent` example: language switch
   and plurals at runtime.
 - `pulse` custom tag in the example tag sheet.
+- `gildtext-yarn`, a Yarn Spinner dialogue view for `bevy_yarnspinner` 0.10:
+  `convert_line` (Yarn line → speaker name + `MarkedText`, Yarn's own markers dropped) and
+  `GildTextYarnPlugin`: a dialogue box with the speaker's name, the line revealed
+  progressively, `Space` / `Enter` / click to show all then continue, options as clickable
+  rich texts (also number keys), styled by `DialogueStyle`. Terms in dialogue lines emit the
+  usual `TagEvent`s. The dialogue language follows gildtext's `Locale`. `dialogue` example.
 - `gildtext-cli`, providing the `gildtext check` command for CI: checks the tag sheet,
   fonts, icons and the files they reference, Fluent messages (select variants included), RON
   string tables and Yarn Spinner string tables, then compares translations (missing keys, different behavior

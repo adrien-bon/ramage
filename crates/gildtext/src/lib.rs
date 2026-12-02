@@ -34,6 +34,7 @@ pub mod behaviors;
 pub mod events;
 mod geometry;
 pub mod localization;
+pub mod reveal;
 pub mod rich_text;
 #[cfg(feature = "strings-ron")]
 pub mod strings;
@@ -45,7 +46,8 @@ pub use events::{TagEvent, TagEventKind};
 pub use gildtext_core as core;
 pub use gildtext_core::{ArgValue, Args, TextResolver};
 pub use localization::{LanguageFiles, Locale, Resolver};
-pub use rich_text::{RichSpan, RichText, RichTextSource, RichTextState};
+pub use reveal::{Reveal, RevealFinished};
+pub use rich_text::{PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState};
 
 use assets::{
     FontSetAsset, FontSetLoader, IconSetAsset, IconSetLoader, TagSheetAsset, TagSheetLoader,
@@ -54,7 +56,8 @@ use assets::{
 /// Everything needed to use gildtext.
 pub mod prelude {
     pub use crate::{
-        GildTextAppExt, GildTextPlugin, Locale, RichText, TagArgs, TagEvent, TagEventKind,
+        GildTextAppExt, GildTextPlugin, Locale, Reveal, RevealFinished, RichText, TagArgs,
+        TagEvent, TagEventKind,
     };
     pub use bevy::scene::bsn;
 }
@@ -140,6 +143,14 @@ impl Plugin for GildTextPlugin {
                     .before(UiSystems::Prepare),
             )
             .add_systems(PreUpdate, events::track_hover.after(PickingSystems::Hover))
+            // Before `Update`, so that input handled there sees the reveal of the new text.
+            .add_systems(PreUpdate, reveal::advance)
+            .add_systems(
+                PostUpdate,
+                (reveal::apply, reveal::restore)
+                    .chain()
+                    .after(UiSystems::PostLayout),
+            )
             .add_observer(events::on_click);
     }
 }
