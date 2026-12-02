@@ -53,6 +53,7 @@ the workspace's [`assets/`](assets): edit them while an example runs.
 | `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, custom tags written in Rust |
 | `interactive` | Hovered terms with rich tooltips, links, cursors, every `TagEvent` |
 | `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
+| `nested-tooltips` | Custom tags driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
 | `string-tables` | RON string tables (`strings-ron` feature), language switch and fallback |
 | `fluent` | Fluent messages: arguments, plurals, attributes, localized tooltips |
 | `yarn` | Yarn Spinner dialogue view: speaker, reveal, options, terms in lines |

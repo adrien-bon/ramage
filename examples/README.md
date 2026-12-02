@@ -17,6 +17,7 @@ without recompiling.
 | [`rich-text`](#rich-text) | Literal markup | Styles, sizes, icons, escaping, custom tags |
 | [`interactive`](#interactive) | Literal markup | Tooltips, links, cursors, tag events |
 | [`typewriter`](#typewriter) | Literal markup | Progressive reveal |
+| [`nested-tooltips`](#nested-tooltips) | Literal markup | Tooltips from `bevy_nested_tooltips` |
 | [`string-tables`](#string-tables) | RON string tables | Localization without Fluent |
 | [`fluent`](#fluent) | Fluent | Localized rich text, plurals |
 | [`yarn`](#yarn) | Yarn Spinner | Dialogue view |
@@ -58,6 +59,31 @@ events.
 |---|---|
 | `Space` | Show everything, or start over once finished |
 | `↑` / `↓` | Faster / slower |
+
+### `nested-tooltips`
+
+gildtext with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
+terms open tooltips, tooltips have terms of their own, and some words highlight a panel. The
+bridge is two custom tags, declared in `assets/ui/tags_base.ron` and written in Rust in the
+example:
+
+- `[tip=iron]iron[/tip]` puts the crate's `TooltipTermLink` on the span;
+- `[hl=market]market board[/hl]` puts its `TooltipHighlightLink`, which highlights the panel
+  carrying `TooltipHighlight(["market"])`.
+
+The tooltip contents are written with the same markup and turned into the crate's
+`TooltipsContent` with `gildtext::core::parse`. The crate is headless: the example styles each
+tooltip when it spawns (fonts, colors, border) and shows locked tooltips and highlighted panels
+with a gold border.
+
+A tooltip closes when the pointer leaves it, its nested tooltips too. To explore a chain, lock
+each tooltip with a middle click before moving to the next one.
+
+| Key / button | Action |
+|---|---|
+| Hover a term | Open its tooltip (after 0.4 s) |
+| Middle click a tooltip | Lock / unlock it; a locked tooltip can be dragged |
+| `M` | Open tooltips on hover, or on middle click |
 
 ## Localization
 

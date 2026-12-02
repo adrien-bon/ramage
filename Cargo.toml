@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 bevy = { version = "0.20.1", default-features = false }
+bevy_nested_tooltips = "0.11"
 bevy_yarnspinner = "0.10.0"
 gildtext-core = { path = "crates/gildtext-core", version = "0.1.0" }
 

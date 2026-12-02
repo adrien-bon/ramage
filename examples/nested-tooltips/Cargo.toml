@@ -1,0 +1,14 @@
+[package]
+name = "nested-tooltips"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+bevy_nested_tooltips.workspace = true
+gildtext = { path = "../../crates/gildtext" }
+
+[lints]
+workspace = true

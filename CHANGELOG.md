@@ -78,9 +78,10 @@ the workspace share the same version.
   differences, on inputs Yarn mishandles or rejects, are listed and checked too.
 - Standalone example binaries in `examples/` (`cargo run -p <name>`): `rich-text` (styles,
   sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
-  (tooltips, links, cursors, `TagEvent` log), `typewriter` (`Reveal`), `string-tables` (RON
-  string tables with a fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent
-  interface and a Yarn dialogue sharing one language and one tooltip).
+  (tooltips, links, cursors, `TagEvent` log), `typewriter` (`Reveal`), `nested-tooltips`
+  (custom tags driving `bevy_nested_tooltips`), `string-tables` (RON string tables with a
+  fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent interface and a Yarn
+  dialogue sharing one language and one tooltip).
 - Example assets in `assets/`: tag sheets, DejaVu fonts (with their license), icons, Fluent
   files and RON string tables in English and French, a Yarn Spinner dialogue and its string
   tables.

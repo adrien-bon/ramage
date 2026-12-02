@@ -22,5 +22,8 @@
     "pause": Custom("pause"),
     "shake": Custom("shake"),
     "pulse": Custom("pulse"),
+    // Tooltips of bevy_nested_tooltips (examples/nested-tooltips).
+    "tip":   Custom("tip"),
+    "hl":    Custom("hl"),
   },
 )
