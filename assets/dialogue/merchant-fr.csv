@@ -1,0 +1,4 @@
+language,id,text,file,node,lineNumber,lock,comment
+fr,line:merchant1,Marchand : Le prix du [term=iron_price]fer[/term] ne cesse de monter[icon=iron/] depuis la guerre.,merchant.yarn,Merchant,3,,
+fr,line:merchant2,"Marchand : [b][gold]+18 %[/gold][/b], et ça ne va pas s'arrêter.[pause=0.5/] Pas de sitôt.",merchant.yarn,Merchant,5,,
+fr,line:merchant3,Marchand : Attention aux [term=road_danger]routes[/term].,merchant.yarn,Merchant,7,,

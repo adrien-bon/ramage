@@ -1,0 +1,5 @@
+# Bevy builds fine on stable, but the dev container passes `-Z` flags through RUSTFLAGS,
+# so the whole workspace is pinned to the same nightly as the container.
+[toolchain]
+channel = "nightly-2026-10-07"
+components = ["rustfmt", "clippy"]

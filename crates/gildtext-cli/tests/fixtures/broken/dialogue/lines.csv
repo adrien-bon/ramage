@@ -1,0 +1,4 @@
+language,id,text,file,node,lineNumber,lock,comment
+en,line:a,Wait[pause=0.5/] here.,a.yarn,A,3,,
+fr,line:a,Attends[pause=/] ici.,a.yarn,A,3,,
+en,line:b,Iron[icon=gold/] {0} coins.,a.yarn,A,4,,

@@ -1,0 +1,25 @@
+// Base vocabulary, shared by every theme.
+(
+  tags: {
+    "b":     Style(font: Variant("bold")),
+    "small": Style(size: Em(0.8)),
+    "u":     Style(underline: true),
+    "s":     Style(strikethrough: true),
+
+    "term": Wrapper(
+      style: (color: "#7fb3ff", underline: true),
+      on_hover: Emit("term_hover"),
+      on_click: Emit("term_click"),
+      cursor: Help,
+    ),
+    "link": Wrapper(
+      style: (color: "#5dade2", underline: true),
+      on_click: Emit("link_click"),
+      cursor: Pointer,
+    ),
+
+    "icon":  Inline(source: Icon, height: Em(1.0)),
+    "pause": Custom("pause"),
+    "shake": Custom("shake"),
+  },
+)

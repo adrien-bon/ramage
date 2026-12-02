@@ -1,0 +1,8 @@
+title: Merchant
+---
+Merchant: The [term=iron_price]iron[/term] price keeps rising[icon=iron/] since the war. #line:merchant1
+-> How much?
+    Merchant: [b][gold]+18%[/gold][/b], and it will not stop.[pause=0.5/] Not soon. #line:merchant2
+-> I will come back.
+    Merchant: Mind the [term=road_danger]roads[/term]. #line:merchant3
+===

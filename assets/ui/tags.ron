@@ -1,0 +1,10 @@
+// Theme: colors on top of the base vocabulary.
+(
+  extends: "ui/tags_base.ron",
+  tags: {
+    "gold":  Style(color: "#d4a017"),
+    "red":   Style(color: "#c0392b"),
+    "green": Style(color: "#27ae60"),
+    "mark":  Style(background: "#4a3b1080"),
+  },
+)

@@ -1,0 +1,11 @@
+[package]
+name = "gildtext-yarn"
+description = "Yarn Spinner dialogue view for gildtext rich text."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords = ["bevy", "yarn-spinner", "dialogue", "rich-text", "gamedev"]
+categories = ["game-development"]
+
+[lints]
+workspace = true

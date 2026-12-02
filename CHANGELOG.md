@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). All crates of
+the workspace share the same version.
+
+## [Unreleased]
+
+### Added
+
+- Cargo workspace with six crates: `gildtext-core`, `gildtext`, `gildtext-fluent`,
+  `gildtext-yarn`, `gildtext-cli` and `gildtext-compat-tests`. `gildtext`, `gildtext-fluent`
+  and `gildtext-yarn` are placeholders for now.
+- `gildtext-core`, with no Bevy dependency:
+  - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) ported from Yarn Spinner's
+    markup parser: opening, closing and self-closing tags, main values (`[term=iron_price]`),
+    typed properties (integer, float, bool, string), close-all tag `[/]`, `[nomarkup]`,
+    `\[`, `\]` and `\\` escapes, and Yarn's whitespace trimming after self-closing tags
+    (`trimwhitespace`). Input is NFC-normalized and positions count grapheme clusters.
+  - `MarkedText`: plain text plus possibly overlapping attribute ranges, and
+    `MarkedText::segments` to cut it at every attribute boundary.
+  - `escape` and `Args::escaped`, so that inserted values cannot inject tags.
+  - `TextResolver` trait, the single point of contact with localization crates, and
+    `NullResolver`.
+  - `assets` feature: RON asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
+    loaded with `from_ron`.
+  - `validate` module: checks of texts (unknown or unclosed tags, inline tags that are not
+    self-closing, unknown icons), tag sheets and font sets, and tag signatures to compare
+    translations.
+- `gildtext-cli`, providing the `gildtext check` command for CI: checks the tag sheet,
+  fonts, icons and the files they reference, Fluent messages (select variants included) and
+  Yarn Spinner string tables, then compares translations (missing keys, different behavior
+  tags, different style tags, undefined Fluent variables). Exits with status 1 on error, or
+  on warning with `--deny-warnings`.
+- `gildtext-compat-tests`: runs each test line through Yarn Spinner 0.10 (compiler and
+  runtime) and through `gildtext-core`, and checks that both agree. Five deliberate
+  differences, on inputs Yarn mishandles or rejects, are listed and checked too.
+- Example assets in `assets/`: tag sheets, DejaVu fonts (with their license), icons, Fluent
+  files in English and French, a Yarn Spinner dialogue and its string tables.
+- CI workflow (format, Clippy, tests, asset check), `justfile` (`just ci` runs the same
+  steps locally), pinned toolchain, README and MIT / Apache-2.0 licenses.

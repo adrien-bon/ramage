@@ -1,0 +1,23 @@
+[package]
+name = "gildtext-cli"
+description = "Validation tool for gildtext assets and localized strings (Fluent files, Yarn Spinner string tables)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords = ["rich-text", "localization", "validation", "yarn-spinner", "fluent"]
+categories = ["command-line-utilities", "game-development"]
+
+[[bin]]
+name = "gildtext"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+csv.workspace = true
+fluent-syntax.workspace = true
+gildtext-core = { workspace = true, features = ["assets"] }
+serde.workspace = true
+walkdir.workspace = true
+
+[lints]
+workspace = true

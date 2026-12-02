@@ -1,2 +1,4 @@
 .devcontainer/
 .doc/
+spike/
+target/

@@ -1,0 +1,10 @@
+# Interface strings. Markup uses square brackets; { } belongs to Fluent.
+
+iron-price = The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+{ $pct }%[/gold][/b].
+iron-price-breakdown = Military demand [green]+{ $military }%[/green], [term=road_danger]dangerous roads[/term] [red]+{ $roads }%[/red].
+    .tooltip = [b]Iron[/b]: used by smiths and armies.
+stock = { $count ->
+    [one] [b]One[/b] crate of [icon=wheat/]wheat left.
+   *[other] [b]{ $count }[/b] crates of [icon=wheat/]wheat left.
+}
+greeting = Welcome, { $name }! Your purse holds [icon=gold/] [b]{ $gold }[/b].

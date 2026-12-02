@@ -1,0 +1,14 @@
+[package]
+name = "gildtext"
+description = "Data-driven rich text for Bevy UI: hoverable terms, inline icons, fonts and styles from RON assets, localization and Yarn Spinner dialogue."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords = ["bevy", "rich-text", "ui", "gamedev", "localization"]
+categories = ["game-development", "gui"]
+
+[dependencies]
+gildtext-core = { workspace = true, features = ["assets"] }
+
+[lints]
+workspace = true
