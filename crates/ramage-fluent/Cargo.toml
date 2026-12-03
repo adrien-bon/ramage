@@ -1,0 +1,21 @@
+[package]
+name = "ramage-fluent"
+description = "Fluent localization for ramage rich text."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+keywords = ["bevy", "fluent", "localization", "i18n", "rich-text"]
+categories = ["game-development", "internationalization"]
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_log", "bevy_text", "bevy_ui"] }
+fluent-bundle.workspace = true
+ramage-bevy = { path = "../ramage-bevy", version = "0.1.0" }
+thiserror.workspace = true
+unic-langid.workspace = true
+
+[dev-dependencies]
+bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+
+[lints]
+workspace = true

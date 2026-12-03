@@ -16,7 +16,7 @@ use bevy::{
     text::{ComputedTextBlock, PositionedGlyph, TextLayoutInfo},
     ui::UiSystems,
 };
-use gildtext::{RichSpan, core::escape, prelude::*};
+use ramage_bevy::{RichSpan, core::escape, prelude::*};
 
 fn main() {
     App::new()
@@ -26,7 +26,7 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
@@ -102,7 +102,7 @@ fn setup(mut commands: Commands) {
         })
         .with_children(|parent| {
             parent.spawn((
-                RichText::literal("[b]gildtext[/b]: rich text from data"),
+                RichText::literal("[b]ramage[/b]: rich text from data"),
                 TextFont::from_font_size(30.0),
             ));
             for (title, text) in sections {

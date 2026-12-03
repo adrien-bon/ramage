@@ -23,6 +23,6 @@ jobs:
       - name: Tests
         run: cargo test --workspace --all-features
       - name: Core without features
-        run: cargo test -p gildtext-core --no-default-features
+        run: cargo test -p ramage-core --no-default-features
       - name: Check example assets
-        run: cargo run -p gildtext-cli -- check assets
+        run: cargo run -p ramage-cli -- check assets

@@ -10,7 +10,7 @@
 //! game decides what the events mean.
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use gildtext::{core::escape, prelude::*};
+use ramage_bevy::{core::escape, prelude::*};
 
 fn main() {
     App::new()
@@ -20,7 +20,7 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),

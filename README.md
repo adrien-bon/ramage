@@ -1,4 +1,4 @@
-# gildtext
+<h1><img src="branding/logo.svg" alt="ramage" width="480"></h1>
 
 Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms,
 inline icons, fonts and styles declared in RON assets, localization through Fluent, and
@@ -11,16 +11,27 @@ The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold]
 > **Status:** early development. The Bevy-free core (parser, validation tool) works; the Bevy
 > plugin, the Fluent resolver and the Yarn Spinner dialogue view are next.
 
+## The name
+
+*Ramage* (pronounced /ʁa.maʒ/) is a French noun with two meanings:
+
+- **birdsong**: the warbling of birds among the branches;
+- **a decorative pattern** of branches, leaves and flowers, as on a fabric "à ramages".
+
+Both fit the project: voices, with its dialogue, and ornament, with its decorated text.
+
+The birds were chosen to go with Bevy: in English, a *bevy* is a group of birds.
+
 ## Crates
 
 | Crate | Role | Bevy |
 |---|---|---|
-| [`gildtext-core`](crates/gildtext-core) | Markup parser (same output as Yarn Spinner's), marked text, `TextResolver`, asset formats, validation | No |
-| [`gildtext`](crates/gildtext) | Bevy plugin: asset loaders, `RichText` component, composition, events | Yes |
-| [`gildtext-fluent`](crates/gildtext-fluent) | Fluent localization (`TextResolver` on `fluent-bundle`) | Yes |
-| [`gildtext-yarn`](crates/gildtext-yarn) | Yarn Spinner dialogue view | Yes |
-| [`gildtext-cli`](crates/gildtext-cli) | `gildtext check`: validates assets and localized strings in CI | No |
-| [`gildtext-compat-tests`](crates/gildtext-compat-tests) | Checks the parser against Yarn Spinner (not published) | No |
+| [`ramage-core`](crates/ramage-core) | Markup parser (same output as Yarn Spinner's), marked text, `TextResolver`, asset formats, validation | No |
+| [`ramage-bevy`](crates/ramage-bevy) | Bevy plugin: asset loaders, `RichText` component, composition, events | Yes |
+| [`ramage-fluent`](crates/ramage-fluent) | Fluent localization (`TextResolver` on `fluent-bundle`) | Yes |
+| [`ramage-yarn`](crates/ramage-yarn) | Yarn Spinner dialogue view | Yes |
+| [`ramage-cli`](crates/ramage-cli) | `ramage check`: validates assets and localized strings in CI | No |
+| [`ramage-compat-tests`](crates/ramage-compat-tests) | Checks the parser against Yarn Spinner (not published) | No |
 
 ## Markup
 
@@ -62,7 +73,7 @@ the workspace's [`assets/`](assets): edit them while an example runs.
 ## Validation
 
 ```sh
-cargo run -p gildtext-cli -- check assets
+cargo run -p ramage-cli -- check assets
 ```
 
 Checks the tag sheet, fonts and icons, every Fluent message and every Yarn Spinner string
@@ -75,9 +86,17 @@ The toolchain is pinned in `rust-toolchain.toml`. `just ci` runs what the CI run
 
 ## Bevy compatibility
 
-| gildtext | Bevy |
+| ramage-bevy | Bevy |
 |---|---|
 | 0.1 | 0.20 |
+
+## AI disclaimer
+
+This project is developed with the help of an LLM-based coding agent, which assists in writing both the code and the documentation.
+
+However, every commit is reviewed and validated by a human before being merged.
+
+Contributors are welcome to use LLM tools as well, but they must fully understand their contribution and be able to explain and justify the choices they made.
 
 ## License
 

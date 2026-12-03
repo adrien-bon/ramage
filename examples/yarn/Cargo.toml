@@ -8,8 +8,8 @@ publish = false
 [dependencies]
 bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
 bevy_yarnspinner.workspace = true
-gildtext = { path = "../../crates/gildtext" }
-gildtext-yarn = { path = "../../crates/gildtext-yarn" }
+ramage-bevy = { path = "../../crates/ramage-bevy" }
+ramage-yarn = { path = "../../crates/ramage-yarn" }
 
 [lints]
 workspace = true

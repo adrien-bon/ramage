@@ -1,0 +1,14 @@
+[package]
+name = "ramage-compat-tests"
+description = "Checks that ramage-core parses markup exactly like Yarn Spinner."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+ramage-core.workspace = true
+yarnspinner.workspace = true
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-//! Localized text without Fluent: the `strings-ron` feature of gildtext reads simple string
+//! Localized text without Fluent: the `strings-ron` feature of ramage-bevy reads simple string
 //! tables, `assets/locales/<language>/strings.ron` (key → markup, `{name}` for arguments).
 //!
 //! ```sh
@@ -8,7 +8,7 @@
 //! `L`: English → French → German (no German table: every key falls back to English).
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use gildtext::{prelude::*, strings::GildTextStrings};
+use ramage_bevy::{prelude::*, strings::RamageStrings};
 
 fn main() {
     App::new()
@@ -18,11 +18,11 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
-            GildTextStrings::new(["locales/{lang}/strings.ron"]),
+            RamageStrings::new(["locales/{lang}/strings.ron"]),
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

@@ -11,8 +11,8 @@ test:
     cargo test --workspace --all-features
 
 check-assets:
-    cargo run -p gildtext-cli -- check assets
+    cargo run -p ramage-cli -- check assets
 
-# Compares how gildtext and Yarn Spinner parse the given lines.
+# Compares how ramage and Yarn Spinner parse the given lines.
 compare *lines:
-    cargo run -q -p gildtext-compat-tests --example compare -- {{lines}}
+    cargo run -q -p ramage-compat-tests --example compare -- {{lines}}

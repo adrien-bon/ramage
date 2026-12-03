@@ -12,9 +12,9 @@
 
 use bevy::{asset::AssetPlugin, prelude::*};
 use bevy_yarnspinner::prelude::*;
-use gildtext::prelude::*;
-use gildtext_fluent::GildTextFluent;
-use gildtext_yarn::GildTextYarnPlugin;
+use ramage_bevy::prelude::*;
+use ramage_fluent::RamageFluent;
+use ramage_yarn::RamageYarnPlugin;
 
 fn main() {
     App::new()
@@ -33,14 +33,14 @@ fn main() {
                     ],
                 })
                 .with_development_file_generation(DevelopmentFileGeneration::None),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
             // Interface strings.
-            GildTextFluent::new(["ui.ftl"]),
+            RamageFluent::new(["ui.ftl"]),
             // Dialogue view; its language follows the same `Locale`.
-            GildTextYarnPlugin,
+            RamageYarnPlugin,
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

@@ -1,4 +1,4 @@
-//! Localized rich text with Fluent (`gildtext-fluent`): markup lives in the `.ftl` files,
+//! Localized rich text with Fluent (`ramage-fluent`): markup lives in the `.ftl` files,
 //! arguments are inserted by Fluent (plural rules included), and tooltips of terms are
 //! localized rich texts too.
 //!
@@ -10,8 +10,8 @@
 //! `assets/locales/*/ui.ftl` while the example runs: the texts follow.
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use gildtext::prelude::*;
-use gildtext_fluent::GildTextFluent;
+use ramage_bevy::prelude::*;
+use ramage_fluent::RamageFluent;
 
 fn main() {
     App::new()
@@ -21,11 +21,11 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
-            GildTextFluent::new(["ui.ftl"]),
+            RamageFluent::new(["ui.ftl"]),
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
-gildtext = { path = "../../crates/gildtext" }
+ramage-bevy = { path = "../../crates/ramage-bevy" }
 
 [lints]
 workspace = true

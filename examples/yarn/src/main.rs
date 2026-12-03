@@ -1,5 +1,5 @@
-//! A Yarn Spinner dialogue shown by gildtext (`gildtext-yarn`): Yarn runs and translates the
-//! dialogue, gildtext displays it with the same tags as the interface. Terms show a tooltip,
+//! A Yarn Spinner dialogue shown by ramage (`ramage-yarn`): Yarn runs and translates the
+//! dialogue, ramage displays it with the same tags as the interface. Terms show a tooltip,
 //! the icon and the pause are part of the lines.
 //!
 //! ```sh
@@ -11,8 +11,8 @@
 
 use bevy::{asset::AssetPlugin, prelude::*};
 use bevy_yarnspinner::prelude::*;
-use gildtext::prelude::*;
-use gildtext_yarn::GildTextYarnPlugin;
+use ramage_bevy::prelude::*;
+use ramage_yarn::RamageYarnPlugin;
 
 fn main() {
     App::new()
@@ -33,11 +33,11 @@ fn main() {
                 })
                 // In debug builds, Yarn would otherwise rewrite the dialogue files.
                 .with_development_file_generation(DevelopmentFileGeneration::None),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
-            GildTextYarnPlugin,
+            RamageYarnPlugin,
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

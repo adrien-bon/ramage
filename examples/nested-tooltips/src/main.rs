@@ -1,4 +1,4 @@
-//! gildtext with `bevy_nested_tooltips`: rich text (`RichText::literal`) whose terms open
+//! ramage with `bevy_nested_tooltips`: rich text (`RichText::literal`) whose terms open
 //! tooltips that nest, lock and highlight other nodes.
 //!
 //! ```sh
@@ -8,7 +8,7 @@
 //! The bridge is two custom tags, declared in `assets/ui/tags_base.ron` and written in Rust
 //! here: `[tip=iron]iron[/tip]` puts bevy_nested_tooltips' `TooltipTermLink` on the span,
 //! `[hl=market]market board[/hl]` its `TooltipHighlightLink`. The tooltips themselves are
-//! written with the same markup and converted by `gildtext::core::parse`.
+//! written with the same markup and converted by `ramage_bevy::core::parse`.
 //!
 //! Hover an underlined term; its tooltip has terms of its own. A tooltip closes when the
 //! pointer leaves it: middle click it to lock it, then explore its terms (or drag it). `M`: open
@@ -20,7 +20,7 @@ use bevy::{
     asset::AssetPlugin, ecs::template::template, platform::collections::HashMap, prelude::*,
 };
 use bevy_nested_tooltips::{TooltipReference, prelude::*};
-use gildtext::{core::parse, prelude::*};
+use ramage_bevy::{core::parse, prelude::*};
 
 fn main() {
     App::new()
@@ -30,7 +30,7 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
@@ -96,7 +96,7 @@ fn hover() -> ActivationMethod {
     }
 }
 
-/// Builds a tooltip from gildtext markup: `[tip=key]text[/tip]` becomes a nested term,
+/// Builds a tooltip from ramage markup: `[tip=key]text[/tip]` becomes a nested term,
 /// `[hl=key]text[/hl]` a highlight link, anything else plain text.
 fn tooltip(title: &str, markup: &str) -> TooltipsData {
     let marked = parse(markup).expect("valid tooltip markup");

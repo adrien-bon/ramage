@@ -1,4 +1,4 @@
-// Table de chaînes du résolveur intégré (feature `strings-ron` de gildtext).
+// Table de chaînes du résolveur intégré (feature `strings-ron` de ramage-bevy).
 {
   "iron-price": "Le prix du [term=iron_price]fer[/term] monte[icon=iron/] de [b][gold]+{pct} %[/gold][/b].",
   "greeting": "Bienvenue, {name} !",

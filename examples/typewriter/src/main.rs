@@ -8,7 +8,7 @@
 //! `Space`: show everything (skip), or start over once finished. `↑` / `↓`: speed.
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use gildtext::prelude::*;
+use ramage_bevy::prelude::*;
 
 fn main() {
     App::new()
@@ -18,7 +18,7 @@ fn main() {
                 file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
                 ..default()
             }),
-            GildTextPlugin::default()
+            RamagePlugin::default()
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),

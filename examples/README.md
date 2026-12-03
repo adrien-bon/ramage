@@ -62,7 +62,7 @@ events.
 
 ### `nested-tooltips`
 
-gildtext with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
+ramage with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
 terms open tooltips, tooltips have terms of their own, and some words highlight a panel. The
 bridge is two custom tags, declared in `assets/ui/tags_base.ron` and written in Rust in the
 example:
@@ -72,7 +72,7 @@ example:
   carrying `TooltipHighlight(["market"])`.
 
 The tooltip contents are written with the same markup and turned into the crate's
-`TooltipsContent` with `gildtext::core::parse`. The crate is headless: the example styles each
+`TooltipsContent` with `ramage_bevy::core::parse`. The crate is headless: the example styles each
 tooltip when it spawns (fonts, colors, border) and shows locked tooltips and highlighted panels
 with a gold border.
 
@@ -100,7 +100,7 @@ key itself.
 
 ### `fluent`
 
-`gildtext-fluent`: the markup lives in `assets/locales/{lang}/ui.ftl`, Fluent inserts the
+`ramage-fluent`: the markup lives in `assets/locales/{lang}/ui.ftl`, Fluent inserts the
 arguments.
 
 - a player name with brackets is shown as written, and cannot inject tags;
@@ -117,7 +117,7 @@ arguments.
 
 ### `yarn`
 
-`gildtext-yarn` with `bevy_yarnspinner`: the dialogue `assets/dialogue/merchant.yarn` and its
+`ramage-yarn` with `bevy_yarnspinner`: the dialogue `assets/dialogue/merchant.yarn` and its
 French string table. The dialogue box shows the speaker, the line revealed progressively
 (markup, icons and pauses included), and the options as clickable rich texts. Terms in the
 lines emit the usual `TagEvent`s, so the example adds tooltips above them.
