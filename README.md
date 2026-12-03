@@ -1,15 +1,14 @@
 <h1><img src="branding/logo.svg" alt="ramage" width="480"></h1>
 
-Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms,
-inline icons, fonts and styles declared in RON assets, localization through Fluent, and
-[Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
+Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in RON assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
 
 ```text
 The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold][/b].
 ```
 
-> **Status:** early development. The Bevy-free core (parser, validation tool) works; the Bevy
-> plugin, the Fluent resolver and the Yarn Spinner dialogue view are next.
+> **Status:** early development, not yet published on crates.io; the API may still change. The
+> parser, the validation tool, the Bevy plugin, the Fluent and RON localization and the Yarn
+> Spinner dialogue view all work: see the [examples](#examples).
 
 ## The name
 
