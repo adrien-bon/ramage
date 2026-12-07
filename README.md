@@ -52,6 +52,193 @@ self-closing tag preceded by whitespace swallows one whitespace character after 
 `rises[icon=iron/] by` to keep it. Names and bare values only contain letters, digits and
 `_`: quote anything else (`[term="iron-price"]`).
 
+## Declaring tags
+
+The markup only names tags: what each tag does is declared in RON assets, read from Bevy's
+asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher`
+feature) and checked by [`ramage check`](#validation). The [`assets/`](assets) folder of
+this repository follows the default layout.
+
+| File | Declares | Set with | Needed |
+|---|---|---|---|
+| `ui/tags.ron` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | Yes (default path) |
+| A base sheet, e.g. `ui/tags_base.ron` | Tags shared by several sheets, pulled in with `extends` | `extends: "…"` in the sheet | No |
+| `ui/icons.ron` | Icons by name: `Image("icons/gold.png")` or `Atlas(image: …, tile: (32, 32), index: 0)` | `RamagePlugin::icons`, `--icons` | For `Inline(source: Icon)` tags |
+| `ui/fonts.ron` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `font: Variant(…)` / `Alias(…)` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
+| Rust code | Behaviors of `Custom` tags, reactions to `Emit` | `App::register_tag_behavior`, an observer on `TagEvent` | For `Custom` and `Wrapper` tags |
+
+A tag sheet maps tag names to one of four kinds:
+
+| Kind | Effect | Fields |
+|---|---|---|
+| `Style(…)` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`Variant("bold")` or `Alias("body")`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`Px`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
+| `Wrapper(…)` | A style plus interaction on the covered text | `style: (…)`, `on_hover` / `on_click: Emit("name")`, `cursor` (`Default`, `Pointer`, `Text`, `Help`, `NotAllowed`) |
+| `Inline(…)` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `source: Icon` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
+| `Custom("name")` | A behavior written in Rust, registered under `name` | — |
+
+```ron
+// ui/tags_base.ron: the base vocabulary.
+(
+  tags: {
+    "b":     Style(font: Variant("bold")),
+    "small": Style(size: Em(0.8)),
+    "term":  Wrapper(
+      style: (color: "#7fb3ff", underline: true),
+      on_hover: Emit("term_hover"),
+      cursor: Help,
+    ),
+    "icon":  Inline(source: Icon, height: Em(1.0)),
+    "shake": Custom("shake"),
+  },
+)
+```
+
+```ron
+// ui/tags.ron: a theme on top of it.
+(
+  extends: "ui/tags_base.ron",
+  tags: {
+    "gold": Style(color: "#d4a017"),
+  },
+)
+```
+
+```ron
+// ui/icons.ron
+(
+  icons: {
+    "gold":  Image("icons/gold.png"),
+    "wheat": Atlas(image: "icons/goods.png", tile: (32, 32), index: 7),
+  },
+)
+```
+
+About `extends`:
+
+- the path is an asset path, from the root of the asset folder, not from the sheet's own
+  folder;
+- a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no
+  field-by-field merge: redefining `term` with only a color drops its `on_hover`;
+- tags defined only in the base are kept, and the base may itself extend another sheet;
+  a cycle is an error;
+- editing the base sheet reloads the sheets that extend it. The usual use is one base
+  vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
+
+Unknown fields are rejected, so a typo (`colour`) fails to load instead of being ignored.
+
+## Hover, clicks and tooltips
+
+A `Wrapper` tag with `on_hover` or `on_click` makes the text it covers interactive, and its
+`cursor` replaces the pointer over it. When that text is hovered, left or clicked, ramage
+triggers a `TagEvent` on the `RichText` entity:
+
+| Field | Content |
+|---|---|
+| `kind` | `Hover`, `Unhover` (also sent when the text changes or the entity goes away) or `Click` (primary button) |
+| `name` | The name given by `Emit("…")`: `term_hover` |
+| `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
+| `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
+| `pointer` | The pointer position |
+
+ramage draws no tooltip itself: observe `TagEvent` and show your own node, holding a
+`RichText` so that tooltips are rich text too, at `anchor()`:
+
+```rust
+fn tooltip(
+    event: On<TagEvent>,
+    mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
+    mut text: Single<&mut RichText, With<TooltipText>>,
+) {
+    if event.name != "term_hover" {
+        return;
+    }
+    let (node, visibility) = &mut *tooltip;
+    match event.kind {
+        TagEventKind::Hover => {
+            let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
+                return;
+            };
+            node.left = px(anchor.min.x);
+            node.top = px(anchor.max.y + 6.0);
+            **visibility = Visibility::Visible;
+            // A Fluent message per term, so tooltips are translated: `tooltip-iron_price`.
+            **text = RichText::key(format!("tooltip-{term}"));
+        }
+        TagEventKind::Unhover => **visibility = Visibility::Hidden,
+        TagEventKind::Click => {}
+    }
+}
+```
+
+The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the
+`interactive` and `fluent` examples. To use a tooltip crate instead, declare `Custom` tags
+and register their behaviors in Rust: the `nested-tooltips` example drives
+[`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
+
+## Fluent
+
+[`ramage-fluent`](crates/ramage-fluent) resolves the texts of `RichText::key` with Fluent:
+
+```rust
+App::new()
+    .add_plugins((
+        DefaultPlugins,
+        RamagePlugin::default().icons("ui/icons.ron"),
+        RamageFluent::new(["ui.ftl"]),
+    ))
+    .insert_resource(Locale::new("fr").with_fallback("en"));
+
+// Later, in a system:
+commands.spawn(RichText::key("iron-price").arg("pct", 18));
+```
+
+- Files: `assets/locales/<language>/ui.ftl`, one folder per language (`RamageFluent::dir`
+  changes `locales`), several files per language if needed.
+- Keys are message ids (`iron-price`) or attributes (`iron-price-breakdown.tooltip`);
+  missing messages fall back to the next language of the `Locale`.
+- Changing the `Locale` resource loads the new language and composes every text again.
+- Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String
+  arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
+
+```ftl
+iron-price = The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+{ $pct }%[/gold][/b].
+tooltip-iron_price = [b]Iron[/b]: used by smiths and armies.
+```
+
+Without Fluent, the `strings-ron` feature of `ramage-bevy` reads plain string tables,
+`locales/<language>/*.ron` (key → string, `{name}` arguments, no plural rules): see the
+`string-tables` example. In both cases, `ramage check` verifies that every translation
+uses the same `[term=…]` and icon tags and the same variables as the others.
+
+## Yarn Spinner
+
+[`ramage-yarn`](crates/ramage-yarn) is a dialogue view for
+[`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner): Yarn Spinner runs and
+translates the dialogue, ramage displays it.
+
+```rust
+App::new().add_plugins((
+    DefaultPlugins,
+    YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn")),
+    RamagePlugin::default().icons("ui/icons.ron"),
+    RamageYarnPlugin,
+));
+```
+
+- Write the dialogue in `.yarn` files with the same tags as the interface: lines use the
+  same tag sheet, fonts and icons, and emit the same `TagEvent`s, so one tooltip observer
+  covers both.
+- Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin`
+  with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line
+  on.
+- The view shows the speaker's name in its own box and reveals each line progressively;
+  declare `"pause": Custom("pause")` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
+  or a click shows the whole line, then continues; options are clickable, or chosen with
+  the number keys.
+
+See the `yarn` and `fluent-yarn` examples. `ramage check` also checks the string tables
+under `dialogue/`.
+
 ## Examples
 
 Each example is a standalone binary in [`examples/`](examples), run with
@@ -77,7 +264,8 @@ cargo run -p ramage-cli -- check assets
 
 Checks the tag sheet, fonts and icons, every Fluent message and every Yarn Spinner string
 table: tags exist and are closed, icons exist, translations use the same `[term=…]` and
-icon tags and the same variables. See [`assets/`](assets) for the expected layout.
+icon tags and the same variables. The expected layout is described in
+[Declaring tags](#declaring-tags), and followed by [`assets/`](assets).
 
 ## Development
 
