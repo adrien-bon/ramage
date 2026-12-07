@@ -28,7 +28,8 @@ fn app() -> App {
     .init_resource::<Finished>()
     .add_observer(|_: On<RevealFinished>, mut finished: ResMut<Finished>| finished.0 += 1);
     let sheet: TagSheet =
-        from_ron(r#"(tags: { "pause": Custom("pause"), "icon": Inline(source: Icon) })"#).unwrap();
+        from_ron(r#"(tags: { "pause": Custom(behavior: "pause"), "icon": Inline(source: Icon) })"#)
+            .unwrap();
     let handle = app
         .world_mut()
         .resource_mut::<Assets<TagSheetAsset>>()

@@ -32,8 +32,8 @@ const SHEET: &str = r##"(
       on_click: Emit("term_click"),
       cursor: Help,
     ),
-    "pause": Custom("pause"),
-    "mark": Custom("mark"),
+    "pause": Custom(behavior: "pause"),
+    "mark": Custom(behavior: "mark"),
   },
 )"##;
 
@@ -426,5 +426,55 @@ fn the_innermost_tag_sets_the_cursor() {
     assert_eq!(
         app.world().get::<CursorIcon>(window),
         Some(&CursorIcon::from(SystemCursorIcon::Pointer))
+    );
+}
+
+#[test]
+fn custom_tags_can_be_styled_and_interactive() {
+    let mut app = app(r##"(tags: {
+            "tip": Custom(
+                behavior: "mark",
+                style: (color: "#ff0000", underline: true),
+                on_hover: Emit("tip_hover"),
+                on_click: Emit("tip_click"),
+            ),
+            "plain": Custom(behavior: "mark"),
+        })"##);
+    let root = spawn(&mut app, "[tip]a[/tip] [plain]b[/plain]");
+    let spans = spans(&mut app, root);
+    let world = app.world();
+    assert_eq!(
+        world.get::<TextColor>(spans[0]).unwrap().0,
+        Color::srgb_u8(255, 0, 0)
+    );
+    assert!(world.get::<Underline>(spans[0]).is_some());
+    // The behavior is applied as well.
+    assert!(world.get::<Marked>(spans[0]).is_some());
+    assert!(world.get::<RichSpan>(spans[0]).unwrap().is_interactive());
+    // Without events or cursor, a custom tag does not make its text interactive.
+    assert!(world.get::<Marked>(spans[2]).is_some());
+    assert!(!world.get::<RichSpan>(spans[2]).unwrap().is_interactive());
+
+    assert_eq!(hover(&mut app, &[spans[0]]), [TagEventKind::Hover]);
+    assert_eq!(
+        click(&mut app, spans[0], PointerButton::Primary),
+        [TagEventKind::Click]
+    );
+}
+
+#[test]
+fn invalid_style_values_are_ignored_not_fatal() {
+    let mut app = app(r##"(tags: {
+            "bad": Style(color: "red", font: Variant("heavy"), underline: true),
+        })"##);
+    let root = spawn(&mut app, "[bad]x[/bad]");
+    let span = spans(&mut app, root)[0];
+    let world = app.world();
+    // The other properties of the tag still apply.
+    assert!(world.get::<Underline>(span).is_some());
+    assert_eq!(world.get::<TextColor>(span).unwrap().0, Color::WHITE);
+    assert_eq!(
+        world.get::<TextFont>(span).unwrap().weight,
+        FontWeight::NORMAL
     );
 }

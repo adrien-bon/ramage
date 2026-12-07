@@ -6,8 +6,8 @@ use std::fmt;
 use crate::{
     MarkedText, Warning,
     assets::{
-        FONT_VARIANTS, FontRef, FontSet, IconSet, InlineSource, TagDef, TagSheet, TextStyle,
-        parse_color,
+        Behavior, FONT_VARIANTS, FontRef, FontSet, FontVariant, HexColor, IconSet, InlineSource,
+        TagDef, TagSheet, TextStyle,
     },
     parse_with_warnings,
 };
@@ -26,6 +26,7 @@ pub enum Severity {
 
 /// A problem found by a check.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Issue {
     /// How serious it is.
     pub severity: Severity,
@@ -34,6 +35,14 @@ pub struct Issue {
 }
 
 impl Issue {
+    /// An issue of the given severity.
+    pub fn new(severity: Severity, message: impl Into<String>) -> Self {
+        Self {
+            severity,
+            message: message.into(),
+        }
+    }
+
     /// An error.
     pub fn error(message: impl Into<String>) -> Self {
         Self {
@@ -158,19 +167,16 @@ pub fn check_tag_sheet(tags: &TagSheet, fonts: Option<&FontSet>) -> Vec<(String,
                 push(issue);
             }
         }
-        match def {
-            TagDef::Wrapper(wrapper) => {
-                for behavior in [&wrapper.on_hover, &wrapper.on_click].into_iter().flatten() {
-                    let crate::assets::Behavior::Emit(event) = behavior;
-                    if event.is_empty() {
-                        push(Issue::error("Emit needs an event name"));
-                    }
-                }
+        for behavior in [def.on_hover(), def.on_click()].into_iter().flatten() {
+            let Behavior::Emit(event) = behavior;
+            if event.is_empty() {
+                push(Issue::error("Emit needs an event name"));
             }
-            TagDef::Custom(behavior) if behavior.is_empty() => {
-                push(Issue::error("Custom needs a behavior name"));
-            }
-            _ => {}
+        }
+        if let TagDef::Custom(custom) = def
+            && custom.behavior.is_empty()
+        {
+            push(Issue::error("Custom needs a behavior name"));
         }
     }
     issues
@@ -179,16 +185,14 @@ pub fn check_tag_sheet(tags: &TagSheet, fonts: Option<&FontSet>) -> Vec<(String,
 fn check_style(style: &TextStyle, fonts: Option<&FontSet>) -> Vec<Issue> {
     let mut issues = Vec::new();
     for (field, color) in [("color", &style.color), ("background", &style.background)] {
-        if let Some(color) = color
-            && parse_color(color).is_none()
-        {
+        if let Some(HexColor::Invalid(color)) = color {
             issues.push(Issue::error(format!(
                 "{field} `{color}` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color"
             )));
         }
     }
     match &style.font {
-        Some(FontRef::Variant(variant)) if !FONT_VARIANTS.contains(&variant.as_str()) => {
+        Some(FontRef::Variant(FontVariant::Unknown(variant))) => {
             issues.push(Issue::error(format!(
                 "unknown font variant `{variant}` (expected one of {})",
                 FONT_VARIANTS.join(", ")
@@ -275,7 +279,7 @@ mod tests {
                 "gold": Style(color: "#d4a017"),
                 "term": Wrapper(on_hover: Emit("term_hover")),
                 "icon": Inline(source: Icon),
-                "pause": Custom("pause"),
+                "pause": Custom(behavior: "pause"),
             })"##,
         )
         .unwrap()

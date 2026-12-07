@@ -74,7 +74,7 @@ A tag sheet maps tag names to one of four kinds:
 | `Style(…)` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`Variant("bold")` or `Alias("body")`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`Px`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
 | `Wrapper(…)` | A style plus interaction on the covered text | `style: (…)`, `on_hover` / `on_click: Emit("name")`, `cursor` (`Default`, `Pointer`, `Text`, `Help`, `NotAllowed`) |
 | `Inline(…)` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `source: Icon` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
-| `Custom("name")` | A behavior written in Rust, registered under `name` | — |
+| `Custom(…)` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `behavior: "name"`, and optionally `style`, `on_hover`, `on_click`, `cursor` |
 
 ```ron
 // ui/tags_base.ron: the base vocabulary.
@@ -88,7 +88,8 @@ A tag sheet maps tag names to one of four kinds:
       cursor: Help,
     ),
     "icon":  Inline(source: Icon, height: Em(1.0)),
-    "shake": Custom("shake"),
+    "shake": Custom(behavior: "shake"),
+    "tip":   Custom(behavior: "tip", style: (color: "#7fb3ff", underline: true)),
   },
 )
 ```
@@ -125,11 +126,15 @@ About `extends`:
   vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
 
 Unknown fields are rejected, so a typo (`colour`) fails to load instead of being ignored.
+A malformed value (a color like `"red"`, a font variant like `Variant("heavy")`) does not
+stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of
+the tag still applies.
 
 ## Hover, clicks and tooltips
 
-A `Wrapper` tag with `on_hover` or `on_click` makes the text it covers interactive, and its
-`cursor` replaces the pointer over it. When that text is hovered, left or clicked, ramage
+A `Wrapper` tag, or a `Custom` tag with `on_hover`, `on_click` or `cursor`, makes the text it
+covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when
+tags are nested). When that text is hovered, left or clicked, ramage
 triggers a `TagEvent` on the `RichText` entity:
 
 | Field | Content |
@@ -184,7 +189,7 @@ App::new()
     .add_plugins((
         DefaultPlugins,
         RamagePlugin::default().icons("ui/icons.ron"),
-        RamageFluent::new(["ui.ftl"]),
+        RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"));
 
@@ -192,8 +197,8 @@ App::new()
 commands.spawn(RichText::key("iron-price").arg("pct", 18));
 ```
 
-- Files: `assets/locales/<language>/ui.ftl`, one folder per language (`RamageFluent::dir`
-  changes `locales`), several files per language if needed.
+- Files: path patterns where `{lang}` stands for the language, `locales/{lang}/ui.ftl` by
+  default (`RamageFluentPlugin::default()`); several files per language if needed.
 - Keys are message ids (`iron-price`) or attributes (`iron-price-breakdown.tooltip`);
   missing messages fall back to the next language of the `Locale`.
 - Changing the `Locale` resource loads the new language and composes every text again.
@@ -235,7 +240,7 @@ App::new().add_plugins((
   with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line
   on.
 - The view shows the speaker's name in its own box and reveals each line progressively;
-  declare `"pause": Custom("pause")` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
+  declare `"pause": Custom(behavior: "pause")` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
   or a click shows the whole line, then continues; options are clickable, or chosen with
   the number keys.
 

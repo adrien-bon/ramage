@@ -63,6 +63,7 @@ pub struct IconSetAsset {
 
 /// Error while loading a ramage asset.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum LoadError {
     /// The file could not be read.
     #[error("cannot read the file: {0}")]

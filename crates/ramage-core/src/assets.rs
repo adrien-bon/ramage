@@ -17,7 +17,7 @@
 //!             cursor: Pointer,
 //!         ),
 //!         "icon": Inline(source: Icon, height: Em(1.0)),
-//!         "shake": Custom("shake"),
+//!         "shake": Custom(behavior: "shake"),
 //!     },
 //! )"##).unwrap();
 //! assert!(matches!(sheet.get("term"), Some(TagDef::Wrapper(_))));
@@ -72,6 +72,7 @@ impl TagSheet {
 
 /// What a tag does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum TagDef {
     /// Changes how the covered text looks; styles stack.
     Style(TextStyle),
@@ -79,8 +80,8 @@ pub enum TagDef {
     Wrapper(Wrapper),
     /// Replaced by inline content (an image); used self-closing: `[icon=gold/]`.
     Inline(Inline),
-    /// A behavior registered in Rust under this name.
-    Custom(String),
+    /// A behavior registered in Rust, with an optional style and interaction.
+    Custom(CustomTag),
 }
 
 impl TagDef {
@@ -99,9 +100,75 @@ impl TagDef {
         match self {
             TagDef::Style(style) => Some(style),
             TagDef::Wrapper(wrapper) => Some(&wrapper.style),
+            TagDef::Custom(custom) => Some(&custom.style),
+            TagDef::Inline(_) => None,
+        }
+    }
+
+    /// Behavior when the pointer enters the covered text.
+    pub fn on_hover(&self) -> Option<&Behavior> {
+        match self {
+            TagDef::Wrapper(wrapper) => wrapper.on_hover.as_ref(),
+            TagDef::Custom(custom) => custom.on_hover.as_ref(),
             _ => None,
         }
     }
+
+    /// Behavior on click.
+    pub fn on_click(&self) -> Option<&Behavior> {
+        match self {
+            TagDef::Wrapper(wrapper) => wrapper.on_click.as_ref(),
+            TagDef::Custom(custom) => custom.on_click.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Cursor shown over the covered text.
+    pub fn cursor(&self) -> Option<Cursor> {
+        match self {
+            TagDef::Wrapper(wrapper) => wrapper.cursor,
+            TagDef::Custom(custom) => custom.cursor,
+            _ => None,
+        }
+    }
+
+    /// Whether the covered text is interactive: always for a wrapper, for a custom tag when it
+    /// has a behavior or a cursor.
+    pub fn is_interactive(&self) -> bool {
+        match self {
+            TagDef::Wrapper(_) => true,
+            TagDef::Custom(custom) => {
+                custom.on_hover.is_some() || custom.on_click.is_some() || custom.cursor.is_some()
+            }
+            _ => false,
+        }
+    }
+}
+
+/// A tag whose behavior is written in Rust (`register_tag_behavior` in `ramage-bevy`). It can
+/// also style its text and react to the pointer, like a [`Wrapper`]:
+///
+/// ```ron
+/// "tip": Custom(behavior: "tip", style: (color: "#7fb3ff", underline: true)),
+/// "pause": Custom(behavior: "pause"),
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomTag {
+    /// Name the behavior is registered under.
+    pub behavior: String,
+    /// Style of the covered text.
+    #[serde(default)]
+    pub style: TextStyle,
+    /// Behavior when the pointer enters the covered text.
+    #[serde(default)]
+    pub on_hover: Option<Behavior>,
+    /// Behavior on click.
+    #[serde(default)]
+    pub on_click: Option<Behavior>,
+    /// Cursor shown over the covered text.
+    #[serde(default)]
+    pub cursor: Option<Cursor>,
 }
 
 /// Text style properties; unset properties are inherited from the enclosing tags.
@@ -110,8 +177,8 @@ impl TagDef {
 pub struct TextStyle {
     /// Font: a variant of the current family, or another family.
     pub font: Option<FontRef>,
-    /// Text color, `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
-    pub color: Option<String>,
+    /// Text color.
+    pub color: Option<HexColor>,
     /// Font size.
     pub size: Option<Size>,
     /// Underline the text.
@@ -119,20 +186,130 @@ pub struct TextStyle {
     /// Strike the text through.
     pub strikethrough: Option<bool>,
     /// Background color behind the text.
-    pub background: Option<String>,
+    pub background: Option<HexColor>,
+}
+
+/// A color, written `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.
+///
+/// A malformed color does not make the whole file fail: it is kept as
+/// [`HexColor::Invalid`], reported by validation, and ignored when rendering.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum HexColor {
+    /// sRGB bytes: red, green, blue, alpha.
+    Rgba([u8; 4]),
+    /// A string that is not a color, as written.
+    Invalid(String),
+}
+
+impl HexColor {
+    /// The sRGB bytes, unless the color is invalid.
+    pub fn rgba(&self) -> Option<[u8; 4]> {
+        match self {
+            HexColor::Rgba(rgba) => Some(*rgba),
+            HexColor::Invalid(_) => None,
+        }
+    }
+}
+
+impl From<String> for HexColor {
+    fn from(text: String) -> Self {
+        match parse_color(&text) {
+            Some(rgba) => HexColor::Rgba(rgba),
+            None => HexColor::Invalid(text),
+        }
+    }
+}
+
+impl From<&str> for HexColor {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
+impl From<HexColor> for String {
+    fn from(color: HexColor) -> Self {
+        color.to_string()
+    }
+}
+
+impl std::fmt::Display for HexColor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            HexColor::Rgba([r, g, b, a]) => write!(f, "#{r:02x}{g:02x}{b:02x}{a:02x}"),
+            HexColor::Invalid(text) => f.write_str(text),
+        }
+    }
 }
 
 /// Font selection in a style.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum FontRef {
-    /// A variant of the current family: `regular`, `bold`, `italic` or `bold_italic`.
-    Variant(String),
+    /// A variant of the current family: `Variant("bold")`.
+    Variant(FontVariant),
     /// A family alias of the [`FontSet`].
     Alias(String),
 }
 
 /// Font variants a [`FontFamily`] can provide.
 pub const FONT_VARIANTS: [&str; 4] = ["regular", "bold", "italic", "bold_italic"];
+
+/// A face of a font family, written by name: `"regular"`, `"bold"`, `"italic"` or
+/// `"bold_italic"` (see [`FONT_VARIANTS`]).
+///
+/// An unknown name does not make the whole file fail: it is kept as
+/// [`FontVariant::Unknown`], reported by validation, and ignored when rendering.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum FontVariant {
+    /// The regular face.
+    Regular,
+    /// The bold face.
+    Bold,
+    /// The italic face.
+    Italic,
+    /// The bold italic face.
+    BoldItalic,
+    /// A name that is not a variant, as written.
+    Unknown(String),
+}
+
+impl FontVariant {
+    /// The name of the variant, as written in a tag sheet.
+    pub fn name(&self) -> &str {
+        match self {
+            FontVariant::Regular => "regular",
+            FontVariant::Bold => "bold",
+            FontVariant::Italic => "italic",
+            FontVariant::BoldItalic => "bold_italic",
+            FontVariant::Unknown(name) => name,
+        }
+    }
+}
+
+impl From<String> for FontVariant {
+    fn from(name: String) -> Self {
+        match name.as_str() {
+            "regular" => FontVariant::Regular,
+            "bold" => FontVariant::Bold,
+            "italic" => FontVariant::Italic,
+            "bold_italic" => FontVariant::BoldItalic,
+            _ => FontVariant::Unknown(name),
+        }
+    }
+}
+
+impl From<&str> for FontVariant {
+    fn from(name: &str) -> Self {
+        name.to_owned().into()
+    }
+}
+
+impl From<FontVariant> for String {
+    fn from(variant: FontVariant) -> Self {
+        variant.name().to_owned()
+    }
+}
 
 /// A size.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -161,6 +338,7 @@ pub struct Wrapper {
 
 /// A behavior triggered by a [`Wrapper`] tag.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Behavior {
     /// Emit an event with this name.
     Emit(String),
@@ -168,6 +346,7 @@ pub enum Behavior {
 
 /// Pointer cursor shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum Cursor {
     /// The default arrow.
     Default,
@@ -197,6 +376,7 @@ pub struct Inline {
 
 /// Source of inline content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum InlineSource {
     /// An icon of the [`IconSet`], named by the tag's value: `[icon=gold/]`.
     Icon,
@@ -364,16 +544,67 @@ mod tests {
     #[test]
     fn sheets_merge() {
         let base: TagSheet =
-            from_ron(r##"(tags: { "b": Style(color: "#000"), "i": Custom("x") })"##).unwrap();
+            from_ron(r##"(tags: { "b": Style(color: "#000"), "i": Custom(behavior: "x") })"##)
+                .unwrap();
         let theme: TagSheet =
             from_ron(r##"(extends: "base.ron", tags: { "b": Style(color: "#fff") })"##).unwrap();
         assert_eq!(theme.extends.as_deref(), Some("base.ron"));
         let merged = theme.merged_over(base);
         assert_eq!(merged.tags.len(), 2);
         assert_eq!(
-            merged.get("b").unwrap().style().unwrap().color.as_deref(),
-            Some("#fff")
+            merged.get("b").unwrap().style().unwrap().color,
+            Some(HexColor::Rgba([255, 255, 255, 255]))
         );
+    }
+
+    #[test]
+    fn invalid_colors_and_variants_are_kept_not_rejected() {
+        let sheet: TagSheet = from_ron(
+            r##"(tags: {
+                "ok": Style(color: "#d4a017", font: Variant("bold")),
+                "bad": Style(color: "red", background: "#12345", font: Variant("heavy")),
+            })"##,
+        )
+        .unwrap();
+        let ok = sheet.get("ok").unwrap().style().unwrap();
+        assert_eq!(
+            ok.color.as_ref().and_then(HexColor::rgba),
+            Some([0xd4, 0xa0, 0x17, 255])
+        );
+        assert_eq!(ok.font, Some(FontRef::Variant(FontVariant::Bold)));
+        let bad = sheet.get("bad").unwrap().style().unwrap();
+        assert_eq!(bad.color, Some(HexColor::Invalid("red".into())));
+        assert_eq!(bad.background, Some(HexColor::Invalid("#12345".into())));
+        assert_eq!(
+            bad.font,
+            Some(FontRef::Variant(FontVariant::Unknown("heavy".into())))
+        );
+    }
+
+    #[test]
+    fn custom_tags_can_style_and_interact() {
+        let sheet: TagSheet = from_ron(
+            r##"(tags: {
+                "pause": Custom(behavior: "pause"),
+                "tip": Custom(
+                    behavior: "tip",
+                    style: (color: "#7fb3ff", underline: true),
+                    on_hover: Emit("tip_hover"),
+                    cursor: Help,
+                ),
+            })"##,
+        )
+        .unwrap();
+        let pause = sheet.get("pause").unwrap();
+        assert!(!pause.is_interactive());
+        assert_eq!(pause.style(), Some(&TextStyle::default()));
+        let tip = sheet.get("tip").unwrap();
+        assert!(tip.is_interactive());
+        assert_eq!(tip.style().unwrap().underline, Some(true));
+        assert_eq!(tip.on_hover(), Some(&Behavior::Emit("tip_hover".into())));
+        assert_eq!(tip.cursor(), Some(Cursor::Help));
+        // The short form is gone.
+        assert!(from_ron::<TagSheet>(r#"(tags: { "x": Custom("x") })"#).is_err());
     }
 
     #[test]

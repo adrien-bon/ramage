@@ -148,7 +148,6 @@ impl std::fmt::Debug for Resolver {
         f.debug_struct("Resolver")
             .field("generation", &self.generation)
             .field("revision", &self.inner.revision())
-            .field("language", &self.inner.language())
             .finish_non_exhaustive()
     }
 }
@@ -294,7 +293,10 @@ mod tests {
 
     #[test]
     fn nothing_matches_gives_the_default() {
-        assert_eq!(Locale::negotiate(["ja"], ["en", "fr"], "en"), Locale::new("en"));
+        assert_eq!(
+            Locale::negotiate(["ja"], ["en", "fr"], "en"),
+            Locale::new("en")
+        );
         assert_eq!(
             Locale::negotiate(Vec::<&str>::new(), ["en", "fr"], "en"),
             Locale::new("en")
@@ -303,7 +305,10 @@ mod tests {
 
     #[test]
     fn invalid_tags_are_ignored() {
-        assert_eq!(negotiate(&["not a tag", "fr"], &["en", "??", "fr"]), ["fr", "en"]);
+        assert_eq!(
+            negotiate(&["not a tag", "fr"], &["en", "??", "fr"]),
+            ["fr", "en"]
+        );
     }
 
     #[test]

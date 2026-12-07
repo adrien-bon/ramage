@@ -19,11 +19,11 @@
     ),
 
     "icon":  Inline(source: Icon, height: Em(1.0)),
-    "pause": Custom("pause"),
-    "shake": Custom("shake"),
-    "pulse": Custom("pulse"),
+    "pause": Custom(behavior: "pause"),
+    "shake": Custom(behavior: "shake"),
+    "pulse": Custom(behavior: "pulse"),
     // Tooltips of bevy_nested_tooltips (examples/nested-tooltips).
-    "tip":   Custom("tip"),
-    "hl":    Custom("hl"),
+    "tip":   Custom(behavior: "tip", style: (color: "#80b3ff", underline: true)),
+    "hl":    Custom(behavior: "hl", style: (color: "#d9a621")),
   },
 )

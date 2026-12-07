@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use bevy::{asset::AssetPlugin, prelude::*, scene::ScenePlugin};
-use ramage_bevy::{prelude::*, strings::RamageStrings};
+use ramage_bevy::{prelude::*, strings::RamageStringsPlugin};
 
 fn shown(app: &App, root: Entity) -> String {
     let world = app.world();
@@ -38,7 +38,7 @@ fn resolves_and_switches_language() {
         },
         ScenePlugin,
         RamagePlugin::default(),
-        RamageStrings::default(),
+        RamageStringsPlugin::default(),
     ))
     .insert_resource(Locale::new("en"));
     let price = app

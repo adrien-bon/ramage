@@ -21,12 +21,16 @@ the workspace share the same version.
   - `MarkedText`: plain text plus possibly overlapping attribute ranges, and
     `MarkedText::segments` to cut it at every attribute boundary.
   - `escape` and `Args::escaped`, so that inserted values cannot inject tags.
-  - `TextResolver` trait, the single point of contact with localization crates, and
-    `NullResolver`.
+  - `TextResolver` trait, the single point of contact with localization crates (`resolve`,
+    and `revision`, 0 by default), and `NullResolver`.
   - `strings` module (`assets` feature): RON string tables with `{name}` placeholders, and
     `TableResolver` over them, with fallback languages.
   - `assets` feature: RON asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
-    loaded with `from_ron`.
+    loaded with `from_ron`. Tags are `Style`, `Wrapper`, `Inline` or `Custom(behavior: …)`; a
+    custom tag can also have a style, `on_hover`, `on_click` and a cursor. Colors
+    (`HexColor`) and font variants (`FontVariant`) are typed, but a malformed one does not
+    make the file fail: it is kept, reported by validation, and ignored when rendering.
+  - Public enums and error types that will grow are `#[non_exhaustive]`.
   - `validate` module: checks of texts (unknown or unclosed tags, inline tags that are not
     self-closing, unknown icons), tag sheets and font sets, and tag signatures to compare
     translations.
@@ -42,14 +46,15 @@ the workspace share the same version.
     `TextFont` and `TextColor`. A text is composed again when its source, its base style,
     `RemSize`, the assets or the language change; setting the same source again does nothing.
     Removing `RichText` removes its spans.
-  - `TagEvent` (hover, unhover, click) on wrapper tags, with the tag's value, properties,
+  - `TagEvent` (hover, unhover, click) on wrapper tags, and custom tags with `on_hover` or
+    `on_click`, with the tag's value, properties,
     spans and on-screen rectangles; inline images inside a tag count too. Only the primary
     button clicks. A hovered tag gets `Unhover` when it disappears (new text, `RichText`
     removed, entity despawned), but stays hovered, without events, when the text is
     recomposed and the same tag is still there. The window cursor follows the `cursor` of the
     innermost hovered tag.
-  - Custom tags: `register_tag_behavior` maps a `Custom("…")` tag to a BSN patch applied to
-    the spans it covers; self-closing custom tags are kept in `RichTextState::points`.
+  - Custom tags: `register_tag_behavior` maps a `Custom(behavior: "…")` tag to a BSN patch
+    applied to the spans it covers; self-closing custom tags are kept in `RichTextState::points`.
   - Localization hooks: `RichText::key("…").arg("…", value)`, resolved in the active
     `Locale` (language and fallbacks) by the `Resolver` resource that adapters fill. String
     arguments are escaped first, so they cannot inject tags. Changing the locale rebuilds
@@ -57,15 +62,15 @@ the workspace share the same version.
     key. `LanguageFiles` helps adapters load per-language files. `Locale::negotiate`
     picks among the shipped languages those matching the player's (`fr-CA` finds `fr`,
     `en-GB` finds `en-US`), with `fluent-langneg`.
-  - `strings-ron` feature: `RamageStrings`, a resolver over
+  - `strings-ron` feature: `RamageStringsPlugin`, a resolver over
     `locales/{lang}/strings.ron` string tables, reloaded when they change.
   - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or
-    inline image, pauses on `[pause=…/]` (a `Custom("pause")` tag; consecutive pauses add up), `skip()`, and emits
-    `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
+    inline image, pauses on `[pause=…/]` (a `Custom(behavior: "pause")` tag; consecutive
+    pauses add up), `skip()`, and emits `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
     images are cut after layout, so revealing never lays the text out again.
   - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.
-- `ramage-fluent`: `RamageFluent` loads `locales/{lang}/*.ftl` files for the active
-  locale and its fallbacks and installs a `FluentResolver` (on `fluent-bundle`: plurals,
+- `ramage-fluent`: `RamageFluentPlugin` loads Fluent files, given as path patterns
+  (`locales/{lang}/ui.ftl` by default), for the active locale and its fallbacks and installs a `FluentResolver` (on `fluent-bundle`: plurals,
   selectors, message attributes as `id.attribute` keys, no Unicode isolation marks). The
   resolver is rebuilt when the locale or a file changes. `fluent` example: language switch
   and plurals at runtime.

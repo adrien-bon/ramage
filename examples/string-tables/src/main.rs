@@ -8,7 +8,7 @@
 //! `L`: English → French → German (no German table: every key falls back to English).
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use ramage_bevy::{prelude::*, strings::RamageStrings};
+use ramage_bevy::{prelude::*, strings::RamageStringsPlugin};
 
 fn main() {
     App::new()
@@ -22,7 +22,7 @@ fn main() {
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
-            RamageStrings::new(["locales/{lang}/strings.ron"]),
+            RamageStringsPlugin::new(["locales/{lang}/strings.ron"]),
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

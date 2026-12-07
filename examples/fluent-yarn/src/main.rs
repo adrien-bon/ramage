@@ -13,7 +13,7 @@
 use bevy::{asset::AssetPlugin, prelude::*};
 use bevy_yarnspinner::prelude::*;
 use ramage_bevy::prelude::*;
-use ramage_fluent::RamageFluent;
+use ramage_fluent::RamageFluentPlugin;
 use ramage_yarn::RamageYarnPlugin;
 
 fn main() {
@@ -38,7 +38,7 @@ fn main() {
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
             // Interface strings.
-            RamageFluent::new(["ui.ftl"]),
+            RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
             // Dialogue view; its language follows the same `Locale`.
             RamageYarnPlugin,
         ))

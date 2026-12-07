@@ -115,13 +115,11 @@ pub trait TextResolver: Send + Sync + 'static {
     /// The string for `key` in the active language, with `args` inserted.
     fn resolve(&self, key: &str, args: &Args) -> Option<String>;
 
-    /// A number that changes whenever the language or the strings change, so that resolved
-    /// texts can be rebuilt.
-    fn revision(&self) -> u64;
-
-    /// The active language (`"fr"`, `"en-US"`...), if known: used to pick fonts.
-    fn language(&self) -> Option<&str> {
-        None
+    /// A number that changes when the strings change without the resolver being replaced, so
+    /// that resolved texts are rebuilt. Resolvers rebuilt on every change (the usual case:
+    /// installing a new resolver already rebuilds the texts) keep the default, 0.
+    fn revision(&self) -> u64 {
+        0
     }
 }
 
@@ -132,9 +130,5 @@ pub struct NullResolver;
 impl TextResolver for NullResolver {
     fn resolve(&self, _key: &str, _args: &Args) -> Option<String> {
         None
-    }
-
-    fn revision(&self) -> u64 {
-        0
     }
 }

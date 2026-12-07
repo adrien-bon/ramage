@@ -5,13 +5,13 @@
 //! ```no_run
 //! use bevy::prelude::*;
 //! use ramage_bevy::prelude::*;
-//! use ramage_fluent::RamageFluent;
+//! use ramage_fluent::RamageFluentPlugin;
 //!
 //! App::new()
 //!     .add_plugins((
 //!         DefaultPlugins,
 //!         RamagePlugin::default(),
-//!         RamageFluent::new(["ui.ftl"]),
+//!         RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
 //!     ))
 //!     .insert_resource(Locale::new("fr").with_fallback("en"))
 //!     .add_systems(Startup, |mut commands: Commands| {
@@ -38,6 +38,7 @@ pub struct FtlAsset(pub Arc<FluentResource>);
 
 /// Error while loading a `.ftl` file.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum FtlError {
     /// The file could not be read.
     #[error("cannot read the file: {0}")]
@@ -130,6 +131,11 @@ impl FluentResolver {
         }
     }
 
+    /// The active language: the first one the resolver was built with.
+    pub fn language(&self) -> &str {
+        &self.language
+    }
+
     /// Formats a message in one bundle, errors logged.
     fn format(
         bundle: &FluentBundle<Arc<FluentResource>>,
@@ -173,54 +179,39 @@ impl TextResolver for FluentResolver {
             .iter()
             .find_map(|bundle| Self::format(bundle, key, &args))
     }
-
-    fn revision(&self) -> u64 {
-        0
-    }
-
-    fn language(&self) -> Option<&str> {
-        Some(&self.language)
-    }
 }
 
 /// Loads `.ftl` files for the active [`Locale`] (and its fallbacks) and installs a
 /// [`FluentResolver`]. Needs [`RamagePlugin`](ramage_bevy::RamagePlugin).
 #[derive(Debug, Clone)]
-pub struct RamageFluent {
-    dir: String,
-    files: Vec<String>,
+pub struct RamageFluentPlugin {
+    patterns: Vec<String>,
 }
 
-impl RamageFluent {
-    /// The Fluent files of each language, relative to `<dir>/<language>/` (`dir` is `locales`
-    /// unless changed with [`RamageFluent::dir`]).
-    pub fn new(files: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        Self {
-            dir: "locales".into(),
-            files: files.into_iter().map(Into::into).collect(),
-        }
+impl Default for RamageFluentPlugin {
+    fn default() -> Self {
+        Self::new(["locales/{lang}/ui.ftl"])
     }
+}
 
-    /// The folder holding one sub-folder per language.
-    pub fn dir(mut self, dir: impl Into<String>) -> Self {
-        self.dir = dir.into();
-        self
+impl RamageFluentPlugin {
+    /// The Fluent files, as path patterns where `{lang}` stands for the language:
+    /// `locales/{lang}/ui.ftl`. Files of the same language are searched in order.
+    pub fn new(patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self {
+            patterns: patterns.into_iter().map(Into::into).collect(),
+        }
     }
 }
 
 #[derive(Resource)]
 struct FluentFiles(LanguageFiles<FtlAsset>);
 
-impl Plugin for RamageFluent {
+impl Plugin for RamageFluentPlugin {
     fn build(&self, app: &mut App) {
-        let dir = self.dir.trim_end_matches('/');
-        let patterns = self
-            .files
-            .iter()
-            .map(|file| format!("{dir}/{{lang}}/{file}"));
         app.init_asset::<FtlAsset>()
             .register_asset_loader(FtlLoader)
-            .insert_resource(FluentFiles(LanguageFiles::new(patterns)))
+            .insert_resource(FluentFiles(LanguageFiles::new(self.patterns.clone())))
             .add_systems(PreUpdate, update_resolver);
     }
 }
@@ -296,7 +287,7 @@ mod tests {
             "[b]Greeting[/b]"
         );
         assert_eq!(fr.resolve("missing", &args), None);
-        assert_eq!(fr.language(), Some("fr"));
+        assert_eq!(fr.language(), "fr");
     }
 
     #[test]

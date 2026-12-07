@@ -29,8 +29,8 @@ pub enum TagEventKind {
     Click,
 }
 
-/// Emitted on the [`RichText`](crate::RichText) entity when a wrapper tag with `on_hover` or
-/// `on_click` is hovered, left or clicked. Observe it on the entity, or globally:
+/// Emitted on the [`RichText`](crate::RichText) entity when a wrapper or custom tag with
+/// `on_hover` or `on_click` is hovered, left or clicked. Observe it on the entity, or globally:
 ///
 /// ```no_run
 /// # use bevy::prelude::*;
@@ -43,6 +43,7 @@ pub enum TagEventKind {
 /// # App::new().add_observer(tooltips);
 /// ```
 #[derive(EntityEvent, Debug, Clone)]
+#[non_exhaustive]
 pub struct TagEvent {
     /// The [`RichText`](crate::RichText) entity.
     pub entity: Entity,
@@ -200,6 +201,7 @@ fn system_cursor(cursor: Cursor) -> SystemCursorIcon {
         Cursor::Text => SystemCursorIcon::Text,
         Cursor::Help => SystemCursorIcon::Help,
         Cursor::NotAllowed => SystemCursorIcon::NotAllowed,
+        _ => SystemCursorIcon::Default,
     }
 }
 

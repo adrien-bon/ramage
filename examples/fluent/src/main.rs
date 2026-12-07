@@ -11,7 +11,7 @@
 
 use bevy::{asset::AssetPlugin, prelude::*};
 use ramage_bevy::prelude::*;
-use ramage_fluent::RamageFluent;
+use ramage_fluent::RamageFluentPlugin;
 
 fn main() {
     App::new()
@@ -25,7 +25,7 @@ fn main() {
                 .tags("ui/tags.ron")
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
-            RamageFluent::new(["ui.ftl"]),
+            RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

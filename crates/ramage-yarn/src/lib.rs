@@ -151,7 +151,7 @@ pub struct DialogueOptionButton {
 
 /// The dialogue view: replaces Yarn's example view. Needs `YarnSpinnerPlugin` and
 /// [`RamagePlugin`](ramage_bevy::RamagePlugin); the tag sheet should define `pause` as
-/// `Custom("pause")`.
+/// `Custom(behavior: "pause")`.
 #[derive(Debug, Clone, Default)]
 pub struct RamageYarnPlugin;
 

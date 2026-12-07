@@ -31,7 +31,7 @@ fn main() {
                 .fonts("ui/fonts.ron")
                 .icons("ui/icons.ron"),
         ))
-        // Custom tags: `"pulse": Custom("pulse")` in the tag sheet, Rust behavior here.
+        // Custom tags: `"pulse": Custom(behavior: "pulse")` in the tag sheet, Rust behavior here.
         .register_tag_behavior("pulse", |args| {
             let speed = args.num("speed", 3.0);
             Box::new(bsn! { Pulse { speed: {speed} } })

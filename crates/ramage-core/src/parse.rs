@@ -24,6 +24,7 @@ pub const CONTENTS_PROPERTY: &str = "contents";
 
 /// Why a string could not be parsed.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ParseErrorKind {
     /// The text ended inside a tag.
     #[error("unexpected end of text inside a tag")]
@@ -85,6 +86,7 @@ impl fmt::Display for ParseError {
 
 /// Something the parser accepts, like Yarn does, but that is probably a mistake.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Warning {
     /// An opening tag never closed: it produces no attribute.
     UnclosedTag {

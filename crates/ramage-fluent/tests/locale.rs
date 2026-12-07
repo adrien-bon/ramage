@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use bevy::{asset::AssetPlugin, prelude::*, scene::ScenePlugin};
 use ramage_bevy::{RichSpan, prelude::*};
-use ramage_fluent::RamageFluent;
+use ramage_fluent::RamageFluentPlugin;
 
 fn app() -> App {
     let mut app = App::new();
@@ -17,7 +17,7 @@ fn app() -> App {
         },
         ScenePlugin,
         RamagePlugin::default(),
-        RamageFluent::new(["ui.ftl"]),
+        RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
     ))
     .insert_resource(Locale::new("en"));
     app

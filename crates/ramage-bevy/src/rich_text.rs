@@ -7,7 +7,7 @@ use bevy::{
 };
 use ramage_core::{
     ArgValue, Args, Attribute, MarkedText, Segment,
-    assets::{self as data, Cursor, FontRef, Size, TagDef, TagSheet, parse_color},
+    assets::{self as data, Cursor, FontRef, FontVariant, HexColor, Size, TagDef, TagSheet},
 };
 
 use crate::{
@@ -153,8 +153,8 @@ pub(crate) struct Timeline {
     pub(crate) units: usize,
 }
 
-/// Name of the custom behavior the revealer treats as a pause: `"pause": Custom("pause")` in
-/// the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
+/// Name of the custom behavior the revealer treats as a pause: `"pause": Custom(behavior:
+/// "pause")` in the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
 pub const PAUSE_BEHAVIOR: &str = "pause";
 
 impl RichTextState {
@@ -261,17 +261,19 @@ impl<'a> StyleState<'a> {
 
     fn apply(&mut self, style: &data::TextStyle) {
         match &style.font {
-            Some(FontRef::Variant(variant)) => match variant.as_str() {
-                "regular" => (self.bold, self.italic) = (false, false),
-                "bold" => self.bold = true,
-                "italic" => self.italic = true,
-                "bold_italic" => (self.bold, self.italic) = (true, true),
-                _ => {}
+            Some(FontRef::Variant(variant)) => match variant {
+                FontVariant::Regular => (self.bold, self.italic) = (false, false),
+                FontVariant::Bold => self.bold = true,
+                FontVariant::Italic => self.italic = true,
+                FontVariant::BoldItalic => (self.bold, self.italic) = (true, true),
+                // Reported when the tag sheet loads.
+                FontVariant::Unknown(_) => {}
             },
             Some(FontRef::Alias(alias)) => self.alias = Some(alias.clone()),
             None => {}
         }
-        if let Some(color) = style.color.as_deref().and_then(color) {
+        // Invalid colors are reported when the tag sheet loads, and ignored here.
+        if let Some(color) = style.color.as_ref().and_then(color) {
             self.color = color;
         }
         if let Some(size) = style.size {
@@ -283,7 +285,7 @@ impl<'a> StyleState<'a> {
         if let Some(strikethrough) = style.strikethrough {
             self.strikethrough = strikethrough;
         }
-        if let Some(background) = style.background.as_deref().and_then(color) {
+        if let Some(background) = style.background.as_ref().and_then(color) {
             self.background = Some(background);
         }
     }
@@ -334,8 +336,8 @@ impl<'a> StyleState<'a> {
     }
 }
 
-fn color(hex: &str) -> Option<Color> {
-    parse_color(hex).map(|[r, g, b, a]| Color::srgba_u8(r, g, b, a))
+fn color(hex: &HexColor) -> Option<Color> {
+    hex.rgba().map(|[r, g, b, a]| Color::srgba_u8(r, g, b, a))
 }
 
 /// What composition needs from the assets, once they are ready.
@@ -615,15 +617,20 @@ fn compose_one(
     state.timeline = Timeline::default();
     let mut zone_of = vec![None; attributes.len()];
     for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
-        if let Some(TagDef::Wrapper(wrapper)) = def {
+        // Wrappers, and custom tags with a behavior or a cursor, make interactive zones.
+        if let Some(def) = def
+            && def.is_interactive()
+        {
             zone_of[index] = Some(state.zones.len());
-            let emit =
-                |b: &Option<data::Behavior>| b.as_ref().map(|data::Behavior::Emit(n)| n.clone());
+            let emit = |b: Option<&data::Behavior>| match b {
+                Some(data::Behavior::Emit(name)) => Some(name.clone()),
+                _ => None,
+            };
             state.zones.push(Zone {
                 attribute: attribute.clone(),
-                on_hover: emit(&wrapper.on_hover),
-                on_click: emit(&wrapper.on_click),
-                cursor: wrapper.cursor,
+                on_hover: emit(def.on_hover()),
+                on_click: emit(def.on_click()),
+                cursor: def.cursor(),
                 spans: Vec::new(),
             });
         }
@@ -675,8 +682,8 @@ fn compose_one(
                     span.insert(TextBackgroundColor(background));
                 }
                 for &index in &active {
-                    if let Some(TagDef::Custom(name)) = defs[index] {
-                        apply_behavior(&mut span, behaviors, name, &attributes[index]);
+                    if let Some(TagDef::Custom(custom)) = defs[index] {
+                        apply_behavior(&mut span, behaviors, &custom.behavior, &attributes[index]);
                     }
                 }
                 let entity = span.id();
@@ -730,8 +737,8 @@ fn compose_one(
                         timeline.items.push((entity, timeline.units, 1));
                         timeline.units += 1;
                     }
-                    Some(TagDef::Custom(name)) => {
-                        if name == PAUSE_BEHAVIOR {
+                    Some(TagDef::Custom(custom)) => {
+                        if custom.behavior == PAUSE_BEHAVIOR {
                             let seconds = attribute.value().and_then(|v| v.as_f32()).unwrap_or(0.5);
                             let timeline = &mut state.timeline;
                             timeline.pauses.push((timeline.units, seconds.max(0.0)));
@@ -789,6 +796,7 @@ fn inline_image(
                 ..default()
             })
         }
+        _ => None,
     }
 }
 

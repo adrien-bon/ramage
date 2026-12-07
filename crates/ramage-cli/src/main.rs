@@ -145,7 +145,11 @@ fn check_texts(
             for issue in check_text(rendering, tags, icons).issues {
                 clean = false;
                 let message = format!("in variant [{variant}]: {}", issue.message);
-                report.issue(&text.location, &subject, Issue { message, ..issue });
+                report.issue(
+                    &text.location,
+                    &subject,
+                    Issue::new(issue.severity, message),
+                );
             }
         }
         if clean {

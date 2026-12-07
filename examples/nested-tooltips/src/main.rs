@@ -5,9 +5,9 @@
 //! cargo run -p nested-tooltips
 //! ```
 //!
-//! The bridge is two custom tags, declared in `assets/ui/tags_base.ron` and written in Rust
-//! here: `[tip=iron]iron[/tip]` puts bevy_nested_tooltips' `TooltipTermLink` on the span,
-//! `[hl=market]market board[/hl]` its `TooltipHighlightLink`. The tooltips themselves are
+//! The bridge is two custom tags. Their look is declared in `assets/ui/tags_base.ron`, their
+//! behavior written in Rust here: `[tip=iron]iron[/tip]` puts bevy_nested_tooltips'
+//! `TooltipTermLink` on the span, `[hl=market]market board[/hl]` its `TooltipHighlightLink`. The tooltips themselves are
 //! written with the same markup and converted by `ramage_bevy::core::parse`.
 //!
 //! Hover an underlined term; its tooltip has terms of its own. A tooltip closes when the
@@ -39,19 +39,12 @@ fn main() {
         // `[tip=key]…[/tip]`: hovering the span opens the tooltip `key` of the `TooltipMap`.
         .register_tag_behavior("tip", |args| {
             let key = value_of(args);
-            Box::new(bsn! {
-                template(move |_| Ok(TooltipTermLink::new(&key)))
-                Underline
-                TextColor(TERM)
-            })
+            Box::new(bsn! { template(move |_| Ok(TooltipTermLink::new(&key))) })
         })
         // `[hl=key]…[/hl]`: hovering the span highlights the nodes with `TooltipHighlight(key)`.
         .register_tag_behavior("hl", |args| {
             let key = value_of(args);
-            Box::new(bsn! {
-                template(move |_| Ok(TooltipHighlightLink(key.clone())))
-                TextColor(HIGHLIGHT)
-            })
+            Box::new(bsn! { template(move |_| Ok(TooltipHighlightLink(key.clone()))) })
         })
         .insert_resource(TooltipConfiguration {
             activation_method: hover(),
@@ -79,6 +72,7 @@ fn main() {
         .run();
 }
 
+// The same colors as the `tip` and `hl` tags of the tag sheet.
 const TERM: Color = Color::srgb(0.5, 0.7, 1.0);
 const HIGHLIGHT: Color = Color::srgb(0.85, 0.65, 0.13);
 const PANEL: Color = Color::srgb(0.1, 0.1, 0.13);

@@ -42,25 +42,25 @@ impl AssetLoader for StringTableLoader {
 ///
 /// ```no_run
 /// # use bevy::prelude::*;
-/// # use ramage_bevy::{prelude::*, strings::RamageStrings};
+/// # use ramage_bevy::{prelude::*, strings::RamageStringsPlugin};
 /// App::new().add_plugins((
 ///     DefaultPlugins,
 ///     RamagePlugin::default(),
-///     RamageStrings::new(["locales/{lang}/strings.ron"]),
+///     RamageStringsPlugin::new(["locales/{lang}/strings.ron"]),
 /// ));
 /// ```
 #[derive(Debug, Clone)]
-pub struct RamageStrings {
+pub struct RamageStringsPlugin {
     patterns: Vec<String>,
 }
 
-impl Default for RamageStrings {
+impl Default for RamageStringsPlugin {
     fn default() -> Self {
         Self::new(["locales/{lang}/strings.ron"])
     }
 }
 
-impl RamageStrings {
+impl RamageStringsPlugin {
     /// The string tables, as path patterns where `{lang}` stands for the language. Tables of
     /// the same language are searched in order.
     pub fn new(patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
@@ -73,7 +73,7 @@ impl RamageStrings {
 #[derive(Resource)]
 struct StringFiles(LanguageFiles<StringTableAsset>);
 
-impl Plugin for RamageStrings {
+impl Plugin for RamageStringsPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<StringTableAsset>()
             .register_asset_loader(StringTableLoader)

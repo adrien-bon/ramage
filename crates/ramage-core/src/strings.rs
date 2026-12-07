@@ -94,19 +94,16 @@ impl TableResolver {
             tables,
         }
     }
+
+    /// The language the resolver was built for.
+    pub fn language(&self) -> &str {
+        &self.language
+    }
 }
 
 impl TextResolver for TableResolver {
     fn resolve(&self, key: &str, args: &Args) -> Option<String> {
         self.tables.iter().find_map(|table| table.format(key, args))
-    }
-
-    fn revision(&self) -> u64 {
-        0
-    }
-
-    fn language(&self) -> Option<&str> {
-        Some(&self.language)
     }
 }
 
@@ -151,6 +148,6 @@ mod tests {
         );
         assert_eq!(resolver.resolve("bye", &args).as_deref(), Some("Bye"));
         assert_eq!(resolver.resolve("nope", &args), None);
-        assert_eq!(resolver.language(), Some("fr"));
+        assert_eq!(resolver.language(), "fr");
     }
 }
