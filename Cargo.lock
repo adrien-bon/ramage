@@ -5182,9 +5182,11 @@ name = "ramage-bevy"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "fluent-langneg",
  "ramage-core",
  "serde",
  "thiserror 2.0.21",
+ "unic-langid",
 ]
 
 [[package]]

@@ -54,7 +54,9 @@ the workspace share the same version.
     `Locale` (language and fallbacks) by the `Resolver` resource that adapters fill. String
     arguments are escaped first, so they cannot inject tags. Changing the locale rebuilds
     every text and picks the font set's per-language `overrides`; a missing key shows the
-    key. `LanguageFiles` helps adapters load per-language files.
+    key. `LanguageFiles` helps adapters load per-language files. `Locale::negotiate`
+    picks among the shipped languages those matching the player's (`fr-CA` finds `fr`,
+    `en-GB` finds `en-US`), with `fluent-langneg`.
   - `strings-ron` feature: `RamageStrings`, a resolver over
     `locales/{lang}/strings.ron` string tables, reloaded when they change.
   - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or

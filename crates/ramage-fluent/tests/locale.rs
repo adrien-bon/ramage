@@ -133,3 +133,17 @@ fn missing_keys_show_the_key() {
     run_until(&mut app, |app| !shown(app, known).0.is_empty());
     assert_eq!(shown(&mut app, missing).0, "no-such-key");
 }
+
+#[test]
+fn a_negotiated_locale_loads_the_matching_folder() {
+    let mut app = app();
+    // A Canadian French player: there is no `locales/fr-CA`, `locales/fr` is used.
+    app.insert_resource(Locale::negotiate(["fr-CA"], ["en", "fr"], "en"));
+    let stock = app
+        .world_mut()
+        .spawn(RichText::key("stock").arg("count", 0))
+        .id();
+    run_until(&mut app, |app| !shown(app, stock).0.is_empty());
+    // French text, French plural rules (0 is singular).
+    assert_eq!(shown(&mut app, stock).0, "Il reste une caisse de blé.");
+}

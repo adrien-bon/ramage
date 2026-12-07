@@ -197,6 +197,9 @@ commands.spawn(RichText::key("iron-price").arg("pct", 18));
 - Keys are message ids (`iron-price`) or attributes (`iron-price-breakdown.tooltip`);
   missing messages fall back to the next language of the `Locale`.
 - Changing the `Locale` resource loads the new language and composes every text again.
+- Languages match folder names exactly. To start from the player's languages, negotiate
+  among the shipped ones: `Locale::negotiate(["fr-CA"], ["en", "fr"], "en")` gives `fr`,
+  then `en` (`en-GB` would find `en-US`, `fr` would find `fr-FR`).
 - Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String
   arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
 

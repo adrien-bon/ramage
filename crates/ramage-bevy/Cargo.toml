@@ -22,9 +22,11 @@ bevy = { workspace = true, features = [
     "bevy_window",
     "ui_picking",
 ] }
+fluent-langneg.workspace = true
 ramage-core = { workspace = true, features = ["assets"] }
 serde.workspace = true
 thiserror.workspace = true
+unic-langid.workspace = true
 
 [dev-dependencies]
 bevy = { workspace = true, default-features = true, features = ["file_watcher"] }

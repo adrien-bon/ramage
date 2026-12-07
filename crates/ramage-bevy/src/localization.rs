@@ -7,12 +7,18 @@
 use std::sync::Arc;
 
 use bevy::{asset::AssetEvent, prelude::*};
+use fluent_langneg::{NegotiationStrategy, negotiate_languages};
 use ramage_core::{NullResolver, TextResolver};
+use unic_langid::LanguageIdentifier;
 
 /// The active language, and the languages to fall back to, in order.
 ///
 /// Changing it rebuilds every text: adapters load the new language, and fonts can depend on it
 /// (`overrides` of the font set).
+///
+/// Languages are matched exactly, as folder names. To start from the player's languages
+/// (`fr-CA`, `en-GB`...), build it with [`Locale::negotiate`], which picks among the
+/// languages the game ships.
 #[derive(Resource, Debug, Clone, PartialEq, Eq)]
 pub struct Locale {
     /// Active language (`"fr"`, `"en-US"`...).
@@ -42,6 +48,50 @@ impl Locale {
         self
     }
 
+    /// The available languages that match the requested ones, best first, then `default`.
+    ///
+    /// Matching follows Fluent's language negotiation (`fluent-langneg`, filtering
+    /// strategy): `fr-CA` finds `fr`, `en-GB` finds `en-US`, `fr` finds `fr-FR`. Tags that
+    /// do not parse are ignored. The result is spelled as in `available`, so it names the
+    /// language folders. When nothing matches, it is `Locale::new(default)`.
+    ///
+    /// ```
+    /// # use ramage_bevy::Locale;
+    /// let locale = Locale::negotiate(["fr-CA"], ["en", "fr"], "en");
+    /// assert_eq!(locale, Locale::new("fr").with_fallback("en"));
+    /// ```
+    pub fn negotiate(
+        requested: impl IntoIterator<Item = impl AsRef<str>>,
+        available: impl IntoIterator<Item = impl AsRef<str>>,
+        default: &str,
+    ) -> Self {
+        let requested: Vec<LanguageIdentifier> = requested
+            .into_iter()
+            .filter_map(|tag| tag.as_ref().parse().ok())
+            .collect();
+        let available: Vec<Named> = available
+            .into_iter()
+            .filter_map(|name| Named::new(name.as_ref()))
+            .collect();
+        let default_named = Named::new(default);
+        let negotiated = negotiate_languages(
+            &requested,
+            &available,
+            default_named.as_ref(),
+            NegotiationStrategy::Filtering,
+        );
+        let mut names: Vec<&str> = negotiated.iter().map(|n| n.name.as_str()).collect();
+        names.push(default);
+        let mut chain = names.into_iter();
+        let mut locale = Self::new(chain.next().unwrap_or(default));
+        for name in chain {
+            if !locale.chain().contains(&name) {
+                locale.fallbacks.push(name.to_owned());
+            }
+        }
+        locale
+    }
+
     /// The active language, then its fallbacks, without duplicates.
     pub fn chain(&self) -> Vec<&str> {
         let mut chain: Vec<&str> = Vec::with_capacity(1 + self.fallbacks.len());
@@ -51,6 +101,28 @@ impl Locale {
             }
         }
         chain
+    }
+}
+
+/// A language as written by the user, with its parsed identifier, for negotiation.
+#[derive(Debug, PartialEq)]
+struct Named {
+    name: String,
+    id: LanguageIdentifier,
+}
+
+impl Named {
+    fn new(name: &str) -> Option<Self> {
+        Some(Self {
+            name: name.to_owned(),
+            id: name.parse().ok()?,
+        })
+    }
+}
+
+impl AsRef<LanguageIdentifier> for Named {
+    fn as_ref(&self) -> &LanguageIdentifier {
+        &self.id
     }
 }
 
@@ -187,5 +259,55 @@ impl<A: Asset> LanguageFiles<A> {
 
     fn handles(&self) -> impl Iterator<Item = &Handle<A>> {
         self.languages.iter().flat_map(|(_, handles)| handles)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn negotiate(requested: &[&str], available: &[&str]) -> Vec<String> {
+        let locale = Locale::negotiate(requested, available, "en");
+        locale.chain().into_iter().map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn a_regional_request_finds_the_language() {
+        assert_eq!(negotiate(&["fr-CA"], &["en", "fr"]), ["fr", "en"]);
+    }
+
+    #[test]
+    fn another_region_of_the_same_language_matches() {
+        assert_eq!(negotiate(&["en-GB"], &["en-US", "fr"]), ["en-US", "en"]);
+    }
+
+    #[test]
+    fn a_bare_language_finds_a_regional_folder() {
+        assert_eq!(negotiate(&["fr"], &["fr-FR", "en"]), ["fr-FR", "en"]);
+    }
+
+    #[test]
+    fn requested_order_is_kept() {
+        assert_eq!(negotiate(&["de", "fr"], &["en", "fr"]), ["fr", "en"]);
+        assert_eq!(negotiate(&["fr", "en"], &["en", "fr"]), ["fr", "en"]);
+    }
+
+    #[test]
+    fn nothing_matches_gives_the_default() {
+        assert_eq!(Locale::negotiate(["ja"], ["en", "fr"], "en"), Locale::new("en"));
+        assert_eq!(
+            Locale::negotiate(Vec::<&str>::new(), ["en", "fr"], "en"),
+            Locale::new("en")
+        );
+    }
+
+    #[test]
+    fn invalid_tags_are_ignored() {
+        assert_eq!(negotiate(&["not a tag", "fr"], &["en", "??", "fr"]), ["fr", "en"]);
+    }
+
+    #[test]
+    fn the_spelling_of_available_is_kept() {
+        assert_eq!(negotiate(&["en-US"], &["en-us", "fr"]), ["en-us", "en"]);
     }
 }
