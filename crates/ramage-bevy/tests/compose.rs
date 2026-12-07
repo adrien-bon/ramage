@@ -2,10 +2,17 @@
 
 use bevy::{
     asset::AssetPlugin,
-    picking::{backend::HitData, hover::HoverMap, pointer::PointerId},
+    camera::NormalizedRenderTarget,
+    picking::{
+        backend::HitData,
+        events::{Pointer, PointerClick},
+        hover::HoverMap,
+        pointer::{Location, PointerButton, PointerId},
+    },
     platform::collections::HashMap,
     prelude::*,
     scene::ScenePlugin,
+    window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
     RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagEvent, TagEventKind,
@@ -255,5 +262,169 @@ fn hovering_a_term_emits_tag_events() {
     assert_eq!(
         app.world().resource::<Received>().0,
         [hover_event(TagEventKind::Unhover)]
+    );
+}
+
+/// Simulates the mouse over `entities`, and returns the events received.
+fn hover(app: &mut App, entities: &[Entity]) -> Vec<TagEventKind> {
+    let hits = entities
+        .iter()
+        .map(|e| (*e, HitData::new(Entity::PLACEHOLDER, 0.0, None, None)))
+        .collect();
+    let mut map = HashMap::default();
+    map.insert(PointerId::Mouse, hits);
+    app.insert_resource(HoverMap(map));
+    app.update();
+    received(app)
+}
+
+fn received(app: &mut App) -> Vec<TagEventKind> {
+    std::mem::take(&mut app.world_mut().resource_mut::<Received>().0)
+        .into_iter()
+        .map(|(kind, ..)| kind)
+        .collect()
+}
+
+fn spawn(app: &mut App, text: &str) -> Entity {
+    let root = app.world_mut().spawn(RichText::literal(text)).id();
+    app.update();
+    root
+}
+
+#[test]
+fn recomposes_when_the_base_style_changes() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "plain");
+    app.world_mut().get_mut::<TextColor>(root).unwrap().0 = Color::BLACK;
+    app.update();
+    let span = spans(&mut app, root)[0];
+    assert_eq!(app.world().get::<TextColor>(span).unwrap().0, Color::BLACK);
+    app.world_mut().get_mut::<TextFont>(root).unwrap().font_size = FontSize::Px(33.0);
+    app.update();
+    let span = spans(&mut app, root)[0];
+    assert_eq!(
+        app.world().get::<TextFont>(span).unwrap().font_size,
+        FontSize::Px(33.0)
+    );
+}
+
+#[test]
+fn despawning_a_hovered_text_emits_unhover() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "[term=a]x[/term]");
+    let span = spans(&mut app, root)[0];
+    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    app.insert_resource(HoverMap::default());
+    app.world_mut().entity_mut(root).despawn();
+    app.update();
+    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+}
+
+#[test]
+fn removing_rich_text_emits_unhover_and_removes_the_spans() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "[term=a]x[/term]");
+    let span = spans(&mut app, root)[0];
+    let on_entity = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .entity_mut(root)
+        .observe(move |event: On<TagEvent>, mut commands: Commands| {
+            if event.kind == TagEventKind::Unhover {
+                commands.entity(on_entity).insert(Name::new("unhovered"));
+            }
+        });
+    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    app.insert_resource(HoverMap::default());
+    app.world_mut().entity_mut(root).remove::<RichText>();
+    app.update();
+    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+    assert!(app.world().get::<Name>(on_entity).is_some());
+    assert!(spans(&mut app, root).is_empty());
+    // It can come back.
+    app.world_mut()
+        .entity_mut(root)
+        .insert(RichText::literal("again"));
+    app.update();
+    assert_eq!(spans(&mut app, root).len(), 1);
+}
+
+#[test]
+fn an_unchanged_text_keeps_its_spans() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "same");
+    let before = spans(&mut app, root);
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("same");
+    app.update();
+    assert_eq!(spans(&mut app, root), before);
+}
+
+#[test]
+fn recomposing_keeps_an_identical_zone_hovered() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "1 [term=a]x[/term]");
+    let span = spans(&mut app, root)[1];
+    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    *app.world_mut().get_mut::<RichText>(root).unwrap() =
+        RichText::literal("2 [term=b]y[/term] [term=a]x[/term]");
+    app.update();
+    assert_eq!(received(&mut app), []);
+    let span = spans(&mut app, root)[3];
+    assert_eq!(hover(&mut app, &[span]), []);
+    // Gone from the new text: left.
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("[term=b]y[/term]");
+    app.insert_resource(HoverMap::default());
+    app.update();
+    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+}
+
+fn click(app: &mut App, entity: Entity, button: PointerButton) -> Vec<TagEventKind> {
+    let location = Location {
+        target: NormalizedRenderTarget::None {
+            width: 100,
+            height: 100,
+        },
+        position: Vec2::ZERO,
+    };
+    app.world_mut().trigger(PointerClick {
+        entity,
+        pointer: Pointer::new(PointerId::Mouse, location),
+        button,
+        hit: HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
+        duration: std::time::Duration::ZERO,
+        count: 1,
+    });
+    app.update();
+    received(app)
+}
+
+#[test]
+fn only_the_primary_button_clicks() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "[term=a]x[/term]");
+    let span = spans(&mut app, root)[0];
+    assert_eq!(click(&mut app, span, PointerButton::Secondary), []);
+    assert_eq!(click(&mut app, span, PointerButton::Middle), []);
+    assert_eq!(
+        click(&mut app, span, PointerButton::Primary),
+        [TagEventKind::Click]
+    );
+}
+
+#[test]
+fn the_innermost_tag_sets_the_cursor() {
+    let mut app = app(r##"(tags: {
+            "out": Wrapper(cursor: Help),
+            "in": Wrapper(cursor: Pointer),
+        })"##);
+    let window = app
+        .world_mut()
+        .spawn((Window::default(), PrimaryWindow))
+        .id();
+    let root = spawn(&mut app, "[out]a [in]b[/in][/out]");
+    let span = spans(&mut app, root)[1];
+    hover(&mut app, &[span]);
+    assert_eq!(
+        app.world().get::<CursorIcon>(window),
+        Some(&CursorIcon::from(SystemCursorIcon::Pointer))
     );
 }

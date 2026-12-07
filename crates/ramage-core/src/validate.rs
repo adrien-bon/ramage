@@ -1,5 +1,5 @@
-//! Checks of texts and assets, shared by the validation tool and the Bevy plugin (which
-//! reports them in development).
+//! Checks of texts and assets, shared by the validation tool and the Bevy plugin (which logs
+//! the problems of the tag sheet and the font set when they load).
 
 use std::fmt;
 

@@ -49,6 +49,11 @@ pub use ramage_core::{ArgValue, Args, TextResolver};
 pub use reveal::{Reveal, RevealFinished};
 pub use rich_text::{PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState};
 
+use ramage_core::{
+    assets::TagSheet,
+    validate::{Severity, check_font_set, check_tag_sheet},
+};
+
 use assets::{
     FontSetAsset, FontSetLoader, IconSetAsset, IconSetLoader, TagSheetAsset, TagSheetLoader,
 };
@@ -138,7 +143,7 @@ impl Plugin for RamagePlugin {
             .add_systems(PreStartup, load_assets)
             .add_systems(
                 PostUpdate,
-                (track_asset_changes, rich_text::compose)
+                (track_asset_changes, report_asset_issues, rich_text::compose)
                     .chain()
                     .before(UiSystems::Prepare),
             )
@@ -151,7 +156,8 @@ impl Plugin for RamagePlugin {
                     .chain()
                     .after(UiSystems::PostLayout),
             )
-            .add_observer(events::on_click);
+            .add_observer(events::on_click)
+            .add_observer(rich_text::on_remove);
     }
 }
 
@@ -205,5 +211,51 @@ fn track_asset_changes(
         | changed(&mut icons, assets.icons.as_ref());
     if hit {
         assets.revision += 1;
+    }
+}
+
+/// Logs the problems of the tag sheet and the font set (unknown font variant or alias, invalid
+/// color...), once per [`RamageAssets::revision`], when every configured asset is loaded. The
+/// texts still render: what is wrong is ignored.
+fn report_asset_issues(
+    assets: Option<Res<RamageAssets>>,
+    server: Res<AssetServer>,
+    tag_sheets: Res<Assets<TagSheetAsset>>,
+    font_sets: Res<Assets<FontSetAsset>>,
+    icon_sets: Res<Assets<IconSetAsset>>,
+    mut reported: Local<Option<u64>>,
+) {
+    let Some(assets) = assets else {
+        return;
+    };
+    if *reported == Some(assets.revision) {
+        return;
+    }
+    let empty = TagSheet::default();
+    let Some(resources) = rich_text::resources(
+        &assets,
+        &server,
+        &tag_sheets,
+        &font_sets,
+        &icon_sets,
+        &empty,
+    ) else {
+        return;
+    };
+    *reported = Some(assets.revision);
+    let fonts = resources.fonts.map(|f| &f.data);
+    let sheet_issues = check_tag_sheet(resources.tags, fonts)
+        .into_iter()
+        .map(|(tag, issue)| (format!("tag sheet, [{tag}]"), issue));
+    let font_issues = fonts
+        .map(check_font_set)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|issue| ("font set".to_owned(), issue));
+    for (place, issue) in sheet_issues.chain(font_issues) {
+        match issue.severity {
+            Severity::Error => error!("ramage-bevy: {place}: {}", issue.message),
+            Severity::Warning => warn!("ramage-bevy: {place}: {}", issue.message),
+        }
     }
 }

@@ -99,3 +99,25 @@ fn skip_shows_everything_and_new_content_starts_over() {
     assert!(!reveal.is_finished());
     assert!(reveal.shown() < 3);
 }
+
+#[test]
+fn two_pauses_in_a_row_both_wait() {
+    let mut app = app();
+    let text = app
+        .world_mut()
+        .spawn((
+            RichText::literal("ab[pause=0.3/][pause=0.3/]cd"),
+            Reveal::per_second(10.0),
+        ))
+        .id();
+    app.update();
+    app.update();
+    let mut steps = Vec::new();
+    for _ in 0..12 {
+        app.update();
+        steps.push(shown(&app, text).min(99));
+    }
+    // 0.6 s on hold at 2: six or seven frames, with rounding.
+    let held = steps.iter().filter(|&&n| n == 2).count();
+    assert!((6..=8).contains(&held), "{steps:?}");
+}

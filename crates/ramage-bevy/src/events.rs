@@ -4,7 +4,7 @@ use bevy::{
     picking::{
         events::PointerClick,
         hover::HoverMap,
-        pointer::{PointerId, PointerLocation},
+        pointer::{PointerButton, PointerId, PointerLocation},
     },
     platform::collections::HashMap,
     prelude::*,
@@ -14,7 +14,7 @@ use ramage_core::{Properties, assets::Cursor};
 
 use crate::{
     geometry::{BlockQuery, span_rects},
-    rich_text::{RichSpan, RichTextState},
+    rich_text::{RichSpan, RichTextState, Zone},
 };
 
 /// What happened to an interactive tag.
@@ -22,9 +22,10 @@ use crate::{
 pub enum TagEventKind {
     /// A pointer entered the tag's text.
     Hover,
-    /// No pointer is over the tag's text anymore (or the text was recomposed).
+    /// No pointer is over the tag's text anymore, or the tag is gone (new text, removed
+    /// [`RichText`](crate::RichText), despawned entity).
     Unhover,
-    /// The tag's text was clicked.
+    /// The tag's text was clicked with the primary button.
     Click,
 }
 
@@ -136,7 +137,7 @@ pub(crate) fn track_hover(
         zones.sort_unstable();
         zones.dedup();
         if zones == state.hovered {
-            if let Some(c) = zones.iter().find_map(|&z| state.zones[z].cursor) {
+            if let Some(c) = innermost_cursor(&zones, &state.zones) {
                 wanted_cursor = Some(c);
             }
             continue;
@@ -158,7 +159,7 @@ pub(crate) fn track_hover(
                 commands.trigger(TagEvent::new(root, kind, name, zone, rects, pointer));
             }
         }
-        if let Some(c) = zones.iter().find_map(|&z| state.zones[z].cursor) {
+        if let Some(c) = innermost_cursor(&zones, &state.zones) {
             wanted_cursor = Some(c);
         }
         state.hovered = zones;
@@ -186,6 +187,12 @@ pub(crate) fn track_hover(
     }
 }
 
+/// The cursor of the innermost hovered zone that asks for one. Zones are in the order of their
+/// opening tags, so a nested tag comes after the tags around it.
+fn innermost_cursor(hovered: &[usize], zones: &[Zone]) -> Option<Cursor> {
+    hovered.iter().rev().find_map(|&z| zones[z].cursor)
+}
+
 fn system_cursor(cursor: Cursor) -> SystemCursorIcon {
     match cursor {
         Cursor::Default => SystemCursorIcon::Default,
@@ -196,7 +203,7 @@ fn system_cursor(cursor: Cursor) -> SystemCursorIcon {
     }
 }
 
-/// Turns clicks on spans (or on inline images) into click events.
+/// Turns primary-button clicks on spans (or on inline images) into click events.
 pub(crate) fn on_click(
     click: On<PointerClick>,
     mut commands: Commands,
@@ -207,7 +214,11 @@ pub(crate) fn on_click(
     parents: Query<&ChildOf>,
 ) {
     // Clicks bubble up from spans to the root: handle each click once, where it started.
-    if click.event_target() != click.original_event_target() {
+    // Only the primary button clicks a tag: the others are free for the game (a middle click
+    // that locks a tooltip, a context menu...).
+    if click.event_target() != click.original_event_target()
+        || click.button != PointerButton::Primary
+    {
         return;
     }
     let position = click.pointer.position;

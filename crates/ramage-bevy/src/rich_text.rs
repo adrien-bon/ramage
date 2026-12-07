@@ -134,8 +134,11 @@ pub struct RichTextState {
     /// What the revealer shows, in order.
     pub(crate) timeline: Timeline,
     /// Bumped when the content of the text changes (not on a mere recomposition after a
-    /// language or asset change): a running reveal starts over.
+    /// language, style or asset change): a running reveal starts over.
     pub(crate) content: u64,
+    /// The source this text was last composed from: setting the same source again (an
+    /// unchanged argument, for instance) composes nothing.
+    source: Option<RichTextSource>,
 }
 
 /// The reveal order of a composed text: text spans (one unit per grapheme), inline images
@@ -374,6 +377,15 @@ pub(crate) fn resources<'a>(
     })
 }
 
+/// A [`RichText`] entity, with its base style, as [`compose`] reads it.
+type RootQuery = (
+    Entity,
+    Ref<'static, RichText>,
+    Ref<'static, TextFont>,
+    Ref<'static, TextColor>,
+    &'static mut RichTextState,
+);
+
 /// Rebuilds the spans of every [`RichText`] that changed, or of all of them when an asset
 /// changed.
 #[allow(clippy::too_many_arguments)]
@@ -388,13 +400,7 @@ pub(crate) fn compose(
     rem: Option<Res<RemSize>>,
     locale: Option<Res<Locale>>,
     resolver: Option<Res<Resolver>>,
-    mut roots: Query<(
-        Entity,
-        Ref<RichText>,
-        &TextFont,
-        &TextColor,
-        &mut RichTextState,
-    )>,
+    mut roots: Query<RootQuery>,
     blocks: BlockQuery,
     parents: Query<&ChildOf>,
 ) {
@@ -412,38 +418,26 @@ pub(crate) fn compose(
     ) else {
         return;
     };
+    let rem_changed = rem.as_ref().is_some_and(|r| r.is_changed());
     let rem = rem.map_or(bevy::text::DEFAULT_REM_SIZE_PX, |r| r.0);
     let language = locale.as_ref().map_or("", |l| l.language.as_str());
     resources.language = language;
     let resolver_version = resolver.as_ref().map(|r| r.version());
     for (root, rich, font, color, mut state) in &mut roots {
         let is_key = matches!(rich.source(), RichTextSource::Key { .. });
-        let up_to_date = !rich.is_changed()
+        let source_changed = state.source.as_ref() != Some(rich.source());
+        let up_to_date = !source_changed
+            && !font.is_changed()
+            && !color.is_changed()
+            && !rem_changed
             && state.revision == Some(assets.revision)
             && state.language.as_deref() == Some(language)
             && (!is_key || state.resolver == resolver_version);
         if up_to_date {
             continue;
         }
-        // Hovered zones disappear with the old spans: tell listeners.
-        for zone in std::mem::take(&mut state.hovered) {
-            let zone = &state.zones[zone];
-            if let Some(name) = &zone.on_hover {
-                let rects = zone
-                    .spans
-                    .iter()
-                    .flat_map(|span| span_rects(*span, &parents, &blocks))
-                    .collect();
-                commands.trigger(TagEvent::new(
-                    root,
-                    TagEventKind::Unhover,
-                    name,
-                    zone,
-                    rects,
-                    None,
-                ));
-            }
-        }
+        let old_zones = std::mem::take(&mut state.zones);
+        let old_hovered = std::mem::take(&mut state.hovered);
         for span in state.spans.drain(..) {
             commands.entity(span).despawn();
         }
@@ -456,20 +450,103 @@ pub(crate) fn compose(
             &mut commands,
             root,
             &marked,
-            font,
+            &font,
             color.0,
             &resources,
             behaviors.as_deref(),
             rem,
             &mut state,
         );
-        if rich.is_changed() {
+        // A hovered zone still in the new text stays hovered, without events: a text updated
+        // under the pointer (a price, a counter) does not close its tooltip. The others are
+        // left.
+        let mut hovered = Vec::new();
+        for index in old_hovered {
+            match matching_zone(&old_zones, index, &state.zones) {
+                Some(zone) => hovered.push(zone),
+                None => unhover(&mut commands, root, &old_zones[index], &parents, &blocks),
+            }
+        }
+        hovered.sort_unstable();
+        hovered.dedup();
+        state.hovered = hovered;
+        if source_changed {
             state.content += 1;
+            state.source = Some(rich.source().clone());
         }
         state.marked = marked;
         state.revision = Some(assets.revision);
         state.language = Some(language.to_owned());
         state.resolver = resolver_version;
+    }
+}
+
+/// Whether two zones come from the same tag: same name, same properties, same events.
+fn same_tag(a: &Zone, b: &Zone) -> bool {
+    a.attribute.name == b.attribute.name
+        && a.attribute.properties == b.attribute.properties
+        && a.on_hover == b.on_hover
+}
+
+/// The zone of `new` matching zone `index` of `old`: the same tag, with as many identical tags
+/// before it.
+fn matching_zone(old: &[Zone], index: usize, new: &[Zone]) -> Option<usize> {
+    let zone = &old[index];
+    let rank = old[..index].iter().filter(|z| same_tag(z, zone)).count();
+    new.iter()
+        .enumerate()
+        .filter(|(_, z)| same_tag(z, zone))
+        .nth(rank)
+        .map(|(i, _)| i)
+}
+
+/// Tells listeners that the pointer left a zone, if it emits hover events.
+fn unhover(
+    commands: &mut Commands,
+    root: Entity,
+    zone: &Zone,
+    parents: &Query<&ChildOf>,
+    blocks: &BlockQuery,
+) {
+    if let Some(name) = &zone.on_hover {
+        let rects = zone
+            .spans
+            .iter()
+            .flat_map(|span| span_rects(*span, parents, blocks))
+            .collect();
+        commands.trigger(TagEvent::new(
+            root,
+            TagEventKind::Unhover,
+            name,
+            zone,
+            rects,
+            None,
+        ));
+    }
+}
+
+/// When [`RichText`] is removed, or its entity despawned: hovered zones are left, and the spans
+/// go away. The entity keeps its (now empty) [`Text`].
+pub(crate) fn on_remove(
+    remove: On<Remove<RichText>>,
+    mut commands: Commands,
+    mut states: Query<&mut RichTextState>,
+    blocks: BlockQuery,
+    parents: Query<&ChildOf>,
+) {
+    let root = remove.entity;
+    let Ok(mut state) = states.get_mut(root) else {
+        return;
+    };
+    // Keep the content counter, so that a reveal starts over if a text comes back.
+    let content = state.content;
+    let old = std::mem::take(&mut *state);
+    state.content = content;
+    for &zone in &old.hovered {
+        unhover(&mut commands, root, &old.zones[zone], &parents, &blocks);
+    }
+    for span in old.spans {
+        commands.entity(span).try_despawn();
     }
 }
 

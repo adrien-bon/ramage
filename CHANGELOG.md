@@ -34,14 +34,20 @@ the workspace share the same version.
   - `RamagePlugin`, with `.tags()`, `.fonts()` and `.icons()`, and asset loaders for tag
     sheets (`extends` included), font sets and icon sets (atlas tiles are cut into their own
     images). Editing any of them on disk recomposes every text (Bevy's `file_watcher`
-    feature).
+    feature). Problems of the tag sheet and the font set (unknown font, invalid color...) are
+    logged when they load.
   - `RichText` component (`RichText::literal`, `RichText::attributed`): the markup becomes
     text spans and inline images, styled from the tag sheet (font variant or alias, color,
     size in px, em or rem, underline, strikethrough, background) on top of the entity's own
-    `TextFont` and `TextColor`.
+    `TextFont` and `TextColor`. A text is composed again when its source, its base style,
+    `RemSize`, the assets or the language change; setting the same source again does nothing.
+    Removing `RichText` removes its spans.
   - `TagEvent` (hover, unhover, click) on wrapper tags, with the tag's value, properties,
-    spans and on-screen rectangles; inline images inside a tag count too. The window cursor
-    follows the tag's `cursor`.
+    spans and on-screen rectangles; inline images inside a tag count too. Only the primary
+    button clicks. A hovered tag gets `Unhover` when it disappears (new text, `RichText`
+    removed, entity despawned), but stays hovered, without events, when the text is
+    recomposed and the same tag is still there. The window cursor follows the `cursor` of the
+    innermost hovered tag.
   - Custom tags: `register_tag_behavior` maps a `Custom("…")` tag to a BSN patch applied to
     the spans it covers; self-closing custom tags are kept in `RichTextState::points`.
   - Localization hooks: `RichText::key("…").arg("…", value)`, resolved in the active
@@ -52,7 +58,7 @@ the workspace share the same version.
   - `strings-ron` feature: `RamageStrings`, a resolver over
     `locales/{lang}/strings.ron` string tables, reloaded when they change.
   - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or
-    inline image, pauses on `[pause=…/]` (a `Custom("pause")` tag), `skip()`, and emits
+    inline image, pauses on `[pause=…/]` (a `Custom("pause")` tag; consecutive pauses add up), `skip()`, and emits
     `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
     images are cut after layout, so revealing never lays the text out again.
   - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.

@@ -38,8 +38,8 @@ pub struct Reveal {
     pub speed: f32,
     shown: f32,
     pause: f32,
-    /// Pauses already waited for: pauses at or before this unit are done.
-    paused_through: Option<usize>,
+    /// Index, in the timeline, of the next pause to wait for.
+    next_pause: usize,
     content: Option<u64>,
     finished: bool,
 }
@@ -51,7 +51,7 @@ impl Reveal {
             speed,
             shown: 0.0,
             pause: 0.0,
-            paused_through: None,
+            next_pause: 0,
             content: None,
             finished: false,
         }
@@ -128,15 +128,14 @@ pub(crate) fn advance(
             }
             if reveal.pause <= 0.0 && budget > 0.0 {
                 let mut target = reveal.shown + budget * reveal.speed.max(0.0);
-                // Stop at the next pause not waited for yet.
-                let next = timeline.pauses.iter().find(|(unit, _)| {
-                    reveal.paused_through.is_none_or(|done| *unit > done)
-                        && (*unit as f32) <= target
-                });
-                if let Some(&(unit, seconds)) = next {
+                // Stop at the next pause not waited for yet. Pauses are in timeline order, so
+                // two pauses at the same unit both wait.
+                if let Some(&(unit, seconds)) = timeline.pauses.get(reveal.next_pause)
+                    && (unit as f32) <= target
+                {
                     target = unit as f32;
                     reveal.pause = seconds;
-                    reveal.paused_through = Some(unit);
+                    reveal.next_pause += 1;
                 }
                 reveal.shown = target;
             }
