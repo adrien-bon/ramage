@@ -65,7 +65,7 @@ this repository follows the default layout.
 | A base sheet, e.g. `ui/tags_base.ron` | Tags shared by several sheets, pulled in with `extends` | `extends: "…"` in the sheet | No |
 | `ui/icons.ron` | Icons by name: `Image("icons/gold.png")` or `Atlas(image: …, tile: (32, 32), index: 0)` | `RamagePlugin::icons`, `--icons` | For `Inline(source: Icon)` tags |
 | `ui/fonts.ron` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `font: Variant(…)` / `Alias(…)` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
-| Rust code | Behaviors of `Custom` tags, reactions to `Emit` | `App::register_tag_behavior`, an observer on `TagEvent` | For `Custom` and `Wrapper` tags |
+| Rust code | Behaviors of `Custom` tags, reactions to `Emit` | `App::register_tag_behavior`, observers on `TagHovered`, `TagUnhovered`, `TagClicked` | For `Custom` and `Wrapper` tags |
 
 A tag sheet maps tag names to one of four kinds:
 
@@ -130,47 +130,86 @@ A malformed value (a color like `"red"`, a font variant like `Variant("heavy")`)
 stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of
 the tag still applies.
 
+A sheet can also be written in Rust, for tests or small tools, with
+`RamagePlugin::tag_sheet` (its `extends` is ignored), and `RamagePlugin::no_tags` shows
+texts without any sheet:
+
+```rust
+let sheet = TagSheet::default().with(
+    "gold",
+    TagDef::Style(TextStyle { color: Some("#d4a017".into()), ..Default::default() }),
+);
+app.add_plugins(RamagePlugin::default().tag_sheet(sheet));
+```
+
+## Texts
+
+A `RichText` component holds the source of a text; ramage composes it into text spans and
+inline images on the same entity:
+
+| Constructor | Source |
+|---|---|
+| `RichText::literal("The [b]iron[/b] price")` | Markup |
+| `RichText::literal("Welcome, [b]{name}[/b]!").arg("name", player)` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
+| `RichText::plain("[not a tag]")` | Text shown as written, brackets included (a player name, for instance) |
+| `RichText::key("iron-price").arg("pct", 18)` | A localized string (see [Fluent](#fluent)) |
+| `RichText::attributed(marked)` | A `MarkedText` already parsed |
+
+`set_arg` changes an argument in place; setting the same source again composes nothing.
+
+`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a
+`Custom(behavior: "pause")` tag), `skip()`, then `RevealFinished`. When it reaches a
+self-closing `Custom` tag (`[sound=chime/]`, pauses included), it triggers `RevealReachedTag`, to play a sound
+or start an animation at that point of the line; after `skip()`, the tags not reached yet are
+announced in order before `RevealFinished`.
+
 ## Hover, clicks and tooltips
 
 A `Wrapper` tag, or a `Custom` tag with `on_hover`, `on_click` or `cursor`, makes the text it
 covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when
-tags are nested). When that text is hovered, left or clicked, ramage
-triggers a `TagEvent` on the `RichText` entity:
+tags are nested). ramage then triggers three events on the `RichText` entity:
+
+| Event | When | Own fields |
+|---|---|---|
+| `TagHovered` | The pointer enters the text | `pointer` |
+| `TagUnhovered` | The pointer leaves it, the text changes or the entity goes away | |
+| `TagClicked` | The text is clicked with the primary button | `pointer` |
+
+They all deref to a `TagInfo`:
 
 | Field | Content |
 |---|---|
-| `kind` | `Hover`, `Unhover` (also sent when the text changes or the entity goes away) or `Click` (primary button) |
 | `name` | The name given by `Emit("…")`: `term_hover` |
 | `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
+| `spans` | The text spans the tag covers |
 | `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
-| `pointer` | The pointer position |
 
-ramage draws no tooltip itself: observe `TagEvent` and show your own node, holding a
+ramage draws no tooltip itself: observe the events and show your own node, holding a
 `RichText` so that tooltips are rich text too, at `anchor()`:
 
 ```rust
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
     mut text: Single<&mut RichText, With<TooltipText>>,
 ) {
+    let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
+        return;
+    };
     if event.name != "term_hover" {
         return;
     }
     let (node, visibility) = &mut *tooltip;
-    match event.kind {
-        TagEventKind::Hover => {
-            let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
-                return;
-            };
-            node.left = px(anchor.min.x);
-            node.top = px(anchor.max.y + 6.0);
-            **visibility = Visibility::Visible;
-            // A Fluent message per term, so tooltips are translated: `tooltip-iron_price`.
-            **text = RichText::key(format!("tooltip-{term}"));
-        }
-        TagEventKind::Unhover => **visibility = Visibility::Hidden,
-        TagEventKind::Click => {}
+    node.left = px(anchor.min.x);
+    node.top = px(anchor.max.y + 6.0);
+    **visibility = Visibility::Visible;
+    // A Fluent message per term, so tooltips are translated: `tooltip-iron_price`.
+    **text = RichText::key(format!("tooltip-{term}"));
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }
 ```
@@ -205,6 +244,8 @@ commands.spawn(RichText::key("iron-price").arg("pct", 18));
 - Languages match folder names exactly. To start from the player's languages, negotiate
   among the shipped ones: `Locale::negotiate(["fr-CA"], ["en", "fr"], "en")` gives `fr`,
   then `en` (`en-GB` would find `en-US`, `fr` would find `fr-FR`).
+  The same matching picks the font set's per-language `overrides` (`ja-JP` uses `ja`) and
+  the Yarn Spinner translation; `best_language` exposes it.
 - Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String
   arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
 
@@ -234,7 +275,7 @@ App::new().add_plugins((
 ```
 
 - Write the dialogue in `.yarn` files with the same tags as the interface: lines use the
-  same tag sheet, fonts and icons, and emit the same `TagEvent`s, so one tooltip observer
+  same tag sheet, fonts and icons, and trigger the same tag events, so one tooltip observer
   covers both.
 - Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin`
   with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line
@@ -256,7 +297,7 @@ the workspace's [`assets/`](assets): edit them while an example runs.
 | Example | Shows |
 |---|---|
 | `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, custom tags written in Rust |
-| `interactive` | Hovered terms with rich tooltips, links, cursors, every `TagEvent` |
+| `interactive` | Hovered terms with rich tooltips, links, cursors, every tag event |
 | `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
 | `nested-tooltips` | Custom tags driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
 | `string-tables` | RON string tables (`strings-ron` feature), language switch and fallback |

@@ -1,5 +1,5 @@
 //! Interactive tags: hover a term to get a tooltip (itself rich text), click a link, watch the
-//! cursor change. Every `TagEvent` is listed on the right.
+//! cursor change. Every tag event is listed on the right.
 //!
 //! ```sh
 //! cargo run -p interactive
@@ -10,7 +10,7 @@
 //! game decides what the events mean.
 
 use bevy::{asset::AssetPlugin, prelude::*};
-use ramage_bevy::{core::escape, prelude::*};
+use ramage_bevy::{TagInfo, core::escape, prelude::*};
 
 fn main() {
     App::new()
@@ -28,9 +28,12 @@ fn main() {
         .init_resource::<EventLog>()
         .add_systems(Startup, setup)
         .add_systems(Update, show_log)
-        .add_observer(tooltip)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .add_observer(links)
-        .add_observer(log_events)
+        .add_observer(log_hover)
+        .add_observer(log_unhover)
+        .add_observer(log_click)
         .run();
 }
 
@@ -150,8 +153,8 @@ fn setup(mut commands: Commands) {
 }
 
 /// Shows a rich tooltip under the hovered term, anchored on the term's rectangles.
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
     mut text: Single<&mut RichText, With<TooltipText>>,
 ) {
@@ -159,46 +162,59 @@ fn tooltip(
         return;
     }
     let (node, visibility) = &mut *tooltip;
-    match event.kind {
-        TagEventKind::Hover => {
-            let (Some(anchor), Some(content)) = (
-                event.anchor(),
-                event.value.as_deref().and_then(tooltip_text),
-            ) else {
-                return;
-            };
-            node.left = px(anchor.min.x);
-            node.top = px(anchor.max.y + 6.0);
-            **visibility = Visibility::Visible;
-            **text = RichText::literal(content);
-        }
-        TagEventKind::Unhover => **visibility = Visibility::Hidden,
-        TagEventKind::Click => {}
+    let (Some(anchor), Some(content)) = (
+        event.anchor(),
+        event.value.as_deref().and_then(tooltip_text),
+    ) else {
+        return;
+    };
+    node.left = px(anchor.min.x);
+    node.top = px(anchor.max.y + 6.0);
+    **visibility = Visibility::Visible;
+    **text = RichText::literal(content);
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }
 
-/// What a link does is up to the game: here, a status line.
-fn links(event: On<TagEvent>, mut status: Single<&mut RichText, With<Status>>) {
-    if event.kind == TagEventKind::Click && event.name == "link_click" {
+/// What a link does is up to the game: here, a status line. The link's value is inserted as
+/// an argument, so it is shown as written even if it contains brackets.
+fn links(event: On<TagClicked>, mut status: Single<&mut RichText, With<Status>>) {
+    if event.name == "link_click" {
         let target = event.value.as_deref().unwrap_or("?");
-        **status = RichText::literal(format!(
-            "[small]You clicked the link to [b]{}[/b].[/small]",
-            escape(target)
-        ));
+        **status = RichText::literal("[small]You clicked the link to [b]{target}[/b].[/small]")
+            .arg("target", target);
     }
 }
 
-fn log_events(event: On<TagEvent>, mut log: ResMut<EventLog>) {
-    let line = format!(
-        "{:?} [b]{}[/b] on \\[{}={}\\]",
-        event.kind,
-        escape(&event.name),
-        escape(&event.tag),
-        escape(event.value.as_deref().unwrap_or(""))
-    );
-    log.0.push(line);
-    let excess = log.0.len().saturating_sub(14);
-    log.0.drain(..excess);
+fn log_hover(event: On<TagHovered>, mut log: ResMut<EventLog>) {
+    log.push("Hover", &event);
+}
+
+fn log_unhover(event: On<TagUnhovered>, mut log: ResMut<EventLog>) {
+    log.push("Unhover", &event);
+}
+
+fn log_click(event: On<TagClicked>, mut log: ResMut<EventLog>) {
+    log.push("Click", &event);
+}
+
+impl EventLog {
+    /// Adds a line, keeping the last 14.
+    fn push(&mut self, kind: &str, tag: &TagInfo) {
+        let line = format!(
+            "{kind} [b]{}[/b] on \\[{}={}\\]",
+            escape(&tag.name),
+            escape(&tag.tag),
+            escape(tag.value.as_deref().unwrap_or(""))
+        );
+        self.0.push(line);
+        let excess = self.0.len().saturating_sub(14);
+        self.0.drain(..excess);
+    }
 }
 
 fn show_log(log: Res<EventLog>, mut text: Single<&mut RichText, With<LogText>>) {

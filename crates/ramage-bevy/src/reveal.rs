@@ -12,6 +12,8 @@ use bevy::{
     text::{ComputedTextBlock, PositionedGlyph, RunGeometry, TextLayoutInfo},
 };
 
+use ramage_core::Attribute;
+
 use crate::rich_text::RichTextState;
 
 /// Reveals a [`RichText`](crate::RichText) progressively, at a given speed. A unit is a
@@ -40,6 +42,8 @@ pub struct Reveal {
     pause: f32,
     /// Index, in the timeline, of the next pause to wait for.
     next_pause: usize,
+    /// Index, in the timeline, of the next self-closing custom tag to announce.
+    next_mark: usize,
     content: Option<u64>,
     finished: bool,
 }
@@ -52,6 +56,7 @@ impl Reveal {
             shown: 0.0,
             pause: 0.0,
             next_pause: 0,
+            next_mark: 0,
             content: None,
             finished: false,
         }
@@ -76,6 +81,30 @@ impl Reveal {
             usize::MAX
         }
     }
+}
+
+/// Emitted on a [`Reveal`] entity when the reveal reaches a self-closing custom tag
+/// (`[sound=bell/]`, `[pause=0.5/]`...), to play a sound or a gesture in step with the text.
+/// Each tag is announced once, in order; after [`Reveal::skip`], the remaining ones are
+/// announced at once, before [`RevealFinished`].
+///
+/// ```no_run
+/// # use bevy::prelude::*;
+/// # use ramage_bevy::prelude::*;
+/// fn sounds(event: On<RevealReachedTag>) {
+///     if event.attribute.name == "sound" {
+///         info!("play {:?}", event.attribute.value());
+///     }
+/// }
+/// # App::new().add_observer(sounds);
+/// ```
+#[derive(EntityEvent, Debug, Clone)]
+#[non_exhaustive]
+pub struct RevealReachedTag {
+    /// The text entity.
+    pub entity: Entity,
+    /// The tag: name, position and properties.
+    pub attribute: Attribute,
 }
 
 /// Emitted on a [`Reveal`] entity when the whole text is shown.
@@ -138,6 +167,19 @@ pub(crate) fn advance(
                     reveal.next_pause += 1;
                 }
                 reveal.shown = target;
+            }
+        }
+        // Announce the self-closing custom tags reached (all of them after a skip).
+        let reached = reveal.shown;
+        while let Some(&(unit, point)) = timeline.marks.get(reveal.next_mark)
+            && unit as f32 <= reached
+        {
+            reveal.next_mark += 1;
+            if let Some(attribute) = state.points.get(point) {
+                commands.trigger(RevealReachedTag {
+                    entity,
+                    attribute: attribute.clone(),
+                });
             }
         }
         // Finished once everything is shown and a final pause, if any, is over.

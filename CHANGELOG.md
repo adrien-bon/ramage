@@ -23,6 +23,7 @@ the workspace share the same version.
   - `escape` and `Args::escaped`, so that inserted values cannot inject tags.
   - `TextResolver` trait, the single point of contact with localization crates (`resolve`,
     and `revision`, 0 by default), and `NullResolver`.
+  - `interpolate` and `placeholders`, for `{name}` placeholders.
   - `strings` module (`assets` feature): RON string tables with `{name}` placeholders, and
     `TableResolver` over them, with fallback languages.
   - `assets` feature: RON asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
@@ -40,16 +41,20 @@ the workspace share the same version.
     images). Editing any of them on disk recomposes every text (Bevy's `file_watcher`
     feature). Problems of the tag sheet and the font set (unknown font, invalid color...) are
     logged when they load.
-  - `RichText` component (`RichText::literal`, `RichText::attributed`): the markup becomes
+  - `RichText` component (`RichText::literal`, `RichText::plain` for text without markup,
+    `RichText::attributed`): the markup becomes
     text spans and inline images, styled from the tag sheet (font variant or alias, color,
     size in px, em or rem, underline, strikethrough, background) on top of the entity's own
     `TextFont` and `TextColor`. A text is composed again when its source, its base style,
     `RemSize`, the assets or the language change; setting the same source again does nothing.
-    Removing `RichText` removes its spans.
-  - `TagEvent` (hover, unhover, click) on wrapper tags, and custom tags with `on_hover` or
-    `on_click`, with the tag's value, properties,
+    Removing `RichText` removes its spans. Literal texts take `{name}` arguments too
+    (`.arg("name", value)`), escaped like those of localized texts.
+  - `RamagePlugin::tag_sheet` for a tag sheet written in Rust (`TagSheet::with`), and
+    `RamagePlugin::no_tags`.
+  - `TagHovered`, `TagUnhovered` and `TagClicked` on wrapper tags, and custom tags with
+    `on_hover` or `on_click`. They deref to a `TagInfo`: the tag's name, value, properties,
     spans and on-screen rectangles; inline images inside a tag count too. Only the primary
-    button clicks. A hovered tag gets `Unhover` when it disappears (new text, `RichText`
+    button clicks. A hovered tag gets `TagUnhovered` when it disappears (new text, `RichText`
     removed, entity despawned), but stays hovered, without events, when the text is
     recomposed and the same tag is still there. The window cursor follows the `cursor` of the
     innermost hovered tag.
@@ -61,12 +66,16 @@ the workspace share the same version.
     every text and picks the font set's per-language `overrides`; a missing key shows the
     key. `LanguageFiles` helps adapters load per-language files. `Locale::negotiate`
     picks among the shipped languages those matching the player's (`fr-CA` finds `fr`,
-    `en-GB` finds `en-US`), with `fluent-langneg`.
+    `en-GB` finds `en-US`), with `fluent-langneg`. `best_language` applies the same
+    matching to one language: the font set's `overrides` and the Yarn Spinner translation
+    use it (`ja-JP` finds `ja`, `fr` finds `fr-FR`).
   - `strings-ron` feature: `RamageStringsPlugin`, a resolver over
     `locales/{lang}/strings.ron` string tables, reloaded when they change.
   - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or
     inline image, pauses on `[pause=…/]` (a `Custom(behavior: "pause")` tag; consecutive
-    pauses add up), `skip()`, and emits `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
+    pauses add up), `skip()`, and emits `RevealFinished`. Self-closing custom tags, pauses
+    included, trigger `RevealReachedTag` when reached; after `skip()`, the remaining ones are announced
+    in order, before `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
     images are cut after layout, so revealing never lays the text out again.
   - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.
 - `ramage-fluent`: `RamageFluentPlugin` loads Fluent files, given as path patterns
@@ -80,7 +89,7 @@ the workspace share the same version.
   `RamageYarnPlugin`: a dialogue box with the speaker's name, the line revealed
   progressively, `Space` / `Enter` / click to show all then continue, options as clickable
   rich texts (also number keys), styled by `DialogueStyle`. Terms in dialogue lines emit the
-  usual `TagEvent`s. The dialogue language follows ramage's `Locale`. `dialogue` example.
+  usual tag events; the speaker's name is plain text. The dialogue language follows ramage's `Locale`. `dialogue` example.
 - `ramage-cli`, providing the `ramage check` command for CI: checks the tag sheet,
   fonts, icons and the files they reference, Fluent messages (select variants included), RON
   string tables and Yarn Spinner string tables, then compares translations (missing keys, different behavior
@@ -91,7 +100,7 @@ the workspace share the same version.
   differences, on inputs Yarn mishandles or rejects, are listed and checked too.
 - Standalone example binaries in `examples/` (`cargo run -p <name>`): `rich-text` (styles,
   sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
-  (tooltips, links, cursors, `TagEvent` log), `typewriter` (`Reveal`), `nested-tooltips`
+  (tooltips, links, cursors, tag event log), `typewriter` (`Reveal`), `nested-tooltips`
   (custom tags driving `bevy_nested_tooltips`), `string-tables` (RON string tables with a
   fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent interface and a Yarn
   dialogue sharing one language and one tooltip).

@@ -13,6 +13,10 @@ use ramage_bevy::{
 #[derive(Resource, Default)]
 struct Finished(u32);
 
+/// Reveal events in order: the reached tags' names, then `finished`.
+#[derive(Resource, Default)]
+struct Log(Vec<String>);
+
 fn app() -> App {
     let mut app = App::new();
     app.add_plugins((
@@ -26,10 +30,24 @@ fn app() -> App {
         100,
     )))
     .init_resource::<Finished>()
-    .add_observer(|_: On<RevealFinished>, mut finished: ResMut<Finished>| finished.0 += 1);
-    let sheet: TagSheet =
-        from_ron(r#"(tags: { "pause": Custom(behavior: "pause"), "icon": Inline(source: Icon) })"#)
-            .unwrap();
+    .init_resource::<Log>()
+    .add_observer(
+        |_: On<RevealFinished>, mut finished: ResMut<Finished>, mut log: ResMut<Log>| {
+            finished.0 += 1;
+            log.0.push("finished".into());
+        },
+    )
+    .add_observer(|event: On<RevealReachedTag>, mut log: ResMut<Log>| {
+        log.0.push(event.attribute.name.clone());
+    });
+    let sheet: TagSheet = from_ron(
+        r#"(tags: {
+            "pause": Custom(behavior: "pause"),
+            "sound": Custom(behavior: "sound"),
+            "icon": Inline(source: Icon),
+        })"#,
+    )
+    .unwrap();
     let handle = app
         .world_mut()
         .resource_mut::<Assets<TagSheetAsset>>()
@@ -121,4 +139,56 @@ fn two_pauses_in_a_row_both_wait() {
     // 0.6 s on hold at 2: six or seven frames, with rounding.
     let held = steps.iter().filter(|&&n| n == 2).count();
     assert!((6..=8).contains(&held), "{steps:?}");
+}
+
+fn log(app: &mut App) -> Vec<String> {
+    std::mem::take(&mut app.world_mut().resource_mut::<Log>().0)
+}
+
+#[test]
+fn reached_tags_are_announced_in_order() {
+    let mut app = app();
+    // 0.1 s per unit: `sound` at unit 1, `pause` at unit 2.
+    let text = app
+        .world_mut()
+        .spawn((
+            RichText::literal("a[sound=bell/]b[pause=0.2/]cd"),
+            Reveal::per_second(10.0),
+        ))
+        .id();
+    app.update();
+    app.update();
+    // Every event, with the units shown when it came.
+    let mut seen = Vec::new();
+    for _ in 0..12 {
+        app.update();
+        for event in log(&mut app) {
+            seen.push((event, shown(&app, text).min(99)));
+        }
+    }
+    let names: Vec<&str> = seen.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["sound", "pause", "finished"], "{seen:?}");
+    // Never announced before being reached; the pause is announced when the reveal stops on it.
+    assert!(seen[0].1 >= 1, "{seen:?}");
+    assert_eq!(seen[1].1, 2, "{seen:?}");
+    assert_eq!(seen[2].1, 99, "{seen:?}");
+}
+
+#[test]
+fn skipping_announces_the_remaining_tags_first() {
+    let mut app = app();
+    let text = app
+        .world_mut()
+        .spawn((
+            RichText::literal("a long line[sound=bell/] of[sound=gong/] text"),
+            Reveal::per_second(1.0),
+        ))
+        .id();
+    app.update();
+    app.update();
+    app.update();
+    assert!(log(&mut app).is_empty());
+    app.world_mut().get_mut::<Reveal>(text).unwrap().skip();
+    app.update();
+    assert_eq!(log(&mut app), ["sound", "sound", "finished"]);
 }

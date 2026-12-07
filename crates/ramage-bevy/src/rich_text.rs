@@ -14,9 +14,9 @@ use crate::{
     RamageAssets,
     assets::{FontSetAsset, IconSetAsset, TagSheetAsset},
     behaviors::{TagArgs, TagBehaviors},
-    events::{TagEvent, TagEventKind},
-    geometry::{BlockQuery, span_rects},
-    localization::{Locale, Resolver},
+    events::{TagInfo, TagUnhovered},
+    geometry::BlockQuery,
+    localization::{Locale, Resolver, best_language},
 };
 
 /// Rich text: put it on a UI entity, it becomes a [`Text`] whose spans are built from the
@@ -24,9 +24,9 @@ use crate::{
 ///
 /// The entity's own [`TextFont`] and [`TextColor`] are the base style; tags apply on top.
 ///
-/// The text is either written in the code ([`RichText::literal`]), looked up by key in the
-/// active language ([`RichText::key`], through the [`Resolver`]), or already parsed
-/// ([`RichText::attributed`]).
+/// The text is either written in the code ([`RichText::literal`], or [`RichText::plain`] for
+/// text without markup), looked up by key in the active language ([`RichText::key`], through
+/// the [`Resolver`]), or already parsed ([`RichText::attributed`]).
 ///
 /// ```no_run
 /// # use bevy::prelude::*;
@@ -46,9 +46,17 @@ pub struct RichText {
 
 /// Where the content of a [`RichText`] comes from.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum RichTextSource {
     /// A string with markup, parsed by ramage.
-    Literal(String),
+    Literal {
+        /// The string, with `{name}` placeholders if it has arguments.
+        text: String,
+        /// Arguments; string values are escaped before insertion, so they cannot inject tags.
+        args: Args,
+    },
+    /// A string shown as written: brackets are not markup.
+    Plain(String),
     /// A localized string, resolved by the [`Resolver`] in the active language, then parsed.
     Key {
         /// Message key.
@@ -61,10 +69,30 @@ pub enum RichTextSource {
 }
 
 impl RichText {
-    /// A string with markup.
+    /// A string with markup. With arguments ([`RichText::arg`]), its `{name}` placeholders
+    /// are replaced by their values, escaped so that they cannot inject tags:
+    ///
+    /// ```
+    /// # use ramage_bevy::RichText;
+    /// let player = "[b]Mallory[/b]";
+    /// let text = RichText::literal("Welcome, [b]{name}[/b]!").arg("name", player);
+    /// ```
+    ///
+    /// Without arguments, braces are left as written.
     pub fn literal(text: impl Into<String>) -> Self {
         Self {
-            source: RichTextSource::Literal(text.into()),
+            source: RichTextSource::Literal {
+                text: text.into(),
+                args: Args::new(),
+            },
+        }
+    }
+
+    /// A string shown as written, without markup: for a player name, a file path, anything
+    /// that may contain brackets.
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self {
+            source: RichTextSource::Plain(text.into()),
         }
     }
 
@@ -84,18 +112,21 @@ impl RichText {
         }
     }
 
-    /// Adds (or replaces) an argument of a [`RichText::key`] text. Ignored, with a warning,
-    /// on other texts.
+    /// Adds (or replaces) an argument of a [`RichText::literal`] or [`RichText::key`] text.
+    /// Ignored, with a warning, on other texts.
     pub fn arg(mut self, name: impl Into<String>, value: impl Into<ArgValue>) -> Self {
         self.set_arg(name, value);
         self
     }
 
-    /// Sets an argument of a [`RichText::key`] text, in place: the text is composed again.
+    /// Sets an argument of a [`RichText::literal`] or [`RichText::key`] text, in place: the
+    /// text is composed again if the value changed.
     pub fn set_arg(&mut self, name: impl Into<String>, value: impl Into<ArgValue>) {
         match &mut self.source {
-            RichTextSource::Key { args, .. } => args.set(name, value),
-            _ => warn!("ramage-bevy: arguments only apply to RichText::key texts"),
+            RichTextSource::Literal { args, .. } | RichTextSource::Key { args, .. } => {
+                args.set(name, value)
+            }
+            _ => warn!("ramage-bevy: arguments only apply to literal and key texts"),
         }
     }
 
@@ -128,7 +159,7 @@ pub struct RichTextState {
     /// Zones under a pointer.
     pub(crate) hovered: Vec<usize>,
     /// Self-closing custom tags (pauses...), for the revealer.
-    points: Vec<Attribute>,
+    pub(crate) points: Vec<Attribute>,
     /// The composed text.
     marked: MarkedText,
     /// What the revealer shows, in order.
@@ -149,6 +180,9 @@ pub(crate) struct Timeline {
     pub(crate) items: Vec<(Entity, usize, usize)>,
     /// Pauses: unit after which to pause, and for how long (seconds).
     pub(crate) pauses: Vec<(usize, f32)>,
+    /// Self-closing custom tags: unit at which they are reached, index in
+    /// [`RichTextState::points`].
+    pub(crate) marks: Vec<(usize, usize)>,
     /// Total number of units.
     pub(crate) units: usize,
 }
@@ -214,7 +248,8 @@ struct StyleState<'a> {
     strikethrough: bool,
     background: Option<Color>,
     fonts: Option<&'a FontSetAsset>,
-    language: &'a str,
+    /// The key of the font set's `overrides` that matches the active language.
+    font_language: Option<&'a str>,
 }
 
 impl<'a> StyleState<'a> {
@@ -222,7 +257,7 @@ impl<'a> StyleState<'a> {
         base: &TextFont,
         color: Color,
         fonts: Option<&'a FontSetAsset>,
-        language: &'a str,
+        font_language: Option<&'a str>,
         rem: f32,
     ) -> Self {
         let base_px = match base.font_size {
@@ -243,7 +278,7 @@ impl<'a> StyleState<'a> {
             strikethrough: false,
             background: None,
             fonts,
-            language,
+            font_language,
         }
     }
 
@@ -303,7 +338,7 @@ impl<'a> StyleState<'a> {
             .and_then(|(fonts, alias)| {
                 fonts
                     .families
-                    .get(fonts.data.resolve_alias(alias, Some(self.language)))
+                    .get(fonts.data.resolve_alias(alias, self.font_language))
             });
         match faces {
             Some(faces) => {
@@ -345,7 +380,8 @@ pub(crate) struct Resources<'a> {
     pub(crate) tags: &'a TagSheet,
     pub(crate) fonts: Option<&'a FontSetAsset>,
     pub(crate) icons: Option<&'a IconSetAsset>,
-    pub(crate) language: &'a str,
+    /// The key of the font set's `overrides` that best matches the active language.
+    pub(crate) font_language: Option<&'a str>,
 }
 
 /// The assets, if every configured one is loaded (or failed to load).
@@ -375,7 +411,7 @@ pub(crate) fn resources<'a>(
         tags,
         fonts: ready(assets.fonts.as_ref(), fonts, server)?,
         icons: ready(assets.icons.as_ref(), icons, server)?,
-        language: "",
+        font_language: None,
     })
 }
 
@@ -423,7 +459,10 @@ pub(crate) fn compose(
     let rem_changed = rem.as_ref().is_some_and(|r| r.is_changed());
     let rem = rem.map_or(bevy::text::DEFAULT_REM_SIZE_PX, |r| r.0);
     let language = locale.as_ref().map_or("", |l| l.language.as_str());
-    resources.language = language;
+    // `ja-JP` uses the overrides written for `ja`, as language folders do (`Locale::negotiate`).
+    resources.font_language = resources
+        .fonts
+        .and_then(|f| best_language(language, f.data.overrides.keys().map(String::as_str)));
     let resolver_version = resolver.as_ref().map(|r| r.version());
     for (root, rich, font, color, mut state) in &mut roots {
         let is_key = matches!(rich.source(), RichTextSource::Key { .. });
@@ -444,7 +483,11 @@ pub(crate) fn compose(
             commands.entity(span).despawn();
         }
         let marked = match rich.source() {
-            RichTextSource::Literal(text) => parse(text),
+            RichTextSource::Literal { text, args } if args.is_empty() => parse(text),
+            RichTextSource::Literal { text, args } => {
+                parse(&ramage_core::interpolate(text, &args.escaped()))
+            }
+            RichTextSource::Plain(text) => MarkedText::plain(text.clone()),
             RichTextSource::Key { key, args } => resolve(resolver.as_deref(), key, args, language),
             RichTextSource::Attributed(marked) => marked.clone(),
         };
@@ -511,19 +554,10 @@ fn unhover(
     blocks: &BlockQuery,
 ) {
     if let Some(name) = &zone.on_hover {
-        let rects = zone
-            .spans
-            .iter()
-            .flat_map(|span| span_rects(*span, parents, blocks))
-            .collect();
-        commands.trigger(TagEvent::new(
-            root,
-            TagEventKind::Unhover,
-            name,
-            zone,
-            rects,
-            None,
-        ));
+        commands.trigger(TagUnhovered {
+            entity: root,
+            info: TagInfo::new(name, zone, parents, blocks),
+        });
     }
 }
 
@@ -641,7 +675,7 @@ fn compose_one(
             base_font,
             base_color,
             resources.fonts,
-            resources.language,
+            resources.font_language,
             rem,
         );
         for &index in active {
@@ -743,6 +777,8 @@ fn compose_one(
                             let timeline = &mut state.timeline;
                             timeline.pauses.push((timeline.units, seconds.max(0.0)));
                         }
+                        let timeline = &mut state.timeline;
+                        timeline.marks.push((timeline.units, state.points.len()));
                         state.points.push(attribute.clone());
                     }
                     _ => {}
@@ -811,29 +847,5 @@ fn warn_once(message: &str) {
         .unwrap_or(false)
     {
         warn!("{message}");
-    }
-}
-
-impl TagEvent {
-    pub(crate) fn new(
-        root: Entity,
-        kind: TagEventKind,
-        name: &str,
-        zone: &Zone,
-        rects: Vec<Rect>,
-        pointer: Option<Vec2>,
-    ) -> Self {
-        let attribute = &zone.attribute;
-        TagEvent {
-            entity: root,
-            kind,
-            name: name.to_owned(),
-            tag: attribute.name.clone(),
-            value: attribute.value().map(ToString::to_string),
-            properties: attribute.properties.clone(),
-            spans: zone.spans.clone(),
-            rects,
-            pointer,
-        }
     }
 }

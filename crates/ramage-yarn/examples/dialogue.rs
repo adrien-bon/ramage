@@ -44,7 +44,8 @@ fn main() {
                 switch_language,
             ),
         )
-        .add_observer(tooltip)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .run();
 }
 
@@ -97,25 +98,28 @@ fn switch_language(keys: Res<ButtonInput<KeyCode>>, mut locale: ResMut<Locale>) 
 }
 
 /// The same tooltip as in the interface: anchored under the hovered term.
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     mut tooltip: Single<(&mut Node, &mut Visibility, &Children), With<Tooltip>>,
     mut texts: Query<&mut Text>,
 ) {
     let (node, visibility, children) = &mut *tooltip;
-    match (event.kind, event.name.as_str()) {
-        (TagEventKind::Hover, "term_hover") => {
-            let Some(anchor) = event.anchor() else {
-                return;
-            };
-            node.left = px(anchor.min.x);
-            node.top = px(anchor.min.y - 40.0);
-            **visibility = Visibility::Visible;
-            if let Ok(mut text) = texts.get_mut(children[0]) {
-                text.0 = format!("About {}", event.value.as_deref().unwrap_or("this"));
-            }
-        }
-        (TagEventKind::Unhover, "term_hover") => **visibility = Visibility::Hidden,
-        _ => {}
+    if event.name != "term_hover" {
+        return;
+    }
+    let Some(anchor) = event.anchor() else {
+        return;
+    };
+    node.left = px(anchor.min.x);
+    node.top = px(anchor.min.y - 40.0);
+    **visibility = Visibility::Visible;
+    if let Ok(mut text) = texts.get_mut(children[0]) {
+        text.0 = format!("About {}", event.value.as_deref().unwrap_or("this"));
+    }
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }

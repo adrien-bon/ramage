@@ -17,38 +17,10 @@ use crate::{
     rich_text::{RichSpan, RichTextState, Zone},
 };
 
-/// What happened to an interactive tag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TagEventKind {
-    /// A pointer entered the tag's text.
-    Hover,
-    /// No pointer is over the tag's text anymore, or the tag is gone (new text, removed
-    /// [`RichText`](crate::RichText), despawned entity).
-    Unhover,
-    /// The tag's text was clicked with the primary button.
-    Click,
-}
-
-/// Emitted on the [`RichText`](crate::RichText) entity when a wrapper or custom tag with
-/// `on_hover` or `on_click` is hovered, left or clicked. Observe it on the entity, or globally:
-///
-/// ```no_run
-/// # use bevy::prelude::*;
-/// # use ramage_bevy::prelude::*;
-/// fn tooltips(event: On<TagEvent>) {
-///     if event.kind == TagEventKind::Hover && event.name == "show_tooltip" {
-///         info!("tooltip for {:?} at {:?}", event.value, event.anchor());
-///     }
-/// }
-/// # App::new().add_observer(tooltips);
-/// ```
-#[derive(EntityEvent, Debug, Clone)]
+/// What a tag event says about the tag. The events deref to it: `event.name`, `event.value`.
+#[derive(Debug, Clone)]
 #[non_exhaustive]
-pub struct TagEvent {
-    /// The [`RichText`](crate::RichText) entity.
-    pub entity: Entity,
-    /// Hover, unhover or click.
-    pub kind: TagEventKind,
+pub struct TagInfo {
     /// The name given by the tag sheet: `Emit("show_tooltip")` gives `show_tooltip`.
     pub name: String,
     /// The tag: `term` for `[term=iron_price]`.
@@ -62,16 +34,105 @@ pub struct TagEvent {
     /// Their rectangles on screen, in logical window coordinates, one per visual line. Empty
     /// if the text was not laid out yet.
     pub rects: Vec<Rect>,
-    /// Pointer position (logical window coordinates), for hover and click.
-    pub pointer: Option<Vec2>,
 }
 
-impl TagEvent {
-    /// The rectangle enclosing all of [`TagEvent::rects`], to anchor a tooltip.
+impl TagInfo {
+    /// The rectangle enclosing all of [`TagInfo::rects`], to anchor a tooltip.
     pub fn anchor(&self) -> Option<Rect> {
         self.rects.iter().copied().reduce(|a, b| a.union(b))
     }
+
+    /// The information of a zone, under the event name `name`.
+    pub(crate) fn new(
+        name: &str,
+        zone: &Zone,
+        parents: &Query<&ChildOf>,
+        blocks: &BlockQuery,
+    ) -> Self {
+        let attribute = &zone.attribute;
+        Self {
+            name: name.to_owned(),
+            tag: attribute.name.clone(),
+            value: attribute.value().map(ToString::to_string),
+            properties: attribute.properties.clone(),
+            spans: zone.spans.clone(),
+            rects: zone
+                .spans
+                .iter()
+                .flat_map(|span| span_rects(*span, parents, blocks))
+                .collect(),
+        }
+    }
 }
+
+macro_rules! deref_to_info {
+    ($($event:ty),*) => {$(
+        impl std::ops::Deref for $event {
+            type Target = TagInfo;
+
+            fn deref(&self) -> &TagInfo {
+                &self.info
+            }
+        }
+    )*};
+}
+
+/// A pointer entered the text of a tag with `on_hover`. Triggered on the
+/// [`RichText`](crate::RichText) entity: observe it there, or globally.
+///
+/// ```no_run
+/// # use bevy::prelude::*;
+/// # use ramage_bevy::prelude::*;
+/// fn show_tooltip(event: On<TagHovered>) {
+///     if event.name == "term_hover" {
+///         info!("tooltip for {:?} at {:?}", event.value, event.anchor());
+///     }
+/// }
+///
+/// fn hide_tooltip(event: On<TagUnhovered>) {
+///     if event.name == "term_hover" {
+///         info!("hide the tooltip");
+///     }
+/// }
+/// # App::new().add_observer(show_tooltip).add_observer(hide_tooltip);
+/// ```
+#[derive(EntityEvent, Debug, Clone)]
+#[non_exhaustive]
+pub struct TagHovered {
+    /// The [`RichText`](crate::RichText) entity.
+    pub entity: Entity,
+    /// The tag.
+    pub info: TagInfo,
+    /// Pointer position, in logical window coordinates.
+    pub pointer: Option<Vec2>,
+}
+
+/// No pointer is over the text of a tag with `on_hover` anymore, or the tag is gone (new
+/// text, [`RichText`](crate::RichText) removed, entity despawned). Carries the `on_hover`
+/// name, like [`TagHovered`].
+#[derive(EntityEvent, Debug, Clone)]
+#[non_exhaustive]
+pub struct TagUnhovered {
+    /// The [`RichText`](crate::RichText) entity.
+    pub entity: Entity,
+    /// The tag.
+    pub info: TagInfo,
+}
+
+/// The text of a tag with `on_click` was clicked with the primary button. The other buttons
+/// are left to the game (a middle click that locks a tooltip, a context menu...).
+#[derive(EntityEvent, Debug, Clone)]
+#[non_exhaustive]
+pub struct TagClicked {
+    /// The [`RichText`](crate::RichText) entity.
+    pub entity: Entity,
+    /// The tag.
+    pub info: TagInfo,
+    /// Pointer position, in logical window coordinates.
+    pub pointer: Vec2,
+}
+
+deref_to_info!(TagHovered, TagUnhovered, TagClicked);
 
 /// Zones of `entity`, an entity hit by a pointer: a span, or a text root (then the pointer may
 /// be over one of its inline images, which picking does not report on their own).
@@ -146,18 +207,23 @@ pub(crate) fn track_hover(
         let state = &mut *state;
         let left = state.hovered.iter().filter(|z| !zones.contains(z));
         let entered = zones.iter().filter(|z| !state.hovered.contains(z));
-        for (kind, &zone) in left
-            .map(|z| (TagEventKind::Unhover, z))
-            .chain(entered.map(|z| (TagEventKind::Hover, z)))
-        {
+        for &zone in left {
             let zone = &state.zones[zone];
             if let Some(name) = &zone.on_hover {
-                let rects = zone
-                    .spans
-                    .iter()
-                    .flat_map(|span| span_rects(*span, &parents, &blocks))
-                    .collect();
-                commands.trigger(TagEvent::new(root, kind, name, zone, rects, pointer));
+                commands.trigger(TagUnhovered {
+                    entity: root,
+                    info: TagInfo::new(name, zone, &parents, &blocks),
+                });
+            }
+        }
+        for &zone in entered {
+            let zone = &state.zones[zone];
+            if let Some(name) = &zone.on_hover {
+                commands.trigger(TagHovered {
+                    entity: root,
+                    info: TagInfo::new(name, zone, &parents, &blocks),
+                    pointer,
+                });
             }
         }
         if let Some(c) = innermost_cursor(&zones, &state.zones) {
@@ -236,19 +302,11 @@ pub(crate) fn on_click(
             continue;
         };
         if let Some(name) = &zone.on_click {
-            let rects = zone
-                .spans
-                .iter()
-                .flat_map(|span| span_rects(*span, &parents, &blocks))
-                .collect();
-            commands.trigger(TagEvent::new(
-                root,
-                TagEventKind::Click,
-                name,
-                zone,
-                rects,
-                Some(position),
-            ));
+            commands.trigger(TagClicked {
+                entity: root,
+                info: TagInfo::new(name, zone, &parents, &blocks),
+                pointer: position,
+            });
         }
     }
 }

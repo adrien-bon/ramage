@@ -30,7 +30,8 @@ fn main() {
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)
         .add_systems(Update, (switch_language, change_stock))
-        .add_observer(tooltip)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .run();
 }
 
@@ -127,8 +128,8 @@ fn change_stock(keys: Res<ButtonInput<KeyCode>>, mut stock: Single<(&mut Stock, 
 }
 
 /// The tooltip of a term is the Fluent message `tooltip-<term>`: localized, with markup.
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
     mut text: Single<&mut RichText, With<TooltipText>>,
 ) {
@@ -136,17 +137,17 @@ fn tooltip(
         return;
     }
     let (node, visibility) = &mut *tooltip;
-    match event.kind {
-        TagEventKind::Hover => {
-            let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
-                return;
-            };
-            node.left = px(anchor.min.x);
-            node.top = px(anchor.max.y + 6.0);
-            **visibility = Visibility::Visible;
-            **text = RichText::key(format!("tooltip-{term}"));
-        }
-        TagEventKind::Unhover => **visibility = Visibility::Hidden,
-        TagEventKind::Click => {}
+    let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
+        return;
+    };
+    node.left = px(anchor.min.x);
+    node.top = px(anchor.max.y + 6.0);
+    **visibility = Visibility::Visible;
+    **text = RichText::key(format!("tooltip-{term}"));
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }

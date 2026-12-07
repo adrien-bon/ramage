@@ -6,6 +6,8 @@
 //!   parsed by Yarn and interface strings parsed here are interchangeable.
 //! - [`MarkedText::segments`] cuts the text at attribute boundaries, ready to be turned into
 //!   styled text spans.
+//! - [`interpolate`] fills `{name}` placeholders with arguments, for string tables and
+//!   literal texts.
 //! - [`escape`] protects untrusted values (player names, ...) before they are inserted in a
 //!   string that will be parsed.
 //! - [`TextResolver`] is the single point of contact with localization crates.
@@ -21,6 +23,7 @@
 //! ```
 
 mod escape;
+mod interpolate;
 mod marked;
 mod parse;
 mod resolver;
@@ -35,6 +38,7 @@ pub mod strings;
 pub mod validate;
 
 pub use escape::escape;
+pub use interpolate::{interpolate, placeholders};
 pub use marked::{Attribute, MarkedText};
 pub use parse::{
     CONTENTS_PROPERTY, NOMARKUP_TAG, ParseError, ParseErrorKind, TRIM_WHITESPACE_PROPERTY, Warning,

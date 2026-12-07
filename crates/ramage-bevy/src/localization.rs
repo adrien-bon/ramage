@@ -104,6 +104,35 @@ impl Locale {
     }
 }
 
+/// The candidate that best matches `language`, with the matching of [`Locale::negotiate`]:
+/// `ja-JP` finds `ja`, `fr` finds `fr-FR`, an exact match wins. `None` when nothing matches or
+/// `language` does not parse.
+///
+/// ramage uses it to pick the font set's `overrides` and the Yarn Spinner localization of the
+/// active language.
+///
+/// ```
+/// # use ramage_bevy::best_language;
+/// assert_eq!(best_language("ja-JP", ["en", "ja"]), Some("ja"));
+/// assert_eq!(best_language("de", ["en", "ja"]), None);
+/// ```
+pub fn best_language<'a>(
+    language: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let requested: LanguageIdentifier = language.parse().ok()?;
+    let candidates: Vec<&'a str> = candidates.into_iter().collect();
+    let available: Vec<Named> = candidates.iter().filter_map(|c| Named::new(c)).collect();
+    let negotiated = negotiate_languages(
+        &[requested],
+        &available,
+        None,
+        NegotiationStrategy::Filtering,
+    );
+    let best = negotiated.first()?;
+    candidates.into_iter().find(|c| *c == best.name)
+}
+
 /// A language as written by the user, with its parsed identifier, for negotiation.
 #[derive(Debug, PartialEq)]
 struct Named {
@@ -309,6 +338,17 @@ mod tests {
             negotiate(&["not a tag", "fr"], &["en", "??", "fr"]),
             ["fr", "en"]
         );
+    }
+
+    #[test]
+    fn best_language_matches_like_negotiate() {
+        assert_eq!(best_language("ja-JP", ["en", "ja"]), Some("ja"));
+        assert_eq!(best_language("fr", ["fr-FR", "en"]), Some("fr-FR"));
+        assert_eq!(best_language("en-GB", ["en-US", "en"]), Some("en"));
+        assert_eq!(best_language("fr-CA", ["fr-CA", "fr"]), Some("fr-CA"));
+        assert_eq!(best_language("de", ["en", "ja"]), None);
+        assert_eq!(best_language("not a tag", ["en"]), None);
+        assert_eq!(best_language("en", []), None);
     }
 
     #[test]

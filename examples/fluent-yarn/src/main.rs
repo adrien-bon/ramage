@@ -48,7 +48,8 @@ fn main() {
             Update,
             (spawn_runner.run_if(resource_added::<YarnProject>), keys),
         )
-        .add_observer(tooltip)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .run();
 }
 
@@ -155,8 +156,8 @@ fn keys(
 
 /// One tooltip for every term, in the interface or in the dialogue: the Fluent message
 /// `tooltip-<term>`, in the active language.
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     windows: Query<&Window>,
     mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
     mut text: Single<&mut RichText, With<TooltipText>>,
@@ -165,25 +166,25 @@ fn tooltip(
         return;
     }
     let (node, visibility) = &mut *tooltip;
-    match event.kind {
-        TagEventKind::Hover => {
-            let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
-                return;
-            };
-            // Under the term, or above it in the lower half of the screen (the dialogue).
-            let height = windows.iter().next().map_or(720.0, |w| w.height());
-            node.left = px(anchor.min.x);
-            if anchor.max.y < height / 2.0 {
-                node.top = px(anchor.max.y + 6.0);
-                node.bottom = Val::Auto;
-            } else {
-                node.top = Val::Auto;
-                node.bottom = px(height - anchor.min.y + 6.0);
-            }
-            **visibility = Visibility::Visible;
-            **text = RichText::key(format!("tooltip-{term}"));
-        }
-        TagEventKind::Unhover => **visibility = Visibility::Hidden,
-        TagEventKind::Click => {}
+    let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
+        return;
+    };
+    // Under the term, or above it in the lower half of the screen (the dialogue).
+    let height = windows.iter().next().map_or(720.0, |w| w.height());
+    node.left = px(anchor.min.x);
+    if anchor.max.y < height / 2.0 {
+        node.top = px(anchor.max.y + 6.0);
+        node.bottom = Val::Auto;
+    } else {
+        node.top = Val::Auto;
+        node.bottom = px(height - anchor.min.y + 6.0);
+    }
+    **visibility = Visibility::Visible;
+    **text = RichText::key(format!("tooltip-{term}"));
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }

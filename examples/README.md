@@ -47,7 +47,7 @@ Interactive tags, whose behavior is data (`assets/ui/tags_base.ron`):
   term may hold an icon, or wrap over two lines and still have one tooltip;
 - click a `[link]`: the game decides what it does (here, a status line);
 - the cursor changes over terms and links;
-- the right panel lists every `TagEvent` (hover, unhover, click) as it happens.
+- the right panel lists every tag event (`TagHovered`, `TagUnhovered`, `TagClicked`) as it happens.
 
 ### `typewriter`
 
@@ -120,7 +120,7 @@ arguments.
 `ramage-yarn` with `bevy_yarnspinner`: the dialogue `assets/dialogue/merchant.yarn` and its
 French string table. The dialogue box shows the speaker, the line revealed progressively
 (markup, icons and pauses included), and the options as clickable rich texts. Terms in the
-lines emit the usual `TagEvent`s, so the example adds tooltips above them.
+lines trigger the usual tag events, so the example adds tooltips above them.
 
 | Key | Action |
 |---|---|

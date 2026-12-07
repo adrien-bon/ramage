@@ -19,7 +19,7 @@
 //!                 .icons("ui/icons.ron"),
 //!         ))
 //!         .add_systems(Startup, setup)
-//!         .add_observer(|event: On<TagEvent>| info!("{:?} {}", event.kind, event.name))
+//!         .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
 //!         .run();
 //! }
 //!
@@ -42,11 +42,11 @@ pub mod strings;
 use bevy::{asset::AssetEvent, picking::PickingSystems, prelude::*, ui::UiSystems};
 
 pub use behaviors::{RamageAppExt, TagArgs, TagBehaviors};
-pub use events::{TagEvent, TagEventKind};
-pub use localization::{LanguageFiles, Locale, Resolver};
+pub use events::{TagClicked, TagHovered, TagInfo, TagUnhovered};
+pub use localization::{LanguageFiles, Locale, Resolver, best_language};
 pub use ramage_core as core;
 pub use ramage_core::{ArgValue, Args, TextResolver};
-pub use reveal::{Reveal, RevealFinished};
+pub use reveal::{Reveal, RevealFinished, RevealReachedTag};
 pub use rich_text::{PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState};
 
 use ramage_core::{
@@ -61,8 +61,8 @@ use assets::{
 /// Everything needed to use ramage.
 pub mod prelude {
     pub use crate::{
-        Locale, RamageAppExt, RamagePlugin, Reveal, RevealFinished, RichText, TagArgs, TagEvent,
-        TagEventKind,
+        Locale, RamageAppExt, RamagePlugin, Reveal, RevealFinished, RevealReachedTag, RichText,
+        TagArgs, TagClicked, TagHovered, TagUnhovered,
     };
     pub use bevy::scene::bsn;
 }
@@ -73,15 +73,23 @@ pub mod prelude {
 /// `DefaultPlugins`).
 #[derive(Debug, Clone)]
 pub struct RamagePlugin {
-    tags: Option<String>,
+    tags: TagSource,
     fonts: Option<String>,
     icons: Option<String>,
+}
+
+/// Where the tag sheet comes from.
+#[derive(Debug, Clone)]
+enum TagSource {
+    Path(String),
+    Sheet(TagSheet),
+    None,
 }
 
 impl Default for RamagePlugin {
     fn default() -> Self {
         Self {
-            tags: Some("ui/tags.ron".into()),
+            tags: TagSource::Path("ui/tags.ron".into()),
             fonts: None,
             icons: None,
         }
@@ -89,9 +97,34 @@ impl Default for RamagePlugin {
 }
 
 impl RamagePlugin {
-    /// The tag sheet (default `ui/tags.ron`).
+    /// The tag sheet, as an asset path (default `ui/tags.ron`), reloaded when it changes.
     pub fn tags(mut self, path: impl Into<String>) -> Self {
-        self.tags = Some(path.into());
+        self.tags = TagSource::Path(path.into());
+        self
+    }
+
+    /// A tag sheet written in Rust, instead of a file. Its `extends` is ignored: merge sheets
+    /// with [`TagSheet::merged_over`] first.
+    ///
+    /// ```
+    /// # use ramage_bevy::{RamagePlugin, core::assets::{TagDef, TagSheet, TextStyle}};
+    /// let sheet = TagSheet::default().with(
+    ///     "gold",
+    ///     TagDef::Style(TextStyle {
+    ///         color: Some("#d4a017".into()),
+    ///         ..Default::default()
+    ///     }),
+    /// );
+    /// let plugin = RamagePlugin::default().tag_sheet(sheet);
+    /// ```
+    pub fn tag_sheet(mut self, sheet: TagSheet) -> Self {
+        self.tags = TagSource::Sheet(sheet);
+        self
+    }
+
+    /// No tag sheet: texts show their content, and every tag is unknown (logged once).
+    pub fn no_tags(mut self) -> Self {
+        self.tags = TagSource::None;
         self
     }
 
@@ -166,11 +199,25 @@ fn load_assets(
     paths: Res<RamagePaths>,
     existing: Option<Res<RamageAssets>>,
     server: Res<AssetServer>,
+    mut sheets: ResMut<Assets<TagSheetAsset>>,
 ) {
     if existing.is_none() {
         let paths = &paths.0;
+        let tags = match &paths.tags {
+            TagSource::Path(path) => Some(server.load(path.clone())),
+            TagSource::Sheet(sheet) => {
+                if let Some(base) = &sheet.extends {
+                    warn!(
+                        "ramage-bevy: `extends: \"{base}\"` is ignored in a tag sheet given in \
+                         Rust; merge the sheets with TagSheet::merged_over"
+                    );
+                }
+                Some(sheets.add(TagSheetAsset(sheet.clone())))
+            }
+            TagSource::None => None,
+        };
         commands.insert_resource(RamageAssets {
-            tags: paths.tags.as_ref().map(|p| server.load(p.clone())),
+            tags,
             fonts: paths.fonts.as_ref().map(|p| server.load(p.clone())),
             icons: paths.icons.as_ref().map(|p| server.load(p.clone())),
             revision: 0,

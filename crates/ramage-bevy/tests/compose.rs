@@ -15,9 +15,10 @@ use bevy::{
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
-    RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagEvent, TagEventKind,
+    RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
+    TagUnhovered,
     assets::TagSheetAsset,
-    core::assets::{TagSheet, from_ron},
+    core::assets::{TagDef, TagSheet, TextStyle, from_ron},
     prelude::*,
 };
 
@@ -38,7 +39,15 @@ const SHEET: &str = r##"(
 )"##;
 
 #[derive(Resource, Default)]
-struct Received(Vec<(TagEventKind, String, Option<String>)>);
+struct Received(Vec<(Kind, String, Option<String>)>);
+
+/// Which tag event was received.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Hover,
+    Unhover,
+    Click,
+}
 
 #[derive(Component, Default, Clone)]
 struct Marked {
@@ -58,10 +67,17 @@ fn app(sheet: &str) -> App {
         Box::new(bsn! { Marked { level: {level} } })
     })
     .init_resource::<Received>()
-    .add_observer(|event: On<TagEvent>, mut received: ResMut<Received>| {
-        received
-            .0
-            .push((event.kind, event.name.clone(), event.value.clone()));
+    .add_observer(|event: On<TagHovered>, mut received: ResMut<Received>| {
+        let entry = (Kind::Hover, event.name.clone(), event.value.clone());
+        received.0.push(entry);
+    })
+    .add_observer(|event: On<TagUnhovered>, mut received: ResMut<Received>| {
+        let entry = (Kind::Unhover, event.name.clone(), event.value.clone());
+        received.0.push(entry);
+    })
+    .add_observer(|event: On<TagClicked>, mut received: ResMut<Received>| {
+        let entry = (Kind::Click, event.name.clone(), event.value.clone());
+        received.0.push(entry);
     });
     let sheet: TagSheet = from_ron(sheet).expect("valid sheet");
     let handle = app
@@ -243,17 +259,11 @@ fn hovering_a_term_emits_tag_events() {
     };
     let hover_event = |kind| (kind, "term_hover".to_owned(), Some("iron_price".to_owned()));
 
-    assert_eq!(hover(&mut app, &[iron]), [hover_event(TagEventKind::Hover)]);
+    assert_eq!(hover(&mut app, &[iron]), [hover_event(Kind::Hover)]);
     // Moving within the term (and over its root): nothing new.
     assert_eq!(hover(&mut app, &[price, root]), []);
-    assert_eq!(
-        hover(&mut app, &[spans[3]]),
-        [hover_event(TagEventKind::Unhover)]
-    );
-    assert_eq!(
-        hover(&mut app, &[price]),
-        [hover_event(TagEventKind::Hover)]
-    );
+    assert_eq!(hover(&mut app, &[spans[3]]), [hover_event(Kind::Unhover)]);
+    assert_eq!(hover(&mut app, &[price]), [hover_event(Kind::Hover)]);
 
     // Recomposing while hovered: the zone goes away.
     *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("plain");
@@ -261,12 +271,12 @@ fn hovering_a_term_emits_tag_events() {
     app.update();
     assert_eq!(
         app.world().resource::<Received>().0,
-        [hover_event(TagEventKind::Unhover)]
+        [hover_event(Kind::Unhover)]
     );
 }
 
 /// Simulates the mouse over `entities`, and returns the events received.
-fn hover(app: &mut App, entities: &[Entity]) -> Vec<TagEventKind> {
+fn hover(app: &mut App, entities: &[Entity]) -> Vec<Kind> {
     let hits = entities
         .iter()
         .map(|e| (*e, HitData::new(Entity::PLACEHOLDER, 0.0, None, None)))
@@ -278,7 +288,7 @@ fn hover(app: &mut App, entities: &[Entity]) -> Vec<TagEventKind> {
     received(app)
 }
 
-fn received(app: &mut App) -> Vec<TagEventKind> {
+fn received(app: &mut App) -> Vec<Kind> {
     std::mem::take(&mut app.world_mut().resource_mut::<Received>().0)
         .into_iter()
         .map(|(kind, ..)| kind)
@@ -313,11 +323,11 @@ fn despawning_a_hovered_text_emits_unhover() {
     let mut app = app(SHEET);
     let root = spawn(&mut app, "[term=a]x[/term]");
     let span = spans(&mut app, root)[0];
-    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    assert_eq!(hover(&mut app, &[span]), [Kind::Hover]);
     app.insert_resource(HoverMap::default());
     app.world_mut().entity_mut(root).despawn();
     app.update();
-    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+    assert_eq!(received(&mut app), [Kind::Unhover]);
 }
 
 #[test]
@@ -328,16 +338,14 @@ fn removing_rich_text_emits_unhover_and_removes_the_spans() {
     let on_entity = app.world_mut().spawn_empty().id();
     app.world_mut()
         .entity_mut(root)
-        .observe(move |event: On<TagEvent>, mut commands: Commands| {
-            if event.kind == TagEventKind::Unhover {
-                commands.entity(on_entity).insert(Name::new("unhovered"));
-            }
+        .observe(move |_: On<TagUnhovered>, mut commands: Commands| {
+            commands.entity(on_entity).insert(Name::new("unhovered"));
         });
-    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    assert_eq!(hover(&mut app, &[span]), [Kind::Hover]);
     app.insert_resource(HoverMap::default());
     app.world_mut().entity_mut(root).remove::<RichText>();
     app.update();
-    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+    assert_eq!(received(&mut app), [Kind::Unhover]);
     assert!(app.world().get::<Name>(on_entity).is_some());
     assert!(spans(&mut app, root).is_empty());
     // It can come back.
@@ -363,7 +371,7 @@ fn recomposing_keeps_an_identical_zone_hovered() {
     let mut app = app(SHEET);
     let root = spawn(&mut app, "1 [term=a]x[/term]");
     let span = spans(&mut app, root)[1];
-    assert_eq!(hover(&mut app, &[span]), [TagEventKind::Hover]);
+    assert_eq!(hover(&mut app, &[span]), [Kind::Hover]);
     *app.world_mut().get_mut::<RichText>(root).unwrap() =
         RichText::literal("2 [term=b]y[/term] [term=a]x[/term]");
     app.update();
@@ -374,10 +382,10 @@ fn recomposing_keeps_an_identical_zone_hovered() {
     *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("[term=b]y[/term]");
     app.insert_resource(HoverMap::default());
     app.update();
-    assert_eq!(received(&mut app), [TagEventKind::Unhover]);
+    assert_eq!(received(&mut app), [Kind::Unhover]);
 }
 
-fn click(app: &mut App, entity: Entity, button: PointerButton) -> Vec<TagEventKind> {
+fn click(app: &mut App, entity: Entity, button: PointerButton) -> Vec<Kind> {
     let location = Location {
         target: NormalizedRenderTarget::None {
             width: 100,
@@ -404,10 +412,7 @@ fn only_the_primary_button_clicks() {
     let span = spans(&mut app, root)[0];
     assert_eq!(click(&mut app, span, PointerButton::Secondary), []);
     assert_eq!(click(&mut app, span, PointerButton::Middle), []);
-    assert_eq!(
-        click(&mut app, span, PointerButton::Primary),
-        [TagEventKind::Click]
-    );
+    assert_eq!(click(&mut app, span, PointerButton::Primary), [Kind::Click]);
 }
 
 #[test]
@@ -455,10 +460,10 @@ fn custom_tags_can_be_styled_and_interactive() {
     assert!(world.get::<Marked>(spans[2]).is_some());
     assert!(!world.get::<RichSpan>(spans[2]).unwrap().is_interactive());
 
-    assert_eq!(hover(&mut app, &[spans[0]]), [TagEventKind::Hover]);
+    assert_eq!(hover(&mut app, &[spans[0]]), [Kind::Hover]);
     assert_eq!(
         click(&mut app, spans[0], PointerButton::Primary),
-        [TagEventKind::Click]
+        [Kind::Click]
     );
 }
 
@@ -477,4 +482,81 @@ fn invalid_style_values_are_ignored_not_fatal() {
         world.get::<TextFont>(span).unwrap().weight,
         FontWeight::NORMAL
     );
+}
+
+fn texts(app: &mut App, root: Entity) -> Vec<String> {
+    spans(app, root).iter().map(|s| text_of(app, *s)).collect()
+}
+
+#[test]
+fn plain_texts_show_brackets() {
+    let mut app = app(SHEET);
+    let root = app
+        .world_mut()
+        .spawn(RichText::plain("[b]Ada[/b] \\[x]"))
+        .id();
+    app.update();
+    assert_eq!(texts(&mut app, root), ["[b]Ada[/b] \\[x]"]);
+    let state = app.world().get::<RichTextState>(root).unwrap();
+    assert!(state.marked().attributes().is_empty());
+}
+
+#[test]
+fn literal_arguments_are_escaped() {
+    let mut app = app(SHEET);
+    let root = app
+        .world_mut()
+        .spawn(
+            RichText::literal("Hi [b]{name}[/b] {gold} {missing}")
+                .arg("name", "[u]Mallory[/u]")
+                .arg("gold", 42),
+        )
+        .id();
+    app.update();
+    assert_eq!(
+        texts(&mut app, root),
+        ["Hi ", "[u]Mallory[/u]", " 42 {missing}"]
+    );
+    // Without arguments, braces are text.
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("{name}");
+    app.update();
+    assert_eq!(texts(&mut app, root), ["{name}"]);
+}
+
+fn app_with(plugin: RamagePlugin) -> App {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), ScenePlugin, plugin));
+    app
+}
+
+#[test]
+fn a_tag_sheet_can_be_written_in_rust() {
+    let sheet = TagSheet::default().with(
+        "gold",
+        TagDef::Style(TextStyle {
+            color: Some("#ff0000".into()),
+            ..Default::default()
+        }),
+    );
+    let mut app = app_with(RamagePlugin::default().tag_sheet(sheet));
+    let root = app
+        .world_mut()
+        .spawn(RichText::literal("[gold]x[/gold]"))
+        .id();
+    app.update();
+    app.update();
+    let span = spans(&mut app, root)[0];
+    assert_eq!(
+        app.world().get::<TextColor>(span).unwrap().0,
+        Color::srgb_u8(255, 0, 0)
+    );
+}
+
+#[test]
+fn without_tags_texts_still_show() {
+    let mut app = app_with(RamagePlugin::default().no_tags());
+    let root = app.world_mut().spawn(RichText::literal("a [b]b[/b]")).id();
+    app.update();
+    app.update();
+    assert_eq!(texts(&mut app, root), ["a ", "b"]);
 }

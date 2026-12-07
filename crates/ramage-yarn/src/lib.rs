@@ -1,6 +1,6 @@
 //! Yarn Spinner dialogue view for [`ramage_bevy`]: lines and options are shown as rich text, with
-//! the same tag sheet, fonts, icons and [`TagEvent`](ramage_bevy::TagEvent)s as the rest of the
-//! interface.
+//! the same tag sheet, fonts, icons and tag events ([`TagHovered`](ramage_bevy::TagHovered),
+//! [`TagClicked`](ramage_bevy::TagClicked)...) as the rest of the interface.
 //!
 //! Yarn Spinner runs the dialogue (and translates it, with its own string tables); this crate
 //! only displays it:
@@ -45,8 +45,8 @@ use bevy_yarnspinner::{
     prelude::*,
 };
 use ramage_bevy::{
-    Locale, Reveal, RichSpan, RichText,
-    core::{Attribute, MarkedText, Properties, Value, escape, validate::BUILTIN_TAGS},
+    Locale, Reveal, RichSpan, RichText, best_language,
+    core::{Attribute, MarkedText, Properties, Value, validate::BUILTIN_TAGS},
 };
 
 /// A Yarn line as ramage sees it: the speaker's name, and the text without it, with its
@@ -275,9 +275,9 @@ fn present_line(
             Visibility::Hidden
         };
     }
-    commands.entity(view.name).insert(RichText::literal(escape(
-        name.as_deref().unwrap_or_default(),
-    )));
+    commands
+        .entity(view.name)
+        .insert(RichText::plain(name.unwrap_or_default()));
     commands
         .entity(view.line)
         .insert(RichText::attributed(marked));
@@ -516,14 +516,15 @@ fn update_hint(
     }
 }
 
-/// The first language of the locale's chain the Yarn project supports.
+/// The language of the Yarn project for the locale: the first language of the locale's chain
+/// that matches one of the project's, as [`best_language`] matches (`fr` finds `fr-FR`).
 fn yarn_language(locale: &Locale, project: &YarnProject) -> Option<Language> {
     let localizations = project.localizations()?;
-    let language = locale
-        .chain()
-        .into_iter()
-        .map(Language::from)
-        .find(|language| localizations.supports_language(language));
+    let supported: Vec<String> = localizations
+        .supported_languages()
+        .map(ToString::to_string)
+        .collect();
+    let language = pick_language(&locale.chain(), &supported).map(Language::from);
     if language.is_none() {
         warn!(
             "ramage-yarn: the Yarn project has no localization for `{}`",
@@ -571,11 +572,26 @@ fn new_runner(
     }
 }
 
+/// The first language of `chain` that matches one of `supported`, spelled as in `supported`.
+fn pick_language<'a>(chain: &[&str], supported: &'a [String]) -> Option<&'a str> {
+    chain
+        .iter()
+        .find_map(|language| best_language(language, supported.iter().map(String::as_str)))
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::platform::collections::HashMap;
 
     use super::*;
+
+    #[test]
+    fn picks_the_closest_yarn_language() {
+        let supported = ["en".to_owned(), "fr-FR".to_owned()];
+        assert_eq!(pick_language(&["fr"], &supported), Some("fr-FR"));
+        assert_eq!(pick_language(&["de", "en-GB"], &supported), Some("en"));
+        assert_eq!(pick_language(&["de"], &supported), None);
+    }
 
     #[test]
     fn converts_lines_without_the_character_name() {

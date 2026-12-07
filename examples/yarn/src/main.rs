@@ -45,7 +45,8 @@ fn main() {
             Update,
             (spawn_runner.run_if(resource_added::<YarnProject>), keys),
         )
-        .add_observer(tooltip)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .run();
 }
 
@@ -124,8 +125,8 @@ fn tooltip_text(term: &str) -> &'static str {
     }
 }
 
-fn tooltip(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     windows: Query<&Window>,
     mut tooltip: Single<(&mut Node, &mut Visibility), With<Tooltip>>,
     mut text: Single<&mut RichText, With<TooltipText>>,
@@ -134,19 +135,19 @@ fn tooltip(
         return;
     }
     let (node, visibility) = &mut *tooltip;
-    match event.kind {
-        TagEventKind::Hover => {
-            let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
-                return;
-            };
-            // Above the term: the dialogue box is at the bottom of the screen.
-            let height = windows.iter().next().map_or(720.0, |w| w.height());
-            node.left = px(anchor.min.x);
-            node.bottom = px(height - anchor.min.y + 6.0);
-            **visibility = Visibility::Visible;
-            **text = RichText::literal(tooltip_text(term));
-        }
-        TagEventKind::Unhover => **visibility = Visibility::Hidden,
-        TagEventKind::Click => {}
+    let (Some(anchor), Some(term)) = (event.anchor(), event.value.as_deref()) else {
+        return;
+    };
+    // Above the term: the dialogue box is at the bottom of the screen.
+    let height = windows.iter().next().map_or(720.0, |w| w.height());
+    node.left = px(anchor.min.x);
+    node.bottom = px(height - anchor.min.y + 6.0);
+    **visibility = Visibility::Visible;
+    **text = RichText::literal(tooltip_text(term));
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }

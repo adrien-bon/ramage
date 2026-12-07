@@ -59,6 +59,13 @@ impl TagSheet {
         self.tags.get(name)
     }
 
+    /// The sheet with one more tag (replacing a tag of the same name), to write a sheet in
+    /// Rust.
+    pub fn with(mut self, name: impl Into<String>, def: TagDef) -> Self {
+        self.tags.insert(name.into(), def);
+        self
+    }
+
     /// This sheet on top of `base`: tags defined here win. The result extends nothing.
     pub fn merged_over(self, base: TagSheet) -> TagSheet {
         let mut tags = base.tags;

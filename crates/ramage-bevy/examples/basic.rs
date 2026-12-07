@@ -42,7 +42,8 @@ fn main() {
         })
         .add_systems(Startup, setup)
         .add_systems(Update, pulse)
-        .add_observer(on_tag_event)
+        .add_observer(show_tooltip)
+        .add_observer(hide_tooltip)
         .run();
 }
 
@@ -93,34 +94,36 @@ fn setup(mut commands: Commands) {
         ));
 }
 
-fn on_tag_event(
-    event: On<TagEvent>,
+fn show_tooltip(
+    event: On<TagHovered>,
     mut tooltip: Single<(&mut Node, &mut Visibility, &Children), With<Tooltip>>,
     mut texts: Query<&mut Text>,
 ) {
     info!(
-        "{:?} `{}` on [{}={}] at {:?}",
-        event.kind,
+        "hovered `{}` on [{}={}] at {:?}",
         event.name,
         event.tag,
         event.value.as_deref().unwrap_or(""),
         event.anchor()
     );
     let (node, visibility, children) = &mut *tooltip;
-    match (event.kind, event.name.as_str()) {
-        (TagEventKind::Hover, "term_hover") => {
-            let Some(anchor) = event.anchor() else {
-                return;
-            };
-            node.left = px(anchor.min.x);
-            node.top = px(anchor.max.y + 4.0);
-            **visibility = Visibility::Visible;
-            if let Ok(mut text) = texts.get_mut(children[0]) {
-                text.0 = format!("About {}", event.value.as_deref().unwrap_or("this term"));
-            }
-        }
-        (TagEventKind::Unhover, "term_hover") => **visibility = Visibility::Hidden,
-        _ => {}
+    if event.name != "term_hover" {
+        return;
+    }
+    let Some(anchor) = event.anchor() else {
+        return;
+    };
+    node.left = px(anchor.min.x);
+    node.top = px(anchor.max.y + 4.0);
+    **visibility = Visibility::Visible;
+    if let Ok(mut text) = texts.get_mut(children[0]) {
+        text.0 = format!("About {}", event.value.as_deref().unwrap_or("this term"));
+    }
+}
+
+fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, With<Tooltip>>) {
+    if event.name == "term_hover" {
+        **tooltip = Visibility::Hidden;
     }
 }
 
