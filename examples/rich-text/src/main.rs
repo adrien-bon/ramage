@@ -162,7 +162,8 @@ struct Shake {
 }
 
 /// Glyph positions of a text as laid out, and the tick of our last write (to tell our own
-/// writes apart from a new layout).
+/// writes apart from a new layout). Captured on the first run too, since the component may be
+/// added after the layout.
 #[derive(Component, Default)]
 struct GlyphOrigins(Vec<PositionedGlyph>, Option<Tick>);
 
@@ -185,7 +186,8 @@ fn shake(
 ) {
     let t = time.elapsed_secs();
     for (block, mut info, mut origins) in &mut texts {
-        if info.is_changed() && Some(info.last_changed()) != origins.1 {
+        let relaid = info.is_changed() && Some(info.last_changed()) != origins.1;
+        if origins.1.is_none() || relaid {
             origins.0 = info.glyphs.clone();
         }
         let amplitudes: Vec<f32> = block
