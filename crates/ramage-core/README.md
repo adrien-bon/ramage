@@ -1,0 +1,22 @@
+# ramage-core
+
+The Bevy-free core of [ramage](../../README.md): it parses rich text markup and holds the
+asset formats.
+
+- `parse` turns a string with BBCode-like markup (`The [b]iron[/b] price rises`) into a
+  `MarkedText`: plain text plus possibly overlapping attribute ranges. Its syntax and output
+  match the [Yarn Spinner](https://yarnspinner.dev) markup parser.
+- `escape` and `interpolate` insert untrusted values and fill `{name}` placeholders.
+- `TextResolver` is the single point of contact with localization crates.
+- With the `assets` feature: the RON formats (`TagSheet`, `FontSet`, `IconSet`), their
+  validation, and simple string tables.
+
+```rust
+let marked = ramage_core::parse("The [b]iron[/b] price rises").unwrap();
+assert_eq!(marked.text(), "The iron price rises");
+```
+
+| Feature | Adds |
+|---|---|
+| `serde` | Serialization of `MarkedText`, `Attribute` and `Value` |
+| `assets` | Asset formats, RON loading and validation (implies `serde`) |
