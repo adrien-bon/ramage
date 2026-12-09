@@ -22,6 +22,11 @@ pub struct Attribute {
     pub properties: Properties,
     /// Index, in characters (`char`) of the NFC-normalized source, of the opening `[`.
     pub source_position: usize,
+    /// Index, in characters (`char`) of the NFC-normalized source, of the `[` of the tag that
+    /// closed the range (`[/term]` or `[/]`). `None` for a self-closing tag, and for attributes
+    /// built elsewhere (Yarn lines): see [`Attribute::encloses`].
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub close_source_position: Option<usize>,
 }
 
 impl Attribute {
@@ -43,6 +48,26 @@ impl Attribute {
     /// Whether the attribute marks a point (self-closing tag) rather than a range.
     pub fn is_point(&self) -> bool {
         self.length == 0
+    }
+
+    /// Whether this range contains the self-closing tag `point`, so that the point takes the
+    /// style and the zone of the range.
+    ///
+    /// A point at a boundary of the range is inside or outside depending on where it is
+    /// written: `[term]wheat[icon/][/term]` is inside, `[term]wheat[/term][icon/]` and
+    /// `[icon/][term]wheat[/term]` are not. When the closing tag is unknown
+    /// ([`close_source_position`](Self::close_source_position) is `None`), a point at the start
+    /// of the range is inside and a point at its end is not.
+    pub fn encloses(&self, point: &Attribute) -> bool {
+        if self.is_point() || !point.is_point() {
+            return false;
+        }
+        match self.close_source_position {
+            Some(close) => {
+                self.source_position < point.source_position && point.source_position < close
+            }
+            None => self.position <= point.position && point.position < self.end(),
+        }
     }
 }
 

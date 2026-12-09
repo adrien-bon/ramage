@@ -19,7 +19,10 @@ the workspace share the same version.
     `\[`, `\]` and `\\` escapes, and Yarn's whitespace trimming after self-closing tags
     (`trimwhitespace`). Input is NFC-normalized and positions count grapheme clusters.
   - `MarkedText`: plain text plus possibly overlapping attribute ranges, and
-    `MarkedText::segments` to cut it at every attribute boundary.
+    `MarkedText::segments` to cut it at every attribute boundary. A self-closing tag lists the
+    ranges around it by where its tags are written (`Attribute::encloses`, using
+    `Attribute::close_source_position`): `[term]wheat[icon/][/term]` puts the icon inside the
+    term, `[term]wheat[/term][icon/]` does not.
   - `escape` and `Args::escaped`, so that inserted values cannot inject tags.
   - `TextResolver` trait, the single point of contact with localization crates (`resolve`,
     and `revision`, 0 by default), and `NullResolver`.

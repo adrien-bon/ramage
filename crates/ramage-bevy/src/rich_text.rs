@@ -882,21 +882,14 @@ fn compose_one(
                 timeline.units += graphemes.len();
             }
             Segment::Point {
-                position,
                 attribute: index,
+                active: around,
+                ..
             } => {
                 let attribute = &attributes[index];
                 match defs[index] {
                     Some(TagDef::Inline(inline)) => {
-                        // The style and zones of the text around the point.
-                        let around: Vec<usize> = attributes
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, a)| {
-                                !a.is_point() && a.position <= position && position < a.end()
-                            })
-                            .map(|(i, _)| i)
-                            .collect();
+                        // The style and zones of the tags around the point.
                         let style = style_for(&around);
                         let Some(image) = inline_image(inline, attribute, resources.icons, &style)
                         else {

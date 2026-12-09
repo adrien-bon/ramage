@@ -17,7 +17,7 @@ use bevy::{
 use ramage_bevy::{
     RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
     TagUnhovered,
-    assets::TagSheetAsset,
+    assets::{IconSetAsset, TagSheetAsset},
     core::assets::{TagDef, TagSheet, TextStyle, from_ron},
     prelude::*,
 };
@@ -686,4 +686,33 @@ fn clicked_links_can_be_marked_from_the_event() {
         .collect();
     let restored: VisitedTags = saved.into_iter().collect();
     assert_eq!(&restored, app.world().resource::<VisitedTags>());
+}
+
+#[test]
+fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
+    let mut app = app(r##"(tags: {
+            "icon": Inline(source: Icon),
+            "term": Wrapper(on_hover: Emit("term_hover")),
+        })"##);
+    let image = Handle::<Image>::default();
+    let icons = app
+        .world_mut()
+        .resource_mut::<Assets<IconSetAsset>>()
+        .add(IconSetAsset {
+            icons: [("wheat".to_owned(), image)].into_iter().collect(),
+        });
+    app.world_mut().resource_mut::<RamageAssets>().icons = Some(icons);
+    let root = spawn(
+        &mut app,
+        "[term=wheat]wheat [icon=wheat/][/term] and [term=iron]iron[/term][icon=wheat/]",
+    );
+    let spans = spans(&mut app, root);
+    let world = app.world();
+    let icon_inside = spans[1];
+    let icon_after = spans[4];
+    assert!(world.get::<RichSpan>(icon_inside).unwrap().is_interactive());
+    assert!(!world.get::<RichSpan>(icon_after).unwrap().is_interactive());
+
+    assert_eq!(hover(&mut app, &[icon_inside]), [Kind::Hover]);
+    assert_eq!(hover(&mut app, &[icon_after]), [Kind::Unhover]);
 }

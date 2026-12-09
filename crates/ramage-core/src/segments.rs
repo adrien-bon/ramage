@@ -26,6 +26,9 @@ pub enum Segment<'a> {
         position: usize,
         /// Index of the attribute in [`MarkedText::attributes`].
         attribute: usize,
+        /// Indices, in [`MarkedText::attributes`], of the ranges around the point (see
+        /// [`Attribute::encloses`](crate::Attribute::encloses)), in attribute order.
+        active: Vec<usize>,
     },
 }
 
@@ -47,9 +50,15 @@ pub(crate) fn segments(marked: &MarkedText) -> Vec<Segment<'_>> {
                 .iter()
                 .enumerate()
                 .filter(|(_, a)| a.is_point() && a.position.min(len) == start)
-                .map(|(attribute, _)| Segment::Point {
+                .map(|(attribute, point)| Segment::Point {
                     position: start,
                     attribute,
+                    active: attributes
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, a)| a.encloses(point))
+                        .map(|(index, _)| index)
+                        .collect(),
                 }),
         );
         let Some(&end) = boundaries.get(i + 1) else {

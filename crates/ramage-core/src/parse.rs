@@ -145,13 +145,16 @@ struct Marker {
 }
 
 impl Marker {
-    fn into_attribute(self, length: usize) -> Attribute {
+    /// The attribute of an opening (or self-closing) marker; `close` is the source position of
+    /// the closing tag, if any.
+    fn into_attribute(self, length: usize, close: Option<usize>) -> Attribute {
         Attribute {
             name: self.name.unwrap_or_default(),
             position: self.position,
             length,
             properties: self.properties,
             source_position: self.source_position,
+            close_source_position: close,
         }
     }
 }
@@ -465,13 +468,13 @@ fn build_attributes(markers: Vec<Marker>) -> Result<(Vec<Attribute>, Vec<Warning
                     })?;
                 let opening = open.remove(index).expect("index found above");
                 let length = marker.position - opening.position;
-                attributes.push(opening.into_attribute(length));
+                attributes.push(opening.into_attribute(length, Some(marker.source_position)));
             }
-            TagType::SelfClosing => attributes.push(marker.into_attribute(0)),
+            TagType::SelfClosing => attributes.push(marker.into_attribute(0, None)),
             TagType::CloseAll => {
                 for opening in open.drain(..) {
                     let length = marker.position - opening.position;
-                    attributes.push(opening.into_attribute(length));
+                    attributes.push(opening.into_attribute(length, Some(marker.source_position)));
                 }
             }
         }

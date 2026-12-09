@@ -71,6 +71,8 @@ pub fn convert_line(line: &LocalizedLine) -> (Option<String>, MarkedText) {
                 .map(|(k, v)| (k.clone(), convert_value(v)))
                 .collect::<Properties>(),
             source_position: a.source_position,
+            // Yarn does not say where a range closes.
+            close_source_position: None,
         })
         .collect();
     (name, MarkedText::new(line.text, attributes))

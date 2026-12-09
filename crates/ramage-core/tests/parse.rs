@@ -290,7 +290,8 @@ fn segments_of_points_and_empty_texts() {
         marked.segments(),
         [Segment::Point {
             position: 0,
-            attribute: 0
+            attribute: 0,
+            active: vec![],
         }]
     );
     let marked = ok("x[a/][b/]y");
@@ -302,6 +303,57 @@ fn segments_of_points_and_empty_texts() {
     assert_eq!(kinds, [false, true, true, false]);
 }
 
+/// Names of the ranges around each point of `source`.
+fn around_points(marked: &MarkedText) -> Vec<Vec<String>> {
+    marked
+        .segments()
+        .into_iter()
+        .filter_map(|s| match s {
+            Segment::Point { active, .. } => Some(
+                active
+                    .iter()
+                    .map(|&i| marked.attributes()[i].name.clone())
+                    .collect(),
+            ),
+            Segment::Text { .. } => None,
+        })
+        .collect()
+}
+
+#[test]
+fn points_at_range_boundaries_follow_the_source_order() {
+    let names = |source: &str| around_points(&ok(source));
+    assert_eq!(names("[a]x[i/][/a]"), [vec!["a"]]);
+    assert_eq!(names("[a]x[/a][i/]"), [Vec::<&str>::new()]);
+    assert_eq!(names("[i/][a]x[/a]"), [Vec::<&str>::new()]);
+    assert_eq!(names("[a][i/]x[/a]"), [vec!["a"]]);
+    assert_eq!(names("[a]x[i/][/]"), [vec!["a"]]);
+    assert_eq!(names("[a][b]x[i/][/b][/a]"), [vec!["a", "b"]]);
+    assert_eq!(names("[a][b]x[/b][i/][/a]"), [vec!["a"]]);
+}
+
+#[test]
+fn points_without_closing_positions_use_grapheme_positions() {
+    let range = |position, length| Attribute {
+        name: "a".into(),
+        position,
+        length,
+        properties: Default::default(),
+        source_position: 0,
+        close_source_position: None,
+    };
+    let point = |position| Attribute {
+        name: "i".into(),
+        position,
+        length: 0,
+        properties: Default::default(),
+        source_position: 0,
+        close_source_position: None,
+    };
+    let marked = MarkedText::new("xy", vec![range(0, 1), point(0), point(1)]);
+    assert_eq!(around_points(&marked), [vec!["a"], vec![]]);
+}
+
 #[test]
 fn marked_text_from_parts_clamps_positions() {
     let attribute = Attribute {
@@ -310,6 +362,7 @@ fn marked_text_from_parts_clamps_positions() {
         length: 10,
         properties: Default::default(),
         source_position: 0,
+        close_source_position: None,
     };
     let marked = MarkedText::new("abcd", vec![attribute]);
     assert_eq!(marked.covered_text(&marked.attributes()[0]), "cd");
