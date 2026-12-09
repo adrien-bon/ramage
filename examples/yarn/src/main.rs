@@ -9,17 +9,29 @@
 //! `Space` or a click: show the whole line, then continue. `1` / `2` or a click: choose.
 //! `L`: English / French (Yarn string tables; from the next line on). `R`: start over.
 
-use bevy::{asset::AssetPlugin, prelude::*};
+use bevy::{
+    asset::{AssetPlugin, io::AssetSourceBuilder},
+    prelude::*,
+};
 use bevy_yarnspinner::prelude::*;
 use ramage_bevy::prelude::*;
 use ramage_yarn::RamageYarnPlugin;
 
 fn main() {
     App::new()
+        // `shared://`: the fonts and icon images of every example, in `examples/shared/`.
+        // Registered before `AssetPlugin`.
+        .register_asset_source(
+            "shared",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../shared"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins.set(AssetPlugin {
-                // The workspace's assets, wherever the binary is started from.
-                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                // This example's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
                 ..default()
             }),
             YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn"))

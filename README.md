@@ -56,8 +56,9 @@ self-closing tag preceded by whitespace swallows one whitespace character after 
 
 The markup only names tags: what each tag does is declared in RON assets, read from Bevy's
 asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher`
-feature) and checked by [`ramage check`](#validation). The [`assets/`](assets) folder of
-this repository follows the default layout.
+feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder
+follows the default layout, for instance
+[`examples/rich-text/assets/`](examples/rich-text/assets).
 
 | File | Declares | Set with | Needed |
 |---|---|---|---|
@@ -326,8 +327,10 @@ under `dialogue/`.
 ## Examples
 
 Each example is a standalone binary in [`examples/`](examples), run with
-`cargo run -p <name>`, presented in [`examples/README.md`](examples/README.md). They read
-the workspace's [`assets/`](assets): edit them while an example runs.
+`cargo run -p <name>`, presented in [`examples/README.md`](examples/README.md). Each one
+reads its own `assets/` folder, with only what it uses: edit them while an example runs. The
+fonts and icon images, which several of them use, live once in
+[`examples/shared/`](examples/shared), read through a `shared://` asset source.
 
 | Example | Shows |
 |---|---|
@@ -343,13 +346,18 @@ the workspace's [`assets/`](assets): edit them while an example runs.
 ## Validation
 
 ```sh
+# In a game, on its asset folder:
 cargo run -p ramage-cli -- check assets
+# A path written `shared://…` in a RON file is read from the folder given for `shared`:
+cargo run -p ramage-cli -- check examples/rich-text/assets --source shared=examples/shared
 ```
 
 Checks the tag sheet, fonts and icons, every Fluent message and every Yarn Spinner string
 table: tags exist and are closed, icons exist, translations use the same `[term=…]` and
 icon tags and the same variables. The expected layout is described in
-[Declaring tags](#declaring-tags), and followed by [`assets/`](assets).
+[Declaring tags](#declaring-tags), and followed by every example's `assets/` folder.
+`--source NAME=DIR` resolves the paths of an asset source registered in Bevy with
+`register_asset_source`; `just check-assets` checks every example.
 
 ## Development
 
@@ -372,5 +380,5 @@ Contributors are welcome to use LLM tools as well, but they must fully understan
 ## License
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
-The example fonts in `assets/fonts` are DejaVu fonts, under their own
-[license](assets/fonts/LICENSE-DejaVu.txt).
+The example fonts in `examples/shared/fonts` are DejaVu fonts, under their own
+[license](examples/shared/fonts/LICENSE-DejaVu.txt).

@@ -1,7 +1,7 @@
 //! Loading and checking of the RON assets and of the files they reference.
 
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -29,6 +29,24 @@ pub struct AssetPaths {
     pub tags: PathBuf,
     pub fonts: PathBuf,
     pub icons: PathBuf,
+    /// Named asset sources, as registered in Bevy: `name://path` is read under `sources[name]`.
+    pub sources: BTreeMap<String, PathBuf>,
+}
+
+impl AssetPaths {
+    /// The file an asset path refers to: relative to the root, or to a named source
+    /// (`name://path`).
+    pub fn resolve(&self, asset: &str) -> Result<PathBuf, String> {
+        match asset.split_once("://") {
+            None => Ok(self.root.join(asset)),
+            Some((name, path)) => match self.sources.get(name) {
+                Some(dir) => Ok(dir.join(path)),
+                None => Err(format!(
+                    "unknown asset source `{name}` (pass --source {name}=DIR)"
+                )),
+            },
+        }
+    }
 }
 
 /// Path of `path` relative to the asset root, for display.
@@ -72,7 +90,15 @@ fn load_tags(paths: &AssetPaths, report: &mut Report) -> Option<TagSheet> {
             return None;
         }
         let sheet: TagSheet = load(paths, &path, report)?;
-        next = sheet.extends.as_ref().map(|base| paths.root.join(base));
+        if let Some(base) = &sheet.extends {
+            match paths.resolve(base) {
+                Ok(base) => next = Some(base),
+                Err(error) => {
+                    report.error(display(&paths.root, &path), "", error);
+                    return None;
+                }
+            }
+        }
         chain.push(sheet);
     }
     chain
@@ -132,9 +158,9 @@ pub fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
 }
 
 fn check_file(paths: &AssetPaths, location: &str, subject: &str, file: &str, report: &mut Report) {
-    if paths.root.join(file).is_file() {
-        report.ok(location, subject);
-    } else {
-        report.error(location, subject, format!("file not found: {file}"));
+    match paths.resolve(file) {
+        Ok(path) if path.is_file() => report.ok(location, subject),
+        Ok(_) => report.error(location, subject, format!("file not found: {file}")),
+        Err(error) => report.error(location, subject, error),
     }
 }

@@ -33,7 +33,7 @@ fn resolves_and_switches_language() {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            file_path: "../../assets".into(),
+            file_path: "tests/assets".into(),
             ..default()
         },
         ScenePlugin,

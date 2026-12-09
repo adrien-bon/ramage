@@ -1,0 +1,6 @@
+language,id,text,file,node,line_number,lock,comment
+en,line:merchant1,Merchant: The [term=iron_price]iron[/term] price keeps rising[icon=iron/] since the war.,merchant.yarn,Merchant,3,947dd85a,
+en,line:merchant_ask,How much?,merchant.yarn,Merchant,4,06a1ee61,
+en,line:merchant2,"Merchant: [b][gold]+18%[/gold][/b], and it will not stop.[pause=0.5/] Not soon.",merchant.yarn,Merchant,5,9d6b86a1,
+en,line:merchant_leave,I will come back.,merchant.yarn,Merchant,6,afdb253f,
+en,line:merchant3,Merchant: Mind the [term=road_danger]roads[/term].,merchant.yarn,Merchant,7,b67690f7,

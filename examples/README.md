@@ -7,10 +7,15 @@ in the workspace:
 cargo run -p <name>
 ```
 
-All of them read the workspace's [`assets/`](../assets) folder (tag sheets, fonts, icons,
-string tables, Fluent files, Yarn dialogue), whatever directory they are started from. Bevy's
-`file_watcher` feature is on: edit an asset while an example runs and the texts follow,
-without recompiling.
+Each example reads its own `assets/` folder (tag sheet, icon set, string tables, Fluent
+files, Yarn dialogue), with only what it uses, whatever directory it is started from. The
+fonts and icon images, used by several of them, live once in [`shared/`](shared): each
+example registers that folder as the `shared` asset source, and its `ui/fonts.ron` and
+`ui/icons.ron` name `shared://fonts/DejaVuSans.ttf` or `shared://icons/iron.png`.
+Bevy's `file_watcher` feature is on: edit an asset while an example runs and the texts
+follow, without recompiling.
+
+`just check-assets` validates the assets of every example with `ramage check`.
 
 | Example | Text source | Shows |
 |---|---|---|
@@ -37,11 +42,12 @@ Rich text written in the code with `RichText::literal`, no localization. It show
   `register_tag_behavior`: `[pulse]` changes the alpha of the span, `[shake]` moves its glyphs
   after layout, so the text is never laid out again.
 
-Try editing `assets/ui/tags.ron` (colors) or `assets/ui/tags_base.ron` (styles) while it runs.
+Try editing `rich-text/assets/ui/tags.ron` (colors) or `rich-text/assets/ui/tags_base.ron`
+(styles, pulled in with `extends`) while it runs.
 
 ### `interactive`
 
-Interactive tags, whose behavior is data (`assets/ui/tags_base.ron`):
+Interactive tags, whose behavior is data (`interactive/assets/ui/tags.ron`):
 
 - hover a `[term]` to get a tooltip, itself rich text, placed under the term's rectangles. A
   term may hold an icon, or wrap over two lines and still have one tooltip;
@@ -66,8 +72,8 @@ events.
 
 ramage with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
 terms open tooltips, tooltips have terms of their own, and some words highlight a panel. The
-bridge is two custom tags, declared in `assets/ui/tags_base.ron` and written in Rust in the
-example:
+bridge is two custom tags, declared in `nested-tooltips/assets/ui/tags.ron` and written in
+Rust in the example:
 
 - `[tip=iron]iron[/tip]` puts the crate's `TooltipTermLink` on the span;
 - `[hl=market]market board[/hl]` puts its `TooltipHighlightLink`, which highlights the panel
@@ -92,7 +98,7 @@ each tooltip with a middle click before moving to the next one.
 ### `string-tables`
 
 The built-in resolver of the `strings-ron` feature: `RichText::key` looks up
-`assets/locales/{lang}/strings.ron`, `{name}` placeholders take the text's arguments (escaped).
+`string-tables/assets/locales/{lang}/strings.ron`, `{name}` placeholders take the text's arguments (escaped).
 German has no table, so it falls back to English. The last line is a missing key, shown as the
 key itself.
 
@@ -102,7 +108,7 @@ key itself.
 
 ### `fluent`
 
-`ramage-fluent`: the markup lives in `assets/locales/{lang}/ui.ftl`, Fluent inserts the
+`ramage-fluent`: the markup lives in `fluent/assets/locales/{lang}/ui.ftl`, Fluent inserts the
 arguments.
 
 - a player name with brackets is shown as written, and cannot inject tags;
@@ -119,7 +125,7 @@ arguments.
 
 ### `yarn`
 
-`ramage-yarn` with `bevy_yarnspinner`: the dialogue `assets/dialogue/merchant.yarn` and its
+`ramage-yarn` with `bevy_yarnspinner`: the dialogue `yarn/assets/dialogue/merchant.yarn` and its
 French string table. The dialogue box shows the speaker, the line revealed progressively
 (markup, icons and pauses included), and the options as clickable rich texts. Terms in the
 lines trigger the usual tag events, so the example adds tooltips above them.

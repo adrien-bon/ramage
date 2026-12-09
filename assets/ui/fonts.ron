@@ -1,9 +1,0 @@
-(
-  aliases: {
-    "body": (regular: "fonts/DejaVuSans.ttf", bold: "fonts/DejaVuSans-Bold.ttf"),
-  },
-  default: "body",
-  // Per-language replacements, e.g. "ja": { "body": "body_cjk" }.
-  overrides: {},
-  fallback: [],
-)

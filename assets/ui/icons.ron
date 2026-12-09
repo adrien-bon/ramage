@@ -1,7 +1,0 @@
-(
-  icons: {
-    "gold":  Image("icons/gold.png"),
-    "iron":  Image("icons/iron.png"),
-    "wheat": Atlas(image: "icons/wheat.png", tile: (32, 32), index: 0),
-  },
-)

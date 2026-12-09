@@ -2,12 +2,15 @@
 //!
 //! ```text
 //! ramage check assets/
+//! ramage check examples/rich-text/assets --source shared=examples/shared
 //! ```
 //!
 //! Checks the tag sheet, fonts and icons (and the files they reference), then every Fluent
 //! message (`locales/<language>/*.ftl`), every RON string table
 //! (`locales/<language>/*.ron`) and every Yarn Spinner string table (`dialogue/**/*.csv`): tags exist and are closed, icons exist, and all the translations
 //! of a string use the same behavior tags (`[term=…]`, icons…) and the same variables.
+//! A path written `name://path` in a RON file is read from the asset source given with
+//! `--source name=DIR`, as Bevy reads it from the source registered under that name.
 //! Exits with status 1 when an error is found.
 
 mod assets;
@@ -66,12 +69,26 @@ struct CheckArgs {
     /// first language in alphabetical order].
     #[arg(long)]
     reference: Option<String>,
+    /// Named asset source, as registered in Bevy with `register_asset_source`: paths written
+    /// `NAME://path` in RON files are read under DIR. Repeatable.
+    #[arg(long = "source", value_name = "NAME=DIR", value_parser = parse_source)]
+    sources: Vec<(String, PathBuf)>,
     /// Exit with status 1 on warnings too.
     #[arg(long)]
     deny_warnings: bool,
     /// Also list successful checks.
     #[arg(short, long)]
     verbose: bool,
+}
+
+/// Parses a `--source NAME=DIR` value.
+fn parse_source(value: &str) -> Result<(String, PathBuf), String> {
+    match value.split_once('=') {
+        Some((name, dir)) if !name.is_empty() && !dir.is_empty() => {
+            Ok((name.to_owned(), PathBuf::from(dir)))
+        }
+        _ => Err(format!("expected NAME=DIR, got `{value}`")),
+    }
 }
 
 fn main() -> ExitCode {
@@ -103,6 +120,7 @@ fn check(args: &CheckArgs) -> Report {
             .icons
             .clone()
             .unwrap_or_else(|| root.join("ui/icons.ron")),
+        sources: args.sources.iter().cloned().collect(),
     };
     let mut report = Report::default();
     let loaded = assets::load_assets(&paths, &mut report);

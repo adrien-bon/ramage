@@ -15,7 +15,7 @@ thiserror.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
-bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+bevy = { workspace = true, default-features = true }
 
 [lints]
 workspace = true

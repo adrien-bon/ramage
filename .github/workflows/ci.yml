@@ -25,4 +25,8 @@ jobs:
       - name: Core without features
         run: cargo test -p ramage-core --no-default-features
       - name: Check example assets
-        run: cargo run -p ramage-cli -- check assets
+        run: |
+          for dir in examples/*/assets; do
+            echo "== $dir"
+            cargo run -q -p ramage-cli -- check "$dir" --source shared=examples/shared
+          done

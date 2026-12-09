@@ -5,7 +5,7 @@
 //! cargo run -p nested-tooltips
 //! ```
 //!
-//! The bridge is two custom tags. Their look is declared in `assets/ui/tags_base.ron`, their
+//! The bridge is two custom tags. Their look is declared in `assets/ui/tags.ron`, their
 //! behavior written in Rust here: `[tip=iron]iron[/tip]` puts bevy_nested_tooltips'
 //! `TooltipTermLink` on the span, `[hl=market]market board[/hl]` its `TooltipHighlightLink`. The tooltips themselves are
 //! written with the same markup and converted by `ramage_bevy::core::parse`.
@@ -17,17 +17,29 @@
 use std::time::Duration;
 
 use bevy::{
-    asset::AssetPlugin, ecs::template::template, platform::collections::HashMap, prelude::*,
+    asset::{AssetPlugin, io::AssetSourceBuilder},
+    ecs::template::template,
+    platform::collections::HashMap,
+    prelude::*,
 };
 use bevy_nested_tooltips::{TooltipReference, prelude::*};
 use ramage_bevy::{core::parse, prelude::*};
 
 fn main() {
     App::new()
+        // `shared://`: the fonts and icon images of every example, in `examples/shared/`.
+        // Registered before `AssetPlugin`.
+        .register_asset_source(
+            "shared",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../shared"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins.set(AssetPlugin {
-                // The workspace's assets, wherever the binary is started from.
-                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                // This example's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
                 ..default()
             }),
             RamagePlugin::default()
@@ -180,8 +192,8 @@ struct TooltipFonts {
 
 fn setup(mut commands: Commands, assets: Res<AssetServer>) {
     commands.insert_resource(TooltipFonts {
-        regular: assets.load("fonts/DejaVuSans.ttf"),
-        bold: assets.load("fonts/DejaVuSans-Bold.ttf"),
+        regular: assets.load("shared://fonts/DejaVuSans.ttf"),
+        bold: assets.load("shared://fonts/DejaVuSans-Bold.ttf"),
     });
     commands.spawn(Camera2d);
     let paragraph = |text: &str| (RichText::literal(text), TextFont::from_font_size(22.0));

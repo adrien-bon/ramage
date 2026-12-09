@@ -9,16 +9,28 @@
 //! `L`: English / French. `↑` / `↓`: number of crates (plurals). Hover the terms. Edit
 //! `assets/locales/*/ui.ftl` while the example runs: the texts follow.
 
-use bevy::{asset::AssetPlugin, prelude::*};
+use bevy::{
+    asset::{AssetPlugin, io::AssetSourceBuilder},
+    prelude::*,
+};
 use ramage_bevy::prelude::*;
 use ramage_fluent::RamageFluentPlugin;
 
 fn main() {
     App::new()
+        // `shared://`: the fonts and icon images of every example, in `examples/shared/`.
+        // Registered before `AssetPlugin`.
+        .register_asset_source(
+            "shared",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../shared"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins.set(AssetPlugin {
-                // The workspace's assets, wherever the binary is started from.
-                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                // This example's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
                 ..default()
             }),
             RamagePlugin::default()

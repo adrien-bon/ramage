@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "examples/*"]
+# Fonts shared by the examples, read through their `shared://` asset source.
+exclude = ["examples/shared"]
 
 [workspace.package]
 version = "0.1.0"

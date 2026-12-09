@@ -82,35 +82,35 @@ the workspace share the same version.
     included, trigger `RevealReachedTag` when reached; after `skip()`, the remaining ones are announced
     in order, before `RevealFinished`. The text is laid out once; glyphs, underlines, backgrounds and inline
     images are cut after layout, so revealing never lays the text out again.
-  - `basic` example: styles, a tooltip on hovered terms, links, icons and a custom tag.
 - `ramage-fluent`: `RamageFluentPlugin` loads Fluent files, given as path patterns
   (`locales/{lang}/ui.ftl` by default), for the active locale and its fallbacks and installs a `FluentResolver` (on `fluent-bundle`: plurals,
   selectors, message attributes as `id.attribute` keys, no Unicode isolation marks). The
-  resolver is rebuilt when the locale or a file changes. `fluent` example: language switch
-  and plurals at runtime.
-- `pulse` custom tag in the example tag sheet.
+  resolver is rebuilt when the locale or a file changes.
 - `ramage-yarn`, a Yarn Spinner dialogue view for `bevy_yarnspinner` 0.10:
   `convert_line` (Yarn line → speaker name + `MarkedText`, Yarn's own markers dropped) and
   `RamageYarnPlugin`: a dialogue box with the speaker's name, the line revealed
   progressively, `Space` / `Enter` / click to show all then continue, options as clickable
   rich texts (also number keys), styled by `DialogueStyle`. Terms in dialogue lines emit the
-  usual tag events; the speaker's name is plain text. The dialogue language follows ramage's `Locale`. `dialogue` example.
+  usual tag events; the speaker's name is plain text. The dialogue language follows ramage's `Locale`.
 - `ramage-cli`, providing the `ramage check` command for CI: checks the tag sheet,
   fonts, icons and the files they reference, Fluent messages (select variants included), RON
   string tables and Yarn Spinner string tables, then compares translations (missing keys, different behavior
   tags, different style tags, undefined Fluent variables). Exits with status 1 on error, or
-  on warning with `--deny-warnings`.
+  on warning with `--deny-warnings`. `--source NAME=DIR` resolves `NAME://` paths, like a
+  Bevy asset source registered under that name.
 - `ramage-compat-tests`: runs each test line through Yarn Spinner 0.10 (compiler and
   runtime) and through `ramage-core`, and checks that both agree. Five deliberate
-  differences, on inputs Yarn mishandles or rejects, are listed and checked too.
+  differences, on inputs Yarn mishandles or rejects, are listed and checked too. Its
+  `compare` binary (`just compare <lines>`) prints how both parse the given lines.
 - Standalone example binaries in `examples/` (`cargo run -p <name>`): `rich-text` (styles,
   sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
   (tooltips, links, cursors, tag event log), `typewriter` (`Reveal`), `nested-tooltips`
   (custom tags driving `bevy_nested_tooltips`), `string-tables` (RON string tables with a
   fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent interface and a Yarn
   dialogue sharing one language and one tooltip).
-- Example assets in `assets/`: tag sheets, DejaVu fonts (with their license), icons, Fluent
-  files and RON string tables in English and French, a Yarn Spinner dialogue and its string
-  tables.
-- CI workflow (format, Clippy, tests, asset check), `justfile` (`just ci` runs the same
+- Each example has its own `assets/` folder, with only what it uses: tag sheet, icon set,
+  and depending on the example Fluent files or RON string tables in English and French, or
+  a Yarn Spinner dialogue and its string tables. The DejaVu fonts (with their license) and
+  the icon images live once in `examples/shared/`, read through a `shared://` asset source.
+- CI workflow (format, Clippy, tests, check of every example's assets), `justfile` (`just ci` runs the same
   steps locally), pinned toolchain, README and MIT / Apache-2.0 licenses.

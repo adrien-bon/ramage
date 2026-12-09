@@ -20,7 +20,7 @@ bevy_yarnspinner.workspace = true
 ramage-bevy = { path = "../ramage-bevy", version = "0.1.0" }
 
 [dev-dependencies]
-bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+bevy = { workspace = true, default-features = true }
 
 [lints]
 workspace = true

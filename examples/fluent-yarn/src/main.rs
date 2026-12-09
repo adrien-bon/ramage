@@ -10,7 +10,10 @@
 //! `L`: English / French, for the interface and the dialogue at once. `Space` / click:
 //! dialogue, `1` / `2`: choose, `R`: talk to the merchant again, `↑` / `↓`: crates of wheat.
 
-use bevy::{asset::AssetPlugin, prelude::*};
+use bevy::{
+    asset::{AssetPlugin, io::AssetSourceBuilder},
+    prelude::*,
+};
 use bevy_yarnspinner::prelude::*;
 use ramage_bevy::prelude::*;
 use ramage_fluent::RamageFluentPlugin;
@@ -18,10 +21,19 @@ use ramage_yarn::RamageYarnPlugin;
 
 fn main() {
     App::new()
+        // `shared://`: the fonts and icon images of every example, in `examples/shared/`.
+        // Registered before `AssetPlugin`.
+        .register_asset_source(
+            "shared",
+            AssetSourceBuilder::platform_default(
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../shared"),
+                None,
+            ),
+        )
         .add_plugins((
             DefaultPlugins.set(AssetPlugin {
-                // The workspace's assets, wherever the binary is started from.
-                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").into(),
+                // This example's assets, wherever the binary is started from.
+                file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/assets").into(),
                 ..default()
             }),
             YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn"))

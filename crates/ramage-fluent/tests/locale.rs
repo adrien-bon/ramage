@@ -1,4 +1,4 @@
-//! Key texts resolved through Fluent, with the example `.ftl` files, headless.
+//! Key texts resolved through Fluent, with the `.ftl` files of `tests/assets`, headless.
 
 use std::time::{Duration, Instant};
 
@@ -11,8 +11,8 @@ fn app() -> App {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            // Tests run from the crate directory; the assets are at the workspace root.
-            file_path: "../../assets".into(),
+            // Tests run from the crate directory.
+            file_path: "tests/assets".into(),
             ..default()
         },
         ScenePlugin,

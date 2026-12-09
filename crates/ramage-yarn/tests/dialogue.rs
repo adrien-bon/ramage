@@ -1,4 +1,5 @@
-//! The example dialogue played through Yarn Spinner and the ramage view, headless.
+//! The merchant dialogue of `tests/assets` played through Yarn Spinner and the ramage view,
+//! headless.
 
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,7 @@ fn app(language: &str) -> App {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            file_path: "../../assets".into(),
+            file_path: "tests/assets".into(),
             ..default()
         },
         ScenePlugin,

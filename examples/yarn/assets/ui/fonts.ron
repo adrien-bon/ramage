@@ -1,0 +1,11 @@
+// The DejaVu fonts are shared by every example: `shared://` is the asset source registered
+// in `main.rs`, the `examples/shared/` folder.
+(
+  aliases: {
+    "body": (regular: "shared://fonts/DejaVuSans.ttf", bold: "shared://fonts/DejaVuSans-Bold.ttf"),
+  },
+  default: "body",
+  // Per-language replacements, e.g. "ja": { "body": "body_cjk" }.
+  overrides: {},
+  fallback: [],
+)

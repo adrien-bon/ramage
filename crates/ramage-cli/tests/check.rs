@@ -1,11 +1,12 @@
-//! Runs the `ramage` binary on the example assets and on a broken fixture.
+//! Runs the `ramage` binary on the assets of every example and on a broken fixture.
 
 use std::{path::Path, process::Command};
 
-fn run(root: &Path) -> (bool, String) {
+fn run(root: &Path, args: &[&str]) -> (bool, String) {
     let output = Command::new(env!("CARGO_BIN_EXE_ramage"))
         .arg("check")
         .arg(root)
+        .args(args)
         .output()
         .expect("run ramage");
     (
@@ -16,19 +17,34 @@ fn run(root: &Path) -> (bool, String) {
 
 #[test]
 fn example_assets_are_valid() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-    let (success, output) = run(&root);
-    assert!(success, "{output}");
-    assert!(output.ends_with("0 error(s), 0 warning(s)\n"), "{output}");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let shared = format!("shared={}", examples.join("shared").display());
+    let mut checked = 0;
+    for entry in std::fs::read_dir(&examples).expect("read examples/") {
+        let root = entry.expect("example entry").path().join("assets");
+        if !root.is_dir() {
+            continue;
+        }
+        let (success, output) = run(&root, &["--source", &shared]);
+        assert!(success, "{}:\n{output}", root.display());
+        assert!(
+            output.ends_with("0 error(s), 0 warning(s)\n"),
+            "{}:\n{output}",
+            root.display()
+        );
+        checked += 1;
+    }
+    assert!(checked > 0, "no example assets found");
 }
 
 #[test]
 fn broken_fixture_is_reported() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/broken");
-    let (success, output) = run(&root);
+    let (success, output) = run(&root, &[]);
     assert!(!success, "{output}");
     let expected = [
         // Assets.
+        "ui/fonts.ron  body.regular  ERROR  unknown asset source `nowhere` (pass --source nowhere=DIR)",
         "ui/icons.ron  iron  ERROR  file not found: icons/missing.png",
         "[bad]  ERROR  color `gold` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
         // Texts on their own.
