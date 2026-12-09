@@ -6,7 +6,7 @@
 //! cargo run -p interactive
 //! ```
 //!
-//! What a tag does is data: in `assets/ui/tags.ron`, `term` emits `term_hover` and
+//! What a tag does is data: in `assets/ui/tags.jsonc`, `term` emits `term_hover` and
 //! `term_click` with the help cursor, `link` emits `link_click` with the pointer cursor. The
 //! game decides what the events mean. The colors under the pointer come from `hover_style`, the
 //! color of visited links from `visited_style`: the game only marks a clicked link in
@@ -36,9 +36,9 @@ fn main() {
                 ..default()
             }),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
         ))
         .init_resource::<EventLog>()
         .add_systems(Startup, setup)

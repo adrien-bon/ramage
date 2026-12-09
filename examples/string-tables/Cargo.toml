@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
-ramage-bevy = { path = "../../crates/ramage-bevy", features = ["strings-ron"] }
+ramage-bevy = { path = "../../crates/ramage-bevy", features = ["strings-jsonc"] }
 
 [lints]
 workspace = true

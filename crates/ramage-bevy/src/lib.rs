@@ -1,7 +1,7 @@
 //! Data-driven rich text for Bevy UI.
 //!
 //! Add [`RamagePlugin`], then spawn [`RichText`] entities. What tags do (style, tooltip,
-//! inline icon, custom behavior) is described by a tag sheet, fonts and icons by two other RON
+//! inline icon, custom behavior) is described by a tag sheet, fonts and icons by two other JSONC
 //! files; all three are assets, reloaded when they change on disk (with Bevy's
 //! `file_watcher` feature).
 //!
@@ -14,9 +14,9 @@
 //!         .add_plugins((
 //!             DefaultPlugins,
 //!             RamagePlugin::default()
-//!                 .tags("ui/tags.ron")
-//!                 .fonts("ui/fonts.ron")
-//!                 .icons("ui/icons.ron"),
+//!                 .tags("ui/tags.jsonc")
+//!                 .fonts("ui/fonts.jsonc")
+//!                 .icons("ui/icons.jsonc"),
 //!         ))
 //!         .add_systems(Startup, setup)
 //!         .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
@@ -36,7 +36,7 @@ mod geometry;
 pub mod localization;
 pub mod reveal;
 pub mod rich_text;
-#[cfg(feature = "strings-ron")]
+#[cfg(feature = "strings-jsonc")]
 pub mod strings;
 pub mod visited;
 
@@ -91,7 +91,7 @@ enum TagSource {
 impl Default for RamagePlugin {
     fn default() -> Self {
         Self {
-            tags: TagSource::Path("ui/tags.ron".into()),
+            tags: TagSource::Path("ui/tags.jsonc".into()),
             fonts: None,
             icons: None,
         }
@@ -99,7 +99,7 @@ impl Default for RamagePlugin {
 }
 
 impl RamagePlugin {
-    /// The tag sheet, as an asset path (default `ui/tags.ron`), reloaded when it changes.
+    /// The tag sheet, as an asset path (default `ui/tags.jsonc`), reloaded when it changes.
     pub fn tags(mut self, path: impl Into<String>) -> Self {
         self.tags = TagSource::Path(path.into());
         self
@@ -137,7 +137,7 @@ impl RamagePlugin {
         self
     }
 
-    /// The icon set, needed by `Inline(source: Icon)` tags.
+    /// The icon set, needed by `Inline` tags with `"source": "Icon"`.
     pub fn icons(mut self, path: impl Into<String>) -> Self {
         self.icons = Some(path.into());
         self

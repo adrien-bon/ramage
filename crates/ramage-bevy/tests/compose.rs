@@ -18,25 +18,25 @@ use ramage_bevy::{
     RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
     TagUnhovered,
     assets::{IconSetAsset, TagSheetAsset},
-    core::assets::{TagDef, TagSheet, TextStyle, from_ron},
+    core::assets::{TagDef, TagSheet, TextStyle, from_jsonc},
     prelude::*,
 };
 
-const SHEET: &str = r##"(
-  tags: {
-    "b":    Style(font: Variant("bold")),
-    "gold": Style(color: "#d4a017", size: Em(2.0)),
-    "u":    Style(underline: true),
-    "term": Wrapper(
-      style: (color: "#0000ff"),
-      on_hover: Emit("term_hover"),
-      on_click: Emit("term_click"),
-      cursor: Help,
-    ),
-    "pause": Custom(behavior: "pause"),
-    "mark": Custom(behavior: "mark"),
-  },
-)"##;
+const SHEET: &str = r##"{
+  "tags": {
+    "b":    { "Style": { "font": { "Variant": "bold" } } },
+    "gold": { "Style": { "color": "#d4a017", "size": { "Em": 2.0 } } },
+    "u":    { "Style": { "underline": true } },
+    "term": { "Wrapper": {
+      "style": { "color": "#0000ff" },
+      "on_hover": { "Emit": "term_hover" },
+      "on_click": { "Emit": "term_click" },
+      "cursor": "Help"
+    } },
+    "pause": { "Custom": { "behavior": "pause" } },
+    "mark": { "Custom": { "behavior": "mark" } }
+  }
+}"##;
 
 #[derive(Resource, Default)]
 struct Received(Vec<(Kind, String, Option<String>)>);
@@ -79,7 +79,7 @@ fn app(sheet: &str) -> App {
         let entry = (Kind::Click, event.name.clone(), event.value.clone());
         received.0.push(entry);
     });
-    let sheet: TagSheet = from_ron(sheet).expect("valid sheet");
+    let sheet: TagSheet = from_jsonc(sheet).expect("valid sheet");
     let handle = app
         .world_mut()
         .resource_mut::<Assets<TagSheetAsset>>()
@@ -194,7 +194,8 @@ fn recomposes_when_the_text_or_the_sheet_changes() {
 
     // The sheet changes (as on hot reload): `b` becomes red.
     let handle = app.world().resource::<RamageAssets>().tags.clone().unwrap();
-    let sheet: TagSheet = from_ron(r##"(tags: { "b": Style(color: "#ff0000") })"##).unwrap();
+    let sheet: TagSheet =
+        from_jsonc(r##"{ "tags": { "b": { "Style": { "color": "#ff0000" } } } }"##).unwrap();
     app.world_mut()
         .resource_mut::<Assets<TagSheetAsset>>()
         .insert(&handle, TagSheetAsset(sheet))
@@ -417,10 +418,10 @@ fn only_the_primary_button_clicks() {
 
 #[test]
 fn the_innermost_tag_sets_the_cursor() {
-    let mut app = app(r##"(tags: {
-            "out": Wrapper(cursor: Help),
-            "in": Wrapper(cursor: Pointer),
-        })"##);
+    let mut app = app(r##"{ "tags": {
+            "out": { "Wrapper": { "cursor": "Help" } },
+            "in": { "Wrapper": { "cursor": "Pointer" } }
+        } }"##);
     let window = app
         .world_mut()
         .spawn((Window::default(), PrimaryWindow))
@@ -436,15 +437,15 @@ fn the_innermost_tag_sets_the_cursor() {
 
 #[test]
 fn custom_tags_can_be_styled_and_interactive() {
-    let mut app = app(r##"(tags: {
-            "tip": Custom(
-                behavior: "mark",
-                style: (color: "#ff0000", underline: true),
-                on_hover: Emit("tip_hover"),
-                on_click: Emit("tip_click"),
-            ),
-            "plain": Custom(behavior: "mark"),
-        })"##);
+    let mut app = app(r##"{ "tags": {
+            "tip": { "Custom": {
+                "behavior": "mark",
+                "style": { "color": "#ff0000", "underline": true },
+                "on_hover": { "Emit": "tip_hover" },
+                "on_click": { "Emit": "tip_click" }
+            } },
+            "plain": { "Custom": { "behavior": "mark" } }
+        } }"##);
     let root = spawn(&mut app, "[tip]a[/tip] [plain]b[/plain]");
     let spans = spans(&mut app, root);
     let world = app.world();
@@ -469,9 +470,9 @@ fn custom_tags_can_be_styled_and_interactive() {
 
 #[test]
 fn invalid_style_values_are_ignored_not_fatal() {
-    let mut app = app(r##"(tags: {
-            "bad": Style(color: "red", font: Variant("heavy"), underline: true),
-        })"##);
+    let mut app = app(r##"{ "tags": {
+            "bad": { "Style": { "color": "red", "font": { "Variant": "heavy" }, "underline": true } }
+        } }"##);
     let root = spawn(&mut app, "[bad]x[/bad]");
     let span = spans(&mut app, root)[0];
     let world = app.world();
@@ -561,17 +562,17 @@ fn without_tags_texts_still_show() {
     assert_eq!(texts(&mut app, root), ["a ", "b"]);
 }
 
-const LINK_SHEET: &str = r##"(
-  tags: {
-    "red":  Style(color: "#ff0000"),
-    "link": Wrapper(
-      style: (color: "#0000ff"),
-      hover_style: (color: "#00ff00", background: "#111111"),
-      visited_style: (color: "#ff00ff", underline: true),
-      on_click: Emit("link_click"),
-    ),
-  },
-)"##;
+const LINK_SHEET: &str = r##"{
+  "tags": {
+    "red":  { "Style": { "color": "#ff0000" } },
+    "link": { "Wrapper": {
+      "style": { "color": "#0000ff" },
+      "hover_style": { "color": "#00ff00", "background": "#111111" },
+      "visited_style": { "color": "#ff00ff", "underline": true },
+      "on_click": { "Emit": "link_click" }
+    } }
+  }
+}"##;
 
 const BLUE: Color = Color::srgb(0.0, 0.0, 1.0);
 const GREEN: Color = Color::srgb(0.0, 1.0, 0.0);
@@ -690,10 +691,10 @@ fn clicked_links_can_be_marked_from_the_event() {
 
 #[test]
 fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
-    let mut app = app(r##"(tags: {
-            "icon": Inline(source: Icon),
-            "term": Wrapper(on_hover: Emit("term_hover")),
-        })"##);
+    let mut app = app(r##"{ "tags": {
+            "icon": { "Inline": { "source": "Icon" } },
+            "term": { "Wrapper": { "on_hover": { "Emit": "term_hover" } } }
+        } }"##);
     let image = Handle::<Image>::default();
     let icons = app
         .world_mut()

@@ -44,8 +44,8 @@ fn broken_fixture_is_reported() {
     assert!(!success, "{output}");
     let expected = [
         // Assets.
-        "ui/fonts.ron  body.regular  ERROR  unknown asset source `nowhere` (pass --source nowhere=DIR)",
-        "ui/icons.ron  iron  ERROR  file not found: icons/missing.png",
+        "ui/fonts.jsonc  body.regular  ERROR  unknown asset source `nowhere` (pass --source nowhere=DIR)",
+        "ui/icons.jsonc  iron  ERROR  file not found: icons/missing.png",
         "[bad]  ERROR  color `gold` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
         // Texts on their own.
         "locales/fr/ui.ftl:2  road-danger [fr]  ERROR  unknown tag [danger]",
@@ -57,7 +57,7 @@ fn broken_fixture_is_reported() {
         "iron-price [fr]  ERROR  uses $reason, which `en` does not use",
         "only-english [fr]  WARN   missing in `fr`",
         // String tables.
-        "locales/fr/strings.ron:2  hp [fr]  ERROR  unknown tag [blink]",
+        "locales/fr/strings.jsonc:2  hp [fr]  ERROR  unknown tag [blink]",
         "hp [fr]  ERROR  uses $extra, which `en` does not use",
         "unclosed [en]  WARN   missing in `en`",
     ];

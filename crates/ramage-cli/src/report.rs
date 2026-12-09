@@ -7,7 +7,7 @@ use ramage_core::validate::{Issue, Severity};
 /// One line of the report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// `fr/ui.ftl:12`, `ui/tags.ron`...
+    /// `fr/ui.ftl:12`, `ui/tags.jsonc`...
     pub location: String,
     /// The string key, tag or asset concerned.
     pub subject: String,

@@ -1,7 +1,7 @@
 //! Localization hooks: the active language, and the resolver that turns keys into strings.
 //!
 //! ramage does not translate anything itself. A localization adapter (`ramage-fluent`, or
-//! the `strings-ron` feature) installs a [`TextResolver`] in the [`Resolver`] resource, and
+//! the `strings-jsonc` feature) installs a [`TextResolver`] in the [`Resolver`] resource, and
 //! [`RichText::key`](crate::RichText::key) texts are resolved through it.
 
 use std::sync::Arc;

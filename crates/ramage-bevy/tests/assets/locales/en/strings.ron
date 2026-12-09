@@ -1,7 +1,0 @@
-// String table for the built-in resolver (feature `strings-ron` of ramage-bevy), for games that
-// do not use Fluent: key → string with markup, `{name}` for arguments. No plural rules.
-{
-  "iron-price": "The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+{pct}%[/gold][/b].",
-  "greeting": "Welcome, {name}!",
-  "menu-quit": "[b]Quit[/b]",
-}

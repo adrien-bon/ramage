@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FontSet",
+  "description": "Fonts: families by alias, with per-language overrides.",
+  "type": "object",
+  "properties": {
+    "aliases": {
+      "description": "Families by alias.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/FontFamily"
+      }
+    },
+    "default": {
+      "description": "Alias used by default.",
+      "type": "string"
+    },
+    "fallback": {
+      "description": "Font files tried, in order, for characters missing from the selected font.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string"
+      }
+    },
+    "overrides": {
+      "description": "Per language, alias replacements: `\"ja\": { \"body\": \"body_cjk\" }`.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "default": {}
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "aliases",
+    "default"
+  ],
+  "definitions": {
+    "FontFamily": {
+      "description": "Font files of a family.",
+      "type": "object",
+      "properties": {
+        "bold": {
+          "description": "Bold face.",
+          "type": "string"
+        },
+        "bold_italic": {
+          "description": "Bold italic face.",
+          "type": "string"
+        },
+        "italic": {
+          "description": "Italic face.",
+          "type": "string"
+        },
+        "regular": {
+          "description": "Regular face.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "regular"
+      ]
+    }
+  }
+}

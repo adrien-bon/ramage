@@ -11,7 +11,7 @@
 //! - [`escape`] protects untrusted values (player names, ...) before they are inserted in a
 //!   string that will be parsed.
 //! - [`TextResolver`] is the single point of contact with localization crates.
-//! - With the `assets` feature: the RON asset formats ([`assets`]), their validation
+//! - With the `assets` feature: the JSONC asset formats ([`assets`]), their validation
 //!   ([`validate`]), and simple string tables with their resolver ([`strings`]), for
 //!   applications that do not use Fluent.
 //!

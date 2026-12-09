@@ -1,10 +1,10 @@
-//! Simple string tables, for applications that do not use Fluent: one RON file per language,
+//! Simple string tables, for applications that do not use Fluent: one JSONC file per language,
 //! key → string with markup, and `{name}` placeholders for arguments.
 //!
-//! ```ron
-//! // locales/en/strings.ron
+//! ```jsonc
+//! // locales/en/strings.jsonc
 //! {
-//!   "iron-price": "The [term=iron_price]iron[/term] price rises by [b]+{pct}%[/b].",
+//!   "iron-price": "The [term=iron_price]iron[/term] price rises by [b]+{pct}%[/b]."
 //! }
 //! ```
 //!
@@ -19,6 +19,7 @@ use crate::{Args, TextResolver};
 
 /// A string table: key → string with markup and `{name}` placeholders.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct StringTable(pub BTreeMap<String, String>);
 
@@ -64,9 +65,10 @@ mod tests {
 
     #[test]
     fn resolves_with_fallbacks() {
-        let fr: StringTable = crate::assets::from_ron(r#"{ "hello": "Bonjour {name}" }"#).unwrap();
+        let fr: StringTable =
+            crate::assets::from_jsonc(r#"{ "hello": "Bonjour {name}" }"#).unwrap();
         let en: StringTable =
-            crate::assets::from_ron(r#"{ "hello": "Hello {name}", "bye": "Bye" }"#).unwrap();
+            crate::assets::from_jsonc(r#"{ "hello": "Hello {name}", "bye": "Bye" }"#).unwrap();
         let resolver = TableResolver::new("fr", vec![fr, en]);
         let args = Args::new().with("name", "Ada");
         assert_eq!(

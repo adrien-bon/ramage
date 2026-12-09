@@ -1,4 +1,4 @@
-//! Loading and checking of the RON assets and of the files they reference.
+//! Loading and checking of the JSONC assets and of the files they reference.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -6,7 +6,7 @@ use std::{
 };
 
 use ramage_core::{
-    assets::{FontSet, IconSet, TagSheet, from_ron},
+    assets::{FontSet, IconSet, TagSheet, from_jsonc},
     validate::{check_font_set, check_tag_sheet},
 };
 use serde::de::DeserializeOwned;
@@ -24,7 +24,7 @@ pub struct Assets {
 /// Where to find the assets.
 #[derive(Debug)]
 pub struct AssetPaths {
-    /// Asset root: paths inside RON files are relative to it, as with Bevy's asset server.
+    /// Asset root: paths inside JSONC files are relative to it, as with Bevy's asset server.
     pub root: PathBuf,
     pub tags: PathBuf,
     pub fonts: PathBuf,
@@ -66,13 +66,13 @@ fn load<T: DeserializeOwned>(paths: &AssetPaths, path: &Path, report: &mut Repor
             return None;
         }
     };
-    match from_ron(&source) {
+    match from_jsonc(&source) {
         Ok(value) => Some(value),
         Err(error) => {
             report.error(
-                format!("{location}:{}", error.span.start.line),
+                format!("{location}:{}", error.line),
                 "",
-                format!("invalid RON: {}", error.code),
+                format!("invalid JSON: {}", error.message),
             );
             None
         }

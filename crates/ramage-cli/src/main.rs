@@ -1,15 +1,18 @@
-//! `ramage`: checks rich text assets and localized strings, for CI.
+//! `ramage`: checks rich text assets and localized strings, for CI, and writes the JSON
+//! Schemas of the asset formats, for editors.
 //!
 //! ```text
 //! ramage check assets/
 //! ramage check examples/rich-text/assets --source shared=examples/shared
+//! ramage schema schemas/
 //! ```
 //!
-//! Checks the tag sheet, fonts and icons (and the files they reference), then every Fluent
-//! message (`locales/<language>/*.ftl`), every RON string table
-//! (`locales/<language>/*.ron`) and every Yarn Spinner string table (`dialogue/**/*.csv`): tags exist and are closed, icons exist, and all the translations
-//! of a string use the same behavior tags (`[term=…]`, icons…) and the same variables.
-//! A path written `name://path` in a RON file is read from the asset source given with
+//! `check` checks the tag sheet, fonts and icons (and the files they reference), then every
+//! Fluent message (`locales/<language>/*.ftl`), every JSONC string table
+//! (`locales/<language>/*.jsonc`) and every Yarn Spinner string table (`dialogue/**/*.csv`):
+//! tags exist and are closed, icons exist, and all the translations of a string use the same
+//! behavior tags (`[term=…]`, icons…) and the same variables.
+//! A path written `name://path` in a JSONC file is read from the asset source given with
 //! `--source name=DIR`, as Bevy reads it from the source registered under that name.
 //! Exits with status 1 when an error is found.
 
@@ -25,7 +28,7 @@ use std::{
 
 use clap::{Parser, Subcommand};
 use ramage_core::{
-    assets::{IconSet, TagSheet},
+    assets::{IconSet, TagSheet, json_schemas},
     validate::{Issue, Severity, Signature, check_text, signature},
 };
 
@@ -42,23 +45,30 @@ struct Cli {
 enum Command {
     /// Checks assets and localized strings.
     Check(CheckArgs),
+    /// Writes the JSON Schemas of the asset files (tags, fonts, icons, string tables) into a
+    /// directory, for completion and checks in editors.
+    Schema {
+        /// Directory to write `tags.schema.json`, `fonts.schema.json`... into (created if
+        /// missing).
+        dir: PathBuf,
+    },
 }
 
 #[derive(clap::Args)]
 struct CheckArgs {
-    /// Asset root: paths in RON files are relative to it.
+    /// Asset root: paths in JSONC files are relative to it.
     #[arg(default_value = "assets")]
     root: PathBuf,
-    /// Tag sheet `[default: <ROOT>/ui/tags.ron]`.
+    /// Tag sheet `[default: <ROOT>/ui/tags.jsonc]`.
     #[arg(long)]
     tags: Option<PathBuf>,
-    /// Font set, checked if it exists `[default: <ROOT>/ui/fonts.ron]`.
+    /// Font set, checked if it exists `[default: <ROOT>/ui/fonts.jsonc]`.
     #[arg(long)]
     fonts: Option<PathBuf>,
-    /// Icon set, checked if it exists `[default: <ROOT>/ui/icons.ron]`.
+    /// Icon set, checked if it exists `[default: <ROOT>/ui/icons.jsonc]`.
     #[arg(long)]
     icons: Option<PathBuf>,
-    /// Fluent files and RON string tables, one folder per language
+    /// Fluent files and JSONC string tables, one folder per language
     /// `[default: <ROOT>/locales]`.
     #[arg(long)]
     locales: Option<PathBuf>,
@@ -70,7 +80,7 @@ struct CheckArgs {
     #[arg(long)]
     reference: Option<String>,
     /// Named asset source, as registered in Bevy with `register_asset_source`: paths written
-    /// `NAME://path` in RON files are read under DIR. Repeatable.
+    /// `NAME://path` in JSONC files are read under DIR. Repeatable.
     #[arg(long = "source", value_name = "NAME=DIR", value_parser = parse_source)]
     sources: Vec<(String, PathBuf)>,
     /// Exit with status 1 on warnings too.
@@ -92,7 +102,10 @@ fn parse_source(value: &str) -> Result<(String, PathBuf), String> {
 }
 
 fn main() -> ExitCode {
-    let Command::Check(args) = Cli::parse().command;
+    let args = match Cli::parse().command {
+        Command::Check(args) => args,
+        Command::Schema { dir } => return write_schemas(&dir),
+    };
     let report = check(&args);
     print!("{}", report.render(args.verbose));
     let failed = report.count(Severity::Error) > 0
@@ -104,6 +117,22 @@ fn main() -> ExitCode {
     }
 }
 
+fn write_schemas(dir: &std::path::Path) -> ExitCode {
+    let written = std::fs::create_dir_all(dir).and_then(|()| {
+        for (name, schema) in json_schemas() {
+            std::fs::write(dir.join(name), schema)?;
+        }
+        Ok(())
+    });
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("cannot write the schemas into {}: {error}", dir.display());
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn check(args: &CheckArgs) -> Report {
     let root = &args.root;
     let paths = AssetPaths {
@@ -111,15 +140,15 @@ fn check(args: &CheckArgs) -> Report {
         tags: args
             .tags
             .clone()
-            .unwrap_or_else(|| root.join("ui/tags.ron")),
+            .unwrap_or_else(|| root.join("ui/tags.jsonc")),
         fonts: args
             .fonts
             .clone()
-            .unwrap_or_else(|| root.join("ui/fonts.ron")),
+            .unwrap_or_else(|| root.join("ui/fonts.jsonc")),
         icons: args
             .icons
             .clone()
-            .unwrap_or_else(|| root.join("ui/icons.ron")),
+            .unwrap_or_else(|| root.join("ui/icons.jsonc")),
         sources: args.sources.iter().cloned().collect(),
     };
     let mut report = Report::default();

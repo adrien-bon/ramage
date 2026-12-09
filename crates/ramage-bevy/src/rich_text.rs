@@ -190,8 +190,8 @@ pub(crate) struct Timeline {
     pub(crate) units: usize,
 }
 
-/// Name of the custom behavior the revealer treats as a pause: `"pause": Custom(behavior:
-/// "pause")` in the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
+/// Name of the custom behavior the revealer treats as a pause: `"pause": { "Custom": {
+/// "behavior": "pause" } }` in the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
 pub const PAUSE_BEHAVIOR: &str = "pause";
 
 impl RichTextState {

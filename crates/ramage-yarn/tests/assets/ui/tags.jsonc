@@ -1,0 +1,10 @@
+// Tags of the texts used by these tests.
+{
+  "tags": {
+    "b":     { "Style": { "font": { "Variant": "bold" } } },
+    "gold":  { "Style": { "color": "#d4a017" } },
+    "term":  { "Wrapper": { "style": { "color": "#7fb3ff", "underline": true }, "on_hover": { "Emit": "term_hover" } } },
+    "icon":  { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } },
+    "pause": { "Custom": { "behavior": "pause" } }
+  }
+}

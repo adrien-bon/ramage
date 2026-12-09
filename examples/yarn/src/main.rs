@@ -46,9 +46,9 @@ fn main() {
                 // In debug builds, Yarn would otherwise rewrite the dialogue files.
                 .with_development_file_generation(DevelopmentFileGeneration::None),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
             RamageYarnPlugin,
         ))
         .insert_resource(Locale::new("en"))

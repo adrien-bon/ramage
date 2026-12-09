@@ -1,0 +1,10 @@
+{
+  // Completion, documentation on hover and checks for the asset files, from the schemas that
+  // `just schemas` writes (`ramage schema`).
+  "json.schemas": [
+    { "fileMatch": ["**/ui/tags*.jsonc"], "url": "./schemas/tags.schema.json" },
+    { "fileMatch": ["**/ui/fonts*.jsonc"], "url": "./schemas/fonts.schema.json" },
+    { "fileMatch": ["**/ui/icons*.jsonc"], "url": "./schemas/icons.schema.json" },
+    { "fileMatch": ["**/locales/*/*.jsonc"], "url": "./schemas/strings.schema.json" }
+  ]
+}

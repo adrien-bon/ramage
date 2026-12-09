@@ -289,23 +289,23 @@ pub fn signature(marked: &MarkedText, tags: &TagSheet) -> Signature {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assets::from_ron;
+    use crate::assets::from_jsonc;
 
     fn sheet() -> TagSheet {
-        from_ron(
-            r##"(tags: {
-                "b": Style(font: Variant("bold")),
-                "gold": Style(color: "#d4a017"),
-                "term": Wrapper(on_hover: Emit("term_hover")),
-                "icon": Inline(source: Icon),
-                "pause": Custom(behavior: "pause"),
-            })"##,
+        from_jsonc(
+            r##"{ "tags": {
+                "b": { "Style": { "font": { "Variant": "bold" } } },
+                "gold": { "Style": { "color": "#d4a017" } },
+                "term": { "Wrapper": { "on_hover": { "Emit": "term_hover" } } },
+                "icon": { "Inline": { "source": "Icon" } },
+                "pause": { "Custom": { "behavior": "pause" } }
+            } }"##,
         )
         .unwrap()
     }
 
     fn icons() -> IconSet {
-        from_ron(r#"(icons: { "iron": Image("icons/iron.png") })"#).unwrap()
+        from_jsonc(r#"{ "icons": { "iron": { "Image": "icons/iron.png" } } }"#).unwrap()
     }
 
     fn messages(input: &str) -> Vec<String> {
@@ -354,14 +354,15 @@ mod tests {
     #[test]
     fn sheet_checks() {
         let fonts: FontSet =
-            from_ron(r#"(aliases: { "body": (regular: "a.ttf") }, default: "title")"#).unwrap();
+            from_jsonc(r#"{ "aliases": { "body": { "regular": "a.ttf" } }, "default": "title" }"#)
+                .unwrap();
         assert_eq!(check_font_set(&fonts).len(), 1);
-        let tags: TagSheet = from_ron(
-            r##"(tags: {
-                "bad-name": Style(color: "#fff"),
-                "c": Style(color: "red", font: Variant("heavy")),
-                "d": Style(font: Alias("title")),
-            })"##,
+        let tags: TagSheet = from_jsonc(
+            r##"{ "tags": {
+                "bad-name": { "Style": { "color": "#fff" } },
+                "c": { "Style": { "color": "red", "font": { "Variant": "heavy" } } },
+                "d": { "Style": { "font": { "Alias": "title" } } }
+            } }"##,
         )
         .unwrap();
         let issues = check_tag_sheet(&tags, Some(&fonts));
@@ -371,13 +372,13 @@ mod tests {
 
     #[test]
     fn hover_and_visited_style_checks() {
-        let tags: TagSheet = from_ron(
-            r##"(tags: {
-                "link": Wrapper(
-                    hover_style: (color: "blue", size: Em(1.2)),
-                    visited_style: (font: Variant("bold"), color: "#9b7fd4"),
-                ),
-            })"##,
+        let tags: TagSheet = from_jsonc(
+            r##"{ "tags": {
+                "link": { "Wrapper": {
+                    "hover_style": { "color": "blue", "size": { "Em": 1.2 } },
+                    "visited_style": { "font": { "Variant": "bold" }, "color": "#9b7fd4" }
+                } }
+            } }"##,
         )
         .unwrap();
         let messages: Vec<String> = check_tag_sheet(&tags, None)

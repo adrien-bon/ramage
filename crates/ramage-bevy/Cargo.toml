@@ -1,6 +1,6 @@
 [package]
 name = "ramage-bevy"
-description = "Data-driven rich text for Bevy UI: hoverable terms, inline icons, fonts and styles from RON assets, localization and Yarn Spinner dialogue."
+description = "Data-driven rich text for Bevy UI: hoverable terms, inline icons, fonts and styles from JSONC assets, localization and Yarn Spinner dialogue."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ categories = ["game-development", "gui"]
 
 [features]
 default = []
-## Built-in resolver over RON string tables (`locales/{lang}/strings.ron`), without Fluent.
-strings-ron = []
+## Built-in resolver over JSONC string tables (`locales/{lang}/strings.jsonc`), without Fluent.
+strings-jsonc = []
 
 [dependencies]
 bevy = { workspace = true, features = [

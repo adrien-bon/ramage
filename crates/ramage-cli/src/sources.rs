@@ -1,4 +1,4 @@
-//! Extraction of the strings to check: Fluent files, RON string tables and Yarn Spinner
+//! Extraction of the strings to check: Fluent files, JSONC string tables and Yarn Spinner
 //! string tables.
 
 use std::{
@@ -11,7 +11,7 @@ use fluent_syntax::ast::{
 };
 use ramage_core::{
     Args,
-    assets::from_ron,
+    assets::from_jsonc,
     strings::{StringTable, interpolate, placeholders},
 };
 use walkdir::WalkDir;
@@ -132,10 +132,10 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     texts
 }
 
-/// String tables of the built-in resolver: `<locales>/<language>/**/*.ron`.
+/// String tables of the built-in resolver: `<locales>/<language>/**/*.jsonc`.
 pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     let mut texts = Vec::new();
-    for path in files(locales, "ron") {
+    for path in files(locales, "jsonc") {
         let location = display(root, &path);
         let Some(language) = language_of(locales, &path) else {
             report.error(location, "", "string tables go in a folder per language");
@@ -148,13 +148,13 @@ pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
                 continue;
             }
         };
-        let table: StringTable = match from_ron(&source) {
+        let table: StringTable = match from_jsonc(&source) {
             Ok(table) => table,
             Err(error) => {
                 report.error(
-                    format!("{location}:{}", error.span.start.line),
+                    format!("{location}:{}", error.line),
                     "",
-                    format!("invalid string table: {}", error.code),
+                    format!("invalid string table: {}", error.message),
                 );
                 continue;
             }

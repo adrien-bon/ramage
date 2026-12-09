@@ -10,8 +10,8 @@ cargo run -p <name>
 Each example reads its own `assets/` folder (tag sheet, icon set, string tables, Fluent
 files, Yarn dialogue), with only what it uses, whatever directory it is started from. The
 fonts and icon images, used by several of them, live once in [`shared/`](shared): each
-example registers that folder as the `shared` asset source, and its `ui/fonts.ron` and
-`ui/icons.ron` name `shared://fonts/DejaVuSans.ttf` or `shared://icons/iron.png`.
+example registers that folder as the `shared` asset source, and its `ui/fonts.jsonc` and
+`ui/icons.jsonc` name `shared://fonts/DejaVuSans.ttf` or `shared://icons/iron.png`.
 Bevy's `file_watcher` feature is on: edit an asset while an example runs and the texts
 follow, without recompiling.
 
@@ -23,7 +23,7 @@ follow, without recompiling.
 | [`interactive`](#interactive) | Literal markup | Tooltips, links, cursors, tag events |
 | [`typewriter`](#typewriter) | Literal markup | Progressive reveal |
 | [`nested-tooltips`](#nested-tooltips) | Literal markup | Tooltips from `bevy_nested_tooltips` |
-| [`string-tables`](#string-tables) | RON string tables | Localization without Fluent |
+| [`string-tables`](#string-tables) | JSONC string tables | Localization without Fluent |
 | [`fluent`](#fluent) | Fluent | Localized rich text, plurals |
 | [`yarn`](#yarn) | Yarn Spinner | Dialogue view |
 | [`fluent-yarn`](#fluent-yarn) | Fluent and Yarn Spinner | Both together, as in a game |
@@ -42,12 +42,12 @@ Rich text written in the code with `RichText::literal`, no localization. It show
   `register_tag_behavior`: `[pulse]` changes the alpha of the span, `[shake]` moves its glyphs
   after layout, so the text is never laid out again.
 
-Try editing `rich-text/assets/ui/tags.ron` (colors) or `rich-text/assets/ui/tags_base.ron`
+Try editing `rich-text/assets/ui/tags.jsonc` (colors) or `rich-text/assets/ui/tags_base.jsonc`
 (styles, pulled in with `extends`) while it runs.
 
 ### `interactive`
 
-Interactive tags, whose behavior is data (`interactive/assets/ui/tags.ron`):
+Interactive tags, whose behavior is data (`interactive/assets/ui/tags.jsonc`):
 
 - hover a `[term]` to get a tooltip, itself rich text, placed under the term's rectangles. A
   term may hold an icon, or wrap over two lines and still have one tooltip;
@@ -72,7 +72,7 @@ events.
 
 ramage with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
 terms open tooltips, tooltips have terms of their own, and some words highlight a panel. The
-bridge is two custom tags, declared in `nested-tooltips/assets/ui/tags.ron` and written in
+bridge is two custom tags, declared in `nested-tooltips/assets/ui/tags.jsonc` and written in
 Rust in the example:
 
 - `[tip=iron]iron[/tip]` puts the crate's `TooltipTermLink` on the span;
@@ -97,8 +97,8 @@ each tooltip with a middle click before moving to the next one.
 
 ### `string-tables`
 
-The built-in resolver of the `strings-ron` feature: `RichText::key` looks up
-`string-tables/assets/locales/{lang}/strings.ron`, `{name}` placeholders take the text's arguments (escaped).
+The built-in resolver of the `strings-jsonc` feature: `RichText::key` looks up
+`string-tables/assets/locales/{lang}/strings.jsonc`, `{name}` placeholders take the text's arguments (escaped).
 German has no table, so it falls back to English. The last line is a missing key, shown as the
 key itself.
 

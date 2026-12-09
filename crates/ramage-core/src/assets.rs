@@ -1,25 +1,27 @@
-//! Asset formats, read from RON files: tags ([`TagSheet`]), fonts ([`FontSet`]) and icons
-//! ([`IconSet`]).
+//! Asset formats, read from JSONC files (JSON with comments): tags ([`TagSheet`]), fonts
+//! ([`FontSet`]) and icons ([`IconSet`]).
 //!
 //! These are plain data types, shared by the Bevy plugin (asset loaders) and the validation
-//! tool. Load them with [`from_ron`], which enables the RON extensions the formats rely on.
+//! tool. Load them with [`from_jsonc`]. With the `schema` feature, [`json_schemas`] gives their
+//! JSON Schemas, for completion and checks in editors.
 //!
 //! ```
-//! use ramage_core::assets::{TagDef, TagSheet, from_ron};
+//! use ramage_core::assets::{TagDef, TagSheet, from_jsonc};
 //!
-//! let sheet: TagSheet = from_ron(r##"(
-//!     tags: {
-//!         "b": Style(font: Variant("bold")),
-//!         "gold": Style(color: "#d4a017"),
-//!         "term": Wrapper(
-//!             style: (color: "#7fb3ff", underline: true),
-//!             on_hover: Emit("term_hover"),
-//!             cursor: Pointer,
-//!         ),
-//!         "icon": Inline(source: Icon, height: Em(1.0)),
-//!         "shake": Custom(behavior: "shake"),
-//!     },
-//! )"##).unwrap();
+//! let sheet: TagSheet = from_jsonc(r##"{
+//!     // Comments are allowed.
+//!     "tags": {
+//!         "b": { "Style": { "font": { "Variant": "bold" } } },
+//!         "gold": { "Style": { "color": "#d4a017" } },
+//!         "term": { "Wrapper": {
+//!             "style": { "color": "#7fb3ff", "underline": true },
+//!             "on_hover": { "Emit": "term_hover" },
+//!             "cursor": "Pointer"
+//!         } },
+//!         "icon": { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } },
+//!         "shake": { "Custom": { "behavior": "shake" } }
+//!     }
+//! }"##).unwrap();
 //! assert!(matches!(sheet.get("term"), Some(TagDef::Wrapper(_))));
 //! ```
 
@@ -27,22 +29,92 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-/// Error returned by [`from_ron`].
-pub type RonError = ron::error::SpannedError;
+#[cfg(feature = "schema")]
+mod schema;
+#[cfg(feature = "schema")]
+pub use schema::json_schemas;
 
-/// Parses a RON asset, with the `implicit_some` and `unwrap_variant_newtypes` extensions
-/// enabled (so that `color: "#fff"` and `Style(color: "#fff")` are accepted).
-pub fn from_ron<T: DeserializeOwned>(source: &str) -> Result<T, RonError> {
-    ron::Options::default()
-        .with_default_extension(
-            ron::extensions::Extensions::IMPLICIT_SOME
-                | ron::extensions::Extensions::UNWRAP_VARIANT_NEWTYPES,
-        )
-        .from_str(source)
+/// Error returned by [`from_jsonc`]: what is wrong, and where.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message} (line {line}, column {column})")]
+pub struct JsoncError {
+    /// Line of the error, from 1 (0 when unknown).
+    pub line: usize,
+    /// Column of the error, from 1 (0 when unknown).
+    pub column: usize,
+    /// What is wrong, without the position.
+    pub message: String,
+}
+
+impl From<serde_json::Error> for JsoncError {
+    fn from(error: serde_json::Error) -> Self {
+        let (line, column) = (error.line(), error.column());
+        let message = error.to_string();
+        let message = message
+            .strip_suffix(&format!(" at line {line} column {column}"))
+            .unwrap_or(&message)
+            .to_owned();
+        JsoncError {
+            line,
+            column,
+            message,
+        }
+    }
+}
+
+/// Parses a JSONC asset: JSON with `//` and `/* */` comments.
+pub fn from_jsonc<T: DeserializeOwned>(source: &str) -> Result<T, JsoncError> {
+    Ok(serde_json::from_str(&strip_comments(source))?)
+}
+
+/// Replaces comments with spaces, keeping line breaks, so that error positions still match the
+/// source.
+fn strip_comments(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut chars = source.chars().peekable();
+    let mut in_string = false;
+    while let Some(c) = chars.next() {
+        if in_string {
+            out.push(c);
+            match c {
+                '\\' => out.extend(chars.next()),
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match (c, chars.peek()) {
+            ('"', _) => {
+                in_string = true;
+                out.push(c);
+            }
+            ('/', Some('/')) => {
+                out.push(' ');
+                while chars.next_if(|&next| next != '\n').is_some() {
+                    out.push(' ');
+                }
+            }
+            ('/', Some('*')) => {
+                chars.next();
+                out.push_str("  ");
+                let mut previous = '\0';
+                for next in chars.by_ref() {
+                    out.push(if next == '\n' { '\n' } else { ' ' });
+                    if previous == '*' && next == '/' {
+                        break;
+                    }
+                    previous = next;
+                }
+            }
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 /// The tag vocabulary: what each tag name means.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TagSheet {
     /// Path of a base sheet whose tags this one overrides (themes).
@@ -79,6 +151,7 @@ impl TagSheet {
 
 /// What a tag does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum TagDef {
     /// Changes how the covered text looks; styles stack.
@@ -177,11 +250,12 @@ impl TagDef {
 /// A tag whose behavior is written in Rust (`register_tag_behavior` in `ramage-bevy`). It can
 /// also style its text and react to the pointer, like a [`Wrapper`]:
 ///
-/// ```ron
-/// "tip": Custom(behavior: "tip", style: (color: "#7fb3ff", underline: true)),
-/// "pause": Custom(behavior: "pause"),
+/// ```jsonc
+/// "tip": { "Custom": { "behavior": "tip", "style": { "color": "#7fb3ff", "underline": true } } },
+/// "pause": { "Custom": { "behavior": "pause" } },
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CustomTag {
     /// Name the behavior is registered under.
@@ -211,6 +285,7 @@ pub struct CustomTag {
 
 /// Text style properties; unset properties are inherited from the enclosing tags.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct TextStyle {
     /// Font: a variant of the current family, or another family.
@@ -282,8 +357,9 @@ impl std::fmt::Display for HexColor {
 
 /// Font selection in a style.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum FontRef {
-    /// A variant of the current family: `Variant("bold")`.
+    /// A variant of the current family: `{ "Variant": "bold" }`.
     Variant(FontVariant),
     /// A family alias of the [`FontSet`].
     Alias(String),
@@ -351,6 +427,7 @@ impl From<FontVariant> for String {
 
 /// A size.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Size {
     /// Logical pixels.
     Px(f32),
@@ -362,6 +439,7 @@ pub enum Size {
 
 /// A style plus behaviors.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct Wrapper {
     /// Style of the covered text.
@@ -383,6 +461,7 @@ pub struct Wrapper {
 
 /// A behavior triggered by a [`Wrapper`] tag.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Behavior {
     /// Emit an event with this name.
@@ -391,6 +470,7 @@ pub enum Behavior {
 
 /// Pointer cursor shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Cursor {
     /// The default arrow.
@@ -407,6 +487,7 @@ pub enum Cursor {
 
 /// Inline content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Inline {
     /// Where the content comes from.
@@ -421,6 +502,7 @@ pub struct Inline {
 
 /// Source of inline content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum InlineSource {
     /// An icon of the [`IconSet`], named by the tag's value: `[icon=gold/]`.
@@ -429,6 +511,7 @@ pub enum InlineSource {
 
 /// Fonts: families by alias, with per-language overrides.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FontSet {
     /// Families by alias.
@@ -455,6 +538,7 @@ impl FontSet {
 
 /// Font files of a family.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FontFamily {
     /// Regular face.
@@ -492,6 +576,7 @@ impl FontFamily {
 
 /// Icons by name.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IconSet {
     /// Icons by name.
@@ -500,6 +585,7 @@ pub struct IconSet {
 
 /// An icon.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Icon {
     /// A whole image file.
     Image(String),
@@ -556,16 +642,16 @@ mod tests {
 
     #[test]
     fn font_and_icon_sets() {
-        let fonts: FontSet = from_ron(
-            r#"(
-                aliases: {
-                    "body": (regular: "fonts/Body.ttf", bold: "fonts/Body-Bold.ttf"),
-                    "body_cjk": (regular: "fonts/BodyCjk.ttf"),
+        let fonts: FontSet = from_jsonc(
+            r#"{
+                "aliases": {
+                    "body": { "regular": "fonts/Body.ttf", "bold": "fonts/Body-Bold.ttf" },
+                    "body_cjk": { "regular": "fonts/BodyCjk.ttf" }
                 },
-                default: "body",
-                overrides: { "ja": { "body": "body_cjk" } },
-                fallback: ["fonts/Symbols.ttf"],
-            )"#,
+                "default": "body",
+                "overrides": { "ja": { "body": "body_cjk" } },
+                "fallback": ["fonts/Symbols.ttf"]
+            }"#,
         )
         .unwrap();
         assert_eq!(fonts.resolve_alias("body", Some("ja")), "body_cjk");
@@ -576,11 +662,11 @@ mod tests {
         );
         assert_eq!(fonts.aliases["body"].files().count(), 2);
 
-        let icons: IconSet = from_ron(
-            r#"(icons: {
-                "gold": Image("icons/gold.png"),
-                "wheat": Atlas(image: "icons/goods.png", tile: (32, 32), index: 7),
-            })"#,
+        let icons: IconSet = from_jsonc(
+            r#"{ "icons": {
+                "gold": { "Image": "icons/gold.png" },
+                "wheat": { "Atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
+            } }"#,
         )
         .unwrap();
         assert_eq!(icons.icons["wheat"].image(), "icons/goods.png");
@@ -589,11 +675,13 @@ mod tests {
     #[test]
     fn sheets_merge() {
         let base: TagSheet =
-            from_ron(r##"(tags: { "b": Style(color: "#000"), "i": Custom(behavior: "x") })"##)
+            from_jsonc(r##"{ "tags": { "b": { "Style": { "color": "#000" } }, "i": { "Custom": { "behavior": "x" } } } }"##)
                 .unwrap();
-        let theme: TagSheet =
-            from_ron(r##"(extends: "base.ron", tags: { "b": Style(color: "#fff") })"##).unwrap();
-        assert_eq!(theme.extends.as_deref(), Some("base.ron"));
+        let theme: TagSheet = from_jsonc(
+            r##"{ "extends": "base.jsonc", "tags": { "b": { "Style": { "color": "#fff" } } } }"##,
+        )
+        .unwrap();
+        assert_eq!(theme.extends.as_deref(), Some("base.jsonc"));
         let merged = theme.merged_over(base);
         assert_eq!(merged.tags.len(), 2);
         assert_eq!(
@@ -604,11 +692,11 @@ mod tests {
 
     #[test]
     fn invalid_colors_and_variants_are_kept_not_rejected() {
-        let sheet: TagSheet = from_ron(
-            r##"(tags: {
-                "ok": Style(color: "#d4a017", font: Variant("bold")),
-                "bad": Style(color: "red", background: "#12345", font: Variant("heavy")),
-            })"##,
+        let sheet: TagSheet = from_jsonc(
+            r##"{ "tags": {
+                "ok": { "Style": { "color": "#d4a017", "font": { "Variant": "bold" } } },
+                "bad": { "Style": { "color": "red", "background": "#12345", "font": { "Variant": "heavy" } } }
+            } }"##,
         )
         .unwrap();
         let ok = sheet.get("ok").unwrap().style().unwrap();
@@ -628,16 +716,16 @@ mod tests {
 
     #[test]
     fn custom_tags_can_style_and_interact() {
-        let sheet: TagSheet = from_ron(
-            r##"(tags: {
-                "pause": Custom(behavior: "pause"),
-                "tip": Custom(
-                    behavior: "tip",
-                    style: (color: "#7fb3ff", underline: true),
-                    on_hover: Emit("tip_hover"),
-                    cursor: Help,
-                ),
-            })"##,
+        let sheet: TagSheet = from_jsonc(
+            r##"{ "tags": {
+                "pause": { "Custom": { "behavior": "pause" } },
+                "tip": { "Custom": {
+                    "behavior": "tip",
+                    "style": { "color": "#7fb3ff", "underline": true },
+                    "on_hover": { "Emit": "tip_hover" },
+                    "cursor": "Help"
+                } }
+            } }"##,
         )
         .unwrap();
         let pause = sheet.get("pause").unwrap();
@@ -649,21 +737,21 @@ mod tests {
         assert_eq!(tip.on_hover(), Some(&Behavior::Emit("tip_hover".into())));
         assert_eq!(tip.cursor(), Some(Cursor::Help));
         // The short form is gone.
-        assert!(from_ron::<TagSheet>(r#"(tags: { "x": Custom("x") })"#).is_err());
+        assert!(from_jsonc::<TagSheet>(r#"{ "tags": { "x": { "Custom": "x" } } }"#).is_err());
     }
 
     #[test]
     fn hover_and_visited_styles() {
-        let sheet: TagSheet = from_ron(
-            r##"(tags: {
-                "link": Wrapper(
-                    style: (color: "#5dade2"),
-                    hover_style: (color: "#aed6f1"),
-                    visited_style: (color: "#9b7fd4", underline: false),
-                ),
-                "plain": Wrapper(style: (color: "#fff")),
-                "hl": Custom(behavior: "hl", hover_style: (background: "#000")),
-            })"##,
+        let sheet: TagSheet = from_jsonc(
+            r##"{ "tags": {
+                "link": { "Wrapper": {
+                    "style": { "color": "#5dade2" },
+                    "hover_style": { "color": "#aed6f1" },
+                    "visited_style": { "color": "#9b7fd4", "underline": false }
+                } },
+                "plain": { "Wrapper": { "style": { "color": "#fff" } } },
+                "hl": { "Custom": { "behavior": "hl", "hover_style": { "background": "#000" } } }
+            } }"##,
         )
         .unwrap();
         let link = sheet.get("link").unwrap();
@@ -685,6 +773,27 @@ mod tests {
 
     #[test]
     fn unknown_fields_are_rejected() {
-        assert!(from_ron::<TagSheet>(r##"(tags: { "b": Style(colour: "#fff") })"##).is_err());
+        assert!(
+            from_jsonc::<TagSheet>(r##"{ "tags": { "b": { "Style": { "colour": "#fff" } } } }"##)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn comments_keep_error_positions() {
+        let source = "/* a block\n   comment */ {\n  // a line comment\n  \"tags\": { \"b\": { \"Style\": { \"colour\": \"#fff\" } } }\n}";
+        let error = from_jsonc::<TagSheet>(source).unwrap_err();
+        assert_eq!(error.line, 4, "{error}");
+        assert!(
+            error.message.starts_with("unknown field `colour`"),
+            "{error}"
+        );
+        assert!(!error.message.contains("at line"), "{error}");
+    }
+
+    #[test]
+    fn comment_markers_in_strings_are_text() {
+        let sheet: TagSheet = from_jsonc(r#"{ "extends": "a//b /* c */ \"//\"" } // end"#).unwrap();
+        assert_eq!(sheet.extends.as_deref(), Some(r#"a//b /* c */ "//""#));
     }
 }

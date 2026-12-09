@@ -31,9 +31,9 @@ fn main() {
                 ..default()
             }),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
         ))
         .add_systems(Startup, setup)
         .add_systems(Update, (controls, show_status))

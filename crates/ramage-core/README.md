@@ -8,7 +8,7 @@ asset formats.
   match the [Yarn Spinner](https://yarnspinner.dev) markup parser.
 - `escape` and `interpolate` insert untrusted values and fill `{name}` placeholders.
 - `TextResolver` is the single point of contact with localization crates.
-- With the `assets` feature: the RON formats (`TagSheet`, `FontSet`, `IconSet`), their
+- With the `assets` feature: the JSONC formats (`TagSheet`, `FontSet`, `IconSet`), their
   validation, and simple string tables.
 
 ```rust
@@ -19,4 +19,5 @@ assert_eq!(marked.text(), "The iron price rises");
 | Feature | Adds |
 |---|---|
 | `serde` | Serialization of `MarkedText`, `Attribute` and `Value` |
-| `assets` | Asset formats, RON loading and validation (implies `serde`) |
+| `assets` | Asset formats, JSONC loading and validation (implies `serde`) |
+| `schema` | JSON Schemas of the asset formats, for editors (implies `assets`) |

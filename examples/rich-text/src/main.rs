@@ -5,8 +5,8 @@
 //! cargo run -p rich-text
 //! ```
 //!
-//! Every tag is defined in `assets/ui/tags_base.ron` and `assets/ui/tags.ron`, fonts in
-//! `assets/ui/fonts.ron`, icons in `assets/ui/icons.ron`. Edit them while the example runs:
+//! Every tag is defined in `assets/ui/tags_base.jsonc` and `assets/ui/tags.jsonc`, fonts in
+//! `assets/ui/fonts.jsonc`, icons in `assets/ui/icons.jsonc`. Edit them while the example runs:
 //! the text changes without recompiling.
 
 use bevy::{
@@ -36,11 +36,12 @@ fn main() {
                 ..default()
             }),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
         ))
-        // Custom tags: `"pulse": Custom(behavior: "pulse")` in the tag sheet, Rust behavior here.
+        // Custom tags: `"pulse": { "Custom": { "behavior": "pulse" } }` in the tag sheet, Rust
+        // behavior here.
         .register_tag_behavior("pulse", |args| {
             let speed = args.num("speed", 3.0);
             Box::new(bsn! { Pulse { speed: {speed} } })
@@ -127,8 +128,8 @@ fn setup(mut commands: Commands) {
             }
             parent.spawn((
                 RichText::literal(
-                    "[small]Edit [u]assets/ui/tags.ron[/u] (colors) or \
-                     [u]assets/ui/tags_base.ron[/u] (styles) while this runs.[/small]",
+                    "[small]Edit [u]assets/ui/tags.jsonc[/u] (colors) or \
+                     [u]assets/ui/tags_base.jsonc[/u] (styles) while this runs.[/small]",
                 ),
                 TextFont::from_font_size(22.0),
                 TextColor(Color::srgb(0.6, 0.6, 0.6)),

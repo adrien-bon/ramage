@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "IconSet",
+  "description": "Icons by name.",
+  "type": "object",
+  "properties": {
+    "icons": {
+      "description": "Icons by name.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/Icon"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "icons"
+  ],
+  "definitions": {
+    "Icon": {
+      "description": "An icon.",
+      "oneOf": [
+        {
+          "description": "A whole image file.",
+          "type": "object",
+          "properties": {
+            "Image": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Image"
+          ]
+        },
+        {
+          "description": "A tile of a texture atlas.",
+          "type": "object",
+          "properties": {
+            "Atlas": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "description": "Image file of the atlas.",
+                  "type": "string"
+                },
+                "index": {
+                  "description": "Tile index, row by row.",
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "tile": {
+                  "description": "Tile size in pixels.",
+                  "type": "array",
+                  "items": [
+                    {
+                      "type": "integer",
+                      "format": "uint32",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "integer",
+                      "format": "uint32",
+                      "minimum": 0
+                    }
+                  ],
+                  "maxItems": 2,
+                  "minItems": 2
+                }
+              },
+              "required": [
+                "image",
+                "tile",
+                "index"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "Atlas"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "tags": {
+    "b":    { "Style": { "font": { "Variant": "bold" } } },
+    "gold": { "Style": { "color": "#d4a017" } },
+    "term": { "Wrapper": { "on_hover": { "Emit": "term_hover" } } },
+    "icon": { "Inline": { "source": "Icon" } },
+    "pause": { "Custom": { "behavior": "pause" } },
+    "bad":  { "Style": { "color": "gold" } }
+  }
+}

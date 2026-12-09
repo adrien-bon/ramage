@@ -1,5 +1,5 @@
-//! Key texts resolved from RON string tables (feature `strings-ron`), headless.
-#![cfg(feature = "strings-ron")]
+//! Key texts resolved from JSONC string tables (feature `strings-jsonc`), headless.
+#![cfg(feature = "strings-jsonc")]
 
 use std::time::{Duration, Instant};
 

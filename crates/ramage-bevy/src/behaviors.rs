@@ -47,8 +47,8 @@ impl<'a> TagArgs<'a> {
 
 type BehaviorFn = Box<dyn Fn(&TagArgs) -> Box<dyn Scene> + Send + Sync>;
 
-/// Registry of custom tag behaviors, by behavior name (the string of `Custom(behavior: "…")`
-/// in the tag sheet).
+/// Registry of custom tag behaviors, by behavior name (the string of
+/// `{ "Custom": { "behavior": "…" } }` in the tag sheet).
 #[derive(Resource, Default)]
 pub struct TagBehaviors(HashMap<String, BehaviorFn>);
 
@@ -75,9 +75,9 @@ impl TagBehaviors {
 
 /// Registration of custom tag behaviors on the [`App`].
 pub trait RamageAppExt {
-    /// Registers a behavior for `Custom(behavior: "name")` tags: the returned scene patch is
-    /// applied to every text span the tag covers. The tag's style and events, if any, come from
-    /// the tag sheet.
+    /// Registers a behavior for `{ "Custom": { "behavior": "name" } }` tags: the returned scene
+    /// patch is applied to every text span the tag covers. The tag's style and events, if any,
+    /// come from the tag sheet.
     ///
     /// ```no_run
     /// # use bevy::prelude::*;

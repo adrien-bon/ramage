@@ -27,15 +27,20 @@ the workspace share the same version.
   - `TextResolver` trait, the single point of contact with localization crates (`resolve`,
     and `revision`, 0 by default), and `NullResolver`.
   - `interpolate` and `placeholders`, for `{name}` placeholders.
-  - `strings` module (`assets` feature): RON string tables with `{name}` placeholders, and
+  - `strings` module (`assets` feature): JSONC string tables with `{name}` placeholders, and
     `TableResolver` over them, with fallback languages.
-  - `assets` feature: RON asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
-    loaded with `from_ron`. Tags are `Style`, `Wrapper`, `Inline` or `Custom(behavior: …)`; a
-    custom tag can also have a style, `on_hover`, `on_click` and a cursor. `Wrapper` and
+  - `assets` feature: asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
+    written in JSONC (JSON with `//` and `/* */` comments) and loaded with `from_jsonc`, whose
+    `JsoncError` gives the line and column. Tags are `Style`, `Wrapper`, `Inline` or `Custom`
+    (with a `behavior` name); a custom tag can also have a style, `on_hover`, `on_click` and a cursor. `Wrapper` and
     `Custom` tags can have a `hover_style` and a `visited_style`; validation warns that their
     `font` and `size` are ignored. Colors
     (`HexColor`) and font variants (`FontVariant`) are typed, but a malformed one does not
     make the file fail: it is kept, reported by validation, and ignored when rendering.
+  - `schema` feature: `assets::json_schemas`, the JSON Schemas (draft-07) of the tag sheet,
+    font set, icon set and string tables, generated from the Rust types and tuned for
+    editors: completion of fields and tag kinds, documentation on hover, checks of unknown
+    fields and malformed colors.
   - Public enums and error types that will grow are `#[non_exhaustive]`.
   - `validate` module: checks of texts (unknown or unclosed tags, inline tags that are not
     self-closing, unknown icons), tag sheets and font sets, and tag signatures to compare
@@ -77,8 +82,8 @@ the workspace share the same version.
     `en-GB` finds `en-US`), with `fluent-langneg`. `best_language` applies the same
     matching to one language: the font set's `overrides` and the Yarn Spinner translation
     use it (`ja-JP` finds `ja`, `fr` finds `fr-FR`).
-  - `strings-ron` feature: `RamageStringsPlugin`, a resolver over
-    `locales/{lang}/strings.ron` string tables, reloaded when they change.
+  - `strings-jsonc` feature: `RamageStringsPlugin`, a resolver over
+    `locales/{lang}/strings.jsonc` string tables, reloaded when they change.
   - `Reveal` (typewriter effect): reveals a text at a given speed, one unit per grapheme or
     inline image, pauses on `[pause=…/]` (a `Custom(behavior: "pause")` tag; consecutive
     pauses add up), `skip()`, and emits `RevealFinished`. Self-closing custom tags, pauses
@@ -96,11 +101,12 @@ the workspace share the same version.
   rich texts (also number keys), styled by `DialogueStyle`. Terms in dialogue lines emit the
   usual tag events; the speaker's name is plain text. The dialogue language follows ramage's `Locale`.
 - `ramage-cli`, providing the `ramage check` command for CI: checks the tag sheet,
-  fonts, icons and the files they reference, Fluent messages (select variants included), RON
+  fonts, icons and the files they reference, Fluent messages (select variants included), JSONC
   string tables and Yarn Spinner string tables, then compares translations (missing keys, different behavior
   tags, different style tags, undefined Fluent variables). Exits with status 1 on error, or
   on warning with `--deny-warnings`. `--source NAME=DIR` resolves `NAME://` paths, like a
-  Bevy asset source registered under that name.
+  Bevy asset source registered under that name. `ramage schema DIR` writes the JSON Schemas
+  of the asset files.
 - `ramage-compat-tests`: runs each test line through Yarn Spinner 0.10 (compiler and
   runtime) and through `ramage-core`, and checks that both agree. Five deliberate
   differences, on inputs Yarn mishandles or rejects, are listed and checked too. Its
@@ -108,12 +114,14 @@ the workspace share the same version.
 - Standalone example binaries in `examples/` (`cargo run -p <name>`): `rich-text` (styles,
   sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
   (tooltips, links, cursors, tag event log), `typewriter` (`Reveal`), `nested-tooltips`
-  (custom tags driving `bevy_nested_tooltips`), `string-tables` (RON string tables with a
+  (custom tags driving `bevy_nested_tooltips`), `string-tables` (JSONC string tables with a
   fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent interface and a Yarn
   dialogue sharing one language and one tooltip).
 - Each example has its own `assets/` folder, with only what it uses: tag sheet, icon set,
-  and depending on the example Fluent files or RON string tables in English and French, or
+  and depending on the example Fluent files or JSONC string tables in English and French, or
   a Yarn Spinner dialogue and its string tables. The DejaVu fonts (with their license) and
   the icon images live once in `examples/shared/`, read through a `shared://` asset source.
 - CI workflow (format, Clippy, tests, check of every example's assets), `justfile` (`just ci` runs the same
   steps locally), pinned toolchain, README and MIT / Apache-2.0 licenses.
+- JSON Schemas of the asset files in `schemas/` (rewritten by `just schemas`, checked by a
+  test), mapped to the asset files in `.vscode/settings.json`.

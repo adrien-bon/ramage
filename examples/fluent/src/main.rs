@@ -34,9 +34,9 @@ fn main() {
                 ..default()
             }),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
             RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
         ))
         .insert_resource(Locale::new("en"))

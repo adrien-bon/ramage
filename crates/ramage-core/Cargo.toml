@@ -11,12 +11,15 @@ categories = ["game-development", "parser-implementations", "text-processing"]
 default = []
 ## Serialize / deserialize `MarkedText`, `Attribute` and `Value`.
 serde = ["dep:serde"]
-## Asset formats (`TagSheet`, `FontSet`, `IconSet`), RON loading and validation.
-assets = ["serde", "dep:ron"]
+## Asset formats (`TagSheet`, `FontSet`, `IconSet`), JSONC loading and validation.
+assets = ["serde", "dep:serde_json"]
+## JSON Schemas of the asset formats (`assets::json_schemas`), for editors.
+schema = ["assets", "dep:schemars"]
 
 [dependencies]
-ron = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 unicode-normalization.workspace = true
 unicode-segmentation.workspace = true

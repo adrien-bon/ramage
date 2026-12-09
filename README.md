@@ -1,13 +1,13 @@
 <h1><img src="branding/logo.svg" alt="ramage" width="480"></h1>
 
-Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in RON assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
+Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in JSONC assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
 
 ```text
 The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold][/b].
 ```
 
 > **Status:** early development, not yet published on crates.io; the API may still change. The
-> parser, the validation tool, the Bevy plugin, the Fluent and RON localization and the Yarn
+> parser, the validation tool, the Bevy plugin, the Fluent and JSONC localization and the Yarn
 > Spinner dialogue view all work: see the [examples](#examples).
 
 ## The name
@@ -54,7 +54,7 @@ self-closing tag preceded by whitespace swallows one whitespace character after 
 
 ## Declaring tags
 
-The markup only names tags: what each tag does is declared in RON assets, read from Bevy's
+The markup only names tags: what each tag does is declared in JSONC assets, read from Bevy's
 asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher`
 feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder
 follows the default layout, for instance
@@ -62,58 +62,58 @@ follows the default layout, for instance
 
 | File | Declares | Set with | Needed |
 |---|---|---|---|
-| `ui/tags.ron` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | Yes (default path) |
-| A base sheet, e.g. `ui/tags_base.ron` | Tags shared by several sheets, pulled in with `extends` | `extends: "…"` in the sheet | No |
-| `ui/icons.ron` | Icons by name: `Image("icons/gold.png")` or `Atlas(image: …, tile: (32, 32), index: 0)` | `RamagePlugin::icons`, `--icons` | For `Inline(source: Icon)` tags |
-| `ui/fonts.ron` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `font: Variant(…)` / `Alias(…)` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
+| `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | Yes (default path) |
+| A base sheet, e.g. `ui/tags_base.jsonc` | Tags shared by several sheets, pulled in with `extends` | `"extends": "…"` in the sheet | No |
+| `ui/icons.jsonc` | Icons by name: `{ "Image": "icons/gold.png" }` or `{ "Atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `Inline` tags with `"source": "Icon"` |
+| `ui/fonts.jsonc` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `"font": { "Variant": … }` / `{ "Alias": … }` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
 | Rust code | Behaviors of `Custom` tags, reactions to `Emit` | `App::register_tag_behavior`, observers on `TagHovered`, `TagUnhovered`, `TagClicked` | For `Custom` and `Wrapper` tags |
 
-A tag sheet maps tag names to one of four kinds:
+A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }`:
 
 | Kind | Effect | Fields |
 |---|---|---|
-| `Style(…)` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`Variant("bold")` or `Alias("body")`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`Px`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
-| `Wrapper(…)` | A style plus interaction on the covered text | `style: (…)`, `hover_style` / `visited_style: (…)`, `on_hover` / `on_click: Emit("name")`, `cursor` (`Default`, `Pointer`, `Text`, `Help`, `NotAllowed`) |
-| `Inline(…)` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `source: Icon` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
-| `Custom(…)` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `behavior: "name"`, and optionally `style`, `hover_style`, `visited_style`, `on_hover`, `on_click`, `cursor` |
+| `Style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "Variant": "bold" }` or `{ "Alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "Px": 16 }`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
+| `Wrapper` | A style plus interaction on the covered text | `style`, `hover_style` / `visited_style` (styles), `on_hover` / `on_click` (`{ "Emit": "name" }`), `cursor` (`"Default"`, `"Pointer"`, `"Text"`, `"Help"`, `"NotAllowed"`) |
+| `Inline` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `"source": "Icon"` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
+| `Custom` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `"behavior": "name"`, and optionally `style`, `hover_style`, `visited_style`, `on_hover`, `on_click`, `cursor` |
 
-```ron
-// ui/tags_base.ron: the base vocabulary.
-(
-  tags: {
-    "b":     Style(font: Variant("bold")),
-    "small": Style(size: Em(0.8)),
-    "term":  Wrapper(
-      style: (color: "#7fb3ff", underline: true),
-      hover_style: (color: "#b3d1ff"),
-      on_hover: Emit("term_hover"),
-      cursor: Help,
-    ),
-    "icon":  Inline(source: Icon, height: Em(1.0)),
-    "shake": Custom(behavior: "shake"),
-    "tip":   Custom(behavior: "tip", style: (color: "#7fb3ff", underline: true)),
-  },
-)
+```jsonc
+// ui/tags_base.jsonc: the base vocabulary.
+{
+  "tags": {
+    "b":     { "Style": { "font": { "Variant": "bold" } } },
+    "small": { "Style": { "size": { "Em": 0.8 } } },
+    "term":  { "Wrapper": {
+      "style": { "color": "#7fb3ff", "underline": true },
+      "hover_style": { "color": "#b3d1ff" },
+      "on_hover": { "Emit": "term_hover" },
+      "cursor": "Help"
+    } },
+    "icon":  { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } },
+    "shake": { "Custom": { "behavior": "shake" } },
+    "tip":   { "Custom": { "behavior": "tip", "style": { "color": "#7fb3ff", "underline": true } } }
+  }
+}
 ```
 
-```ron
-// ui/tags.ron: a theme on top of it.
-(
-  extends: "ui/tags_base.ron",
-  tags: {
-    "gold": Style(color: "#d4a017"),
-  },
-)
+```jsonc
+// ui/tags.jsonc: a theme on top of it.
+{
+  "extends": "ui/tags_base.jsonc",
+  "tags": {
+    "gold": { "Style": { "color": "#d4a017" } }
+  }
+}
 ```
 
-```ron
-// ui/icons.ron
-(
-  icons: {
-    "gold":  Image("icons/gold.png"),
-    "wheat": Atlas(image: "icons/goods.png", tile: (32, 32), index: 7),
-  },
-)
+```jsonc
+// ui/icons.jsonc
+{
+  "icons": {
+    "gold":  { "Image": "icons/gold.png" },
+    "wheat": { "Atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
+  }
+}
 ```
 
 About `extends`:
@@ -128,7 +128,28 @@ About `extends`:
   vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
 
 Unknown fields are rejected, so a typo (`colour`) fails to load instead of being ignored.
-A malformed value (a color like `"red"`, a font variant like `Variant("heavy")`) does not
+
+### Editor support
+
+The asset files are JSONC: JSON with `//` and `/* */` comments. Their JSON Schemas, generated
+from the Rust types, give completion of fields and tag kinds, documentation on hover and
+checks while typing (unknown fields, misspelled kinds, malformed colors). They are in
+[`schemas/`](schemas); `ramage schema DIR` writes them for a game's own repository. In VS Code,
+map the files to them in `.vscode/settings.json`, as this repository does:
+
+```jsonc
+"json.schemas": [
+  { "fileMatch": ["**/ui/tags*.jsonc"], "url": "./schemas/tags.schema.json" },
+  { "fileMatch": ["**/ui/fonts*.jsonc"], "url": "./schemas/fonts.schema.json" },
+  { "fileMatch": ["**/ui/icons*.jsonc"], "url": "./schemas/icons.schema.json" },
+  { "fileMatch": ["**/locales/*/*.jsonc"], "url": "./schemas/strings.schema.json" }
+]
+```
+
+A `"$schema"` key inside an asset file would be rejected as an unknown field: map the schemas
+in the editor's settings instead.
+
+A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not
 stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of
 the tag still applies.
 
@@ -160,7 +181,7 @@ inline images on the same entity:
 `set_arg` changes an argument in place; setting the same source again composes nothing.
 
 `Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a
-`Custom(behavior: "pause")` tag), `skip()`, then `RevealFinished`. When it reaches a
+`{ "Custom": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a
 self-closing `Custom` tag (`[sound=chime/]`, pauses included), it triggers `RevealReachedTag`, to play a sound
 or start an animation at that point of the line; after `skip()`, the tags not reached yet are
 announced in order before `RevealFinished`.
@@ -181,7 +202,7 @@ They all deref to a `TagInfo`:
 
 | Field | Content |
 |---|---|
-| `name` | The name given by `Emit("…")`: `term_hover` |
+| `name` | The name given by `{ "Emit": "…" }`: `term_hover` |
 | `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
 | `spans` | The text spans the tag covers |
 | `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
@@ -229,14 +250,14 @@ last, and a tag nested inside keeps its own style. Only `color`, `underline`, `s
 and `background` are used: `font` and `size` would lay the text out again, so validation
 reports them and they are ignored.
 
-```ron
-"link": Wrapper(
-  style: (color: "#5dade2", underline: true),
-  visited_style: (color: "#a98bd9"),
-  hover_style: (color: "#aed6f1"),
-  on_click: Emit("link_click"),
-  cursor: Pointer,
-),
+```jsonc
+"link": { "Wrapper": {
+  "style": { "color": "#5dade2", "underline": true },
+  "visited_style": { "color": "#a98bd9" },
+  "hover_style": { "color": "#aed6f1" },
+  "on_click": { "Emit": "link_click" },
+  "cursor": "Pointer"
+} },
 ```
 
 ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the
@@ -263,7 +284,7 @@ Outside events, use `mark_key("link", "ledger")`, `unmark_key` and `clear`. Save
 App::new()
     .add_plugins((
         DefaultPlugins,
-        RamagePlugin::default().icons("ui/icons.ron"),
+        RamagePlugin::default().icons("ui/icons.jsonc"),
         RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"));
@@ -290,8 +311,8 @@ iron-price = The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gol
 tooltip-iron_price = [b]Iron[/b]: used by smiths and armies.
 ```
 
-Without Fluent, the `strings-ron` feature of `ramage-bevy` reads plain string tables,
-`locales/<language>/*.ron` (key → string, `{name}` arguments, no plural rules): see the
+Without Fluent, the `strings-jsonc` feature of `ramage-bevy` reads plain string tables,
+`locales/<language>/*.jsonc` (key → string, `{name}` arguments, no plural rules): see the
 `string-tables` example. In both cases, `ramage check` verifies that every translation
 uses the same `[term=…]` and icon tags and the same variables as the others.
 
@@ -305,7 +326,7 @@ translates the dialogue, ramage displays it.
 App::new().add_plugins((
     DefaultPlugins,
     YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn")),
-    RamagePlugin::default().icons("ui/icons.ron"),
+    RamagePlugin::default().icons("ui/icons.jsonc"),
     RamageYarnPlugin,
 ));
 ```
@@ -317,7 +338,7 @@ App::new().add_plugins((
   with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line
   on.
 - The view shows the speaker's name in its own box and reveals each line progressively;
-  declare `"pause": Custom(behavior: "pause")` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
+  declare `"pause": { "Custom": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
   or a click shows the whole line, then continues; options are clickable, or chosen with
   the number keys.
 
@@ -338,7 +359,7 @@ fonts and icon images, which several of them use, live once in
 | `interactive` | Hovered terms with rich tooltips, links, cursors, every tag event |
 | `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
 | `nested-tooltips` | Custom tags driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
-| `string-tables` | RON string tables (`strings-ron` feature), language switch and fallback |
+| `string-tables` | JSONC string tables (`strings-jsonc` feature), language switch and fallback |
 | `fluent` | Fluent messages: arguments, plurals, attributes, localized tooltips |
 | `yarn` | Yarn Spinner dialogue view: speaker, reveal, options, terms in lines |
 | `fluent-yarn` | Both: a Fluent interface and a Yarn dialogue sharing one language and one tooltip |
@@ -348,7 +369,7 @@ fonts and icon images, which several of them use, live once in
 ```sh
 # In a game, on its asset folder:
 cargo run -p ramage-cli -- check assets
-# A path written `shared://…` in a RON file is read from the folder given for `shared`:
+# A path written `shared://…` in a JSONC file is read from the folder given for `shared`:
 cargo run -p ramage-cli -- check examples/rich-text/assets --source shared=examples/shared
 ```
 

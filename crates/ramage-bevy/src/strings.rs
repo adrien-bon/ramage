@@ -1,5 +1,5 @@
-//! Built-in resolver over RON string tables (feature `strings-ron`), for applications that do
-//! not use Fluent: `locales/{lang}/strings.ron`, key → string with markup and `{name}`
+//! Built-in resolver over JSONC string tables (feature `strings-jsonc`), for applications that do
+//! not use Fluent: `locales/{lang}/strings.jsonc`, key → string with markup and `{name}`
 //! placeholders. See [`ramage_core::strings`].
 
 use bevy::{asset::AssetLoader, prelude::*};
@@ -29,15 +29,15 @@ impl AssetLoader for StringTableLoader {
         _settings: &(),
         _load_context: &mut bevy::asset::LoadContext<'_>,
     ) -> Result<StringTableAsset, LoadError> {
-        Ok(StringTableAsset(crate::assets::read_ron(reader).await?))
+        Ok(StringTableAsset(crate::assets::read_jsonc(reader).await?))
     }
 
     fn extensions(&self) -> &[&str] {
-        &["ron"]
+        &["jsonc"]
     }
 }
 
-/// Resolves [`RichText::key`](crate::RichText::key) texts from RON string tables, one file
+/// Resolves [`RichText::key`](crate::RichText::key) texts from JSONC string tables, one file
 /// (or more) per language. Needs [`RamagePlugin`](crate::RamagePlugin).
 ///
 /// ```no_run
@@ -46,7 +46,7 @@ impl AssetLoader for StringTableLoader {
 /// App::new().add_plugins((
 ///     DefaultPlugins,
 ///     RamagePlugin::default(),
-///     RamageStringsPlugin::new(["locales/{lang}/strings.ron"]),
+///     RamageStringsPlugin::new(["locales/{lang}/strings.jsonc"]),
 /// ));
 /// ```
 #[derive(Debug, Clone)]
@@ -56,7 +56,7 @@ pub struct RamageStringsPlugin {
 
 impl Default for RamageStringsPlugin {
     fn default() -> Self {
-        Self::new(["locales/{lang}/strings.ron"])
+        Self::new(["locales/{lang}/strings.jsonc"])
     }
 }
 

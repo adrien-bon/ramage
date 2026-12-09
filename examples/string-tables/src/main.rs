@@ -1,5 +1,5 @@
-//! Localized text without Fluent: the `strings-ron` feature of ramage-bevy reads simple string
-//! tables, `assets/locales/<language>/strings.ron` (key → markup, `{name}` for arguments).
+//! Localized text without Fluent: the `strings-jsonc` feature of ramage-bevy reads simple string
+//! tables, `assets/locales/<language>/strings.jsonc` (key → markup, `{name}` for arguments).
 //!
 //! ```sh
 //! cargo run -p string-tables
@@ -31,10 +31,10 @@ fn main() {
                 ..default()
             }),
             RamagePlugin::default()
-                .tags("ui/tags.ron")
-                .fonts("ui/fonts.ron")
-                .icons("ui/icons.ron"),
-            RamageStringsPlugin::new(["locales/{lang}/strings.ron"]),
+                .tags("ui/tags.jsonc")
+                .fonts("ui/fonts.jsonc")
+                .icons("ui/icons.jsonc"),
+            RamageStringsPlugin::new(["locales/{lang}/strings.jsonc"]),
         ))
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)

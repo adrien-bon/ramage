@@ -1,7 +1,7 @@
-//! Bevy assets for the RON formats of `ramage_core::assets`, and their loaders.
+//! Bevy assets for the JSONC formats of `ramage_core::assets`, and their loaders.
 
 use bevy::{asset::AssetLoader, platform::collections::HashMap, prelude::*};
-use ramage_core::assets::{self as data, from_ron};
+use ramage_core::assets::{self as data, from_jsonc};
 
 /// A tag sheet, already merged with the sheets it `extends`.
 #[derive(Asset, TypePath, Debug, Clone, Default)]
@@ -71,9 +71,9 @@ pub enum LoadError {
     /// The file is not UTF-8.
     #[error("the file is not UTF-8: {0}")]
     Utf8(#[from] std::str::Utf8Error),
-    /// The RON is invalid.
-    #[error("invalid RON: {0}")]
-    Ron(#[from] data::RonError),
+    /// The JSON is invalid, or does not match the format.
+    #[error("invalid JSON: {0}")]
+    Json(#[from] data::JsoncError),
     /// A referenced asset could not be loaded.
     #[error("cannot load `{path}`: {message}")]
     Dependency {
@@ -92,12 +92,12 @@ pub enum LoadError {
     },
 }
 
-pub(crate) async fn read_ron<T: serde::de::DeserializeOwned>(
+pub(crate) async fn read_jsonc<T: serde::de::DeserializeOwned>(
     reader: &mut dyn bevy::asset::io::Reader,
 ) -> Result<T, LoadError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes).await?;
-    Ok(from_ron(std::str::from_utf8(&bytes)?)?)
+    Ok(from_jsonc(std::str::from_utf8(&bytes)?)?)
 }
 
 /// Loads [`TagSheetAsset`]s. A sheet that `extends` another one depends on it: editing the
@@ -116,7 +116,7 @@ impl AssetLoader for TagSheetLoader {
         _settings: &(),
         load_context: &mut bevy::asset::LoadContext<'_>,
     ) -> Result<TagSheetAsset, LoadError> {
-        let sheet: data::TagSheet = read_ron(reader).await?;
+        let sheet: data::TagSheet = read_jsonc(reader).await?;
         let Some(base_path) = sheet.extends.clone() else {
             return Ok(TagSheetAsset(sheet));
         };
@@ -132,7 +132,7 @@ impl AssetLoader for TagSheetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["ron"]
+        &["jsonc"]
     }
 }
 
@@ -151,7 +151,7 @@ impl AssetLoader for FontSetLoader {
         _settings: &(),
         load_context: &mut bevy::asset::LoadContext<'_>,
     ) -> Result<FontSetAsset, LoadError> {
-        let data: data::FontSet = read_ron(reader).await?;
+        let data: data::FontSet = read_jsonc(reader).await?;
         let families = data
             .aliases
             .iter()
@@ -178,12 +178,12 @@ impl AssetLoader for FontSetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["ron"]
+        &["jsonc"]
     }
 }
 
 /// Loads [`IconSetAsset`]s. Atlas tiles are cut out at load time into labeled images
-/// (`icons.ron#wheat`), so that they can be shown inline.
+/// (`icons.jsonc#wheat`), so that they can be shown inline.
 #[derive(Debug, Default, TypePath)]
 pub struct IconSetLoader;
 
@@ -198,7 +198,7 @@ impl AssetLoader for IconSetLoader {
         _settings: &(),
         load_context: &mut bevy::asset::LoadContext<'_>,
     ) -> Result<IconSetAsset, LoadError> {
-        let data: data::IconSet = read_ron(reader).await?;
+        let data: data::IconSet = read_jsonc(reader).await?;
         let mut icons = HashMap::default();
         for (name, icon) in &data.icons {
             let handle = match icon {
@@ -227,7 +227,7 @@ impl AssetLoader for IconSetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["ron"]
+        &["jsonc"]
     }
 }
 

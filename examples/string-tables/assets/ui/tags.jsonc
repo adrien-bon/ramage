@@ -1,0 +1,16 @@
+// Every tag this example's texts use.
+{
+  "tags": {
+    "b":     { "Style": { "font": { "Variant": "bold" } } },
+    "small": { "Style": { "size": { "Em": 0.8 } } },
+    "gold":  { "Style": { "color": "#d4a017" } },
+    "term": { "Wrapper": {
+      "style": { "color": "#7fb3ff", "underline": true },
+      "hover_style": { "color": "#b3d1ff" },
+      "on_hover": { "Emit": "term_hover" },
+      "on_click": { "Emit": "term_click" },
+      "cursor": "Help"
+    } },
+    "icon":  { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } }
+  }
+}

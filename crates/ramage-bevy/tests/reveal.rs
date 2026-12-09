@@ -6,7 +6,7 @@ use bevy::{asset::AssetPlugin, prelude::*, scene::ScenePlugin, time::TimeUpdateS
 use ramage_bevy::{
     RamageAssets,
     assets::TagSheetAsset,
-    core::assets::{TagSheet, from_ron},
+    core::assets::{TagSheet, from_jsonc},
     prelude::*,
 };
 
@@ -40,12 +40,12 @@ fn app() -> App {
     .add_observer(|event: On<RevealReachedTag>, mut log: ResMut<Log>| {
         log.0.push(event.attribute.name.clone());
     });
-    let sheet: TagSheet = from_ron(
-        r#"(tags: {
-            "pause": Custom(behavior: "pause"),
-            "sound": Custom(behavior: "sound"),
-            "icon": Inline(source: Icon),
-        })"#,
+    let sheet: TagSheet = from_jsonc(
+        r#"{ "tags": {
+            "pause": { "Custom": { "behavior": "pause" } },
+            "sound": { "Custom": { "behavior": "sound" } },
+            "icon": { "Inline": { "source": "Icon" } }
+        } }"#,
     )
     .unwrap();
     let handle = app

@@ -14,6 +14,10 @@ test:
 check-assets:
     for dir in examples/*/assets; do cargo run -q -p ramage-cli -- check "$dir" --source shared=examples/shared || exit 1; done
 
+# Rewrites the JSON Schemas of the asset formats, used by editors (see .vscode/settings.json).
+schemas:
+    cargo run -q -p ramage-cli -- schema schemas
+
 # Compares how ramage and Yarn Spinner parse the given lines.
 compare *lines:
     cargo run -q -p ramage-compat-tests --bin compare -- {{lines}}
