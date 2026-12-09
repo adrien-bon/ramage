@@ -28,7 +28,9 @@ the workspace share the same version.
     `TableResolver` over them, with fallback languages.
   - `assets` feature: RON asset formats `TagSheet` (with `extends`), `FontSet` and `IconSet`,
     loaded with `from_ron`. Tags are `Style`, `Wrapper`, `Inline` or `Custom(behavior: …)`; a
-    custom tag can also have a style, `on_hover`, `on_click` and a cursor. Colors
+    custom tag can also have a style, `on_hover`, `on_click` and a cursor. `Wrapper` and
+    `Custom` tags can have a `hover_style` and a `visited_style`; validation warns that their
+    `font` and `size` are ignored. Colors
     (`HexColor`) and font variants (`FontVariant`) are typed, but a malformed one does not
     make the file fail: it is kept, reported by validation, and ignored when rendering.
   - Public enums and error types that will grow are `#[non_exhaustive]`.
@@ -58,6 +60,9 @@ the workspace share the same version.
     removed, entity despawned), but stays hovered, without events, when the text is
     recomposed and the same tag is still there. The window cursor follows the `cursor` of the
     innermost hovered tag.
+  - `hover_style` applied while a tag is hovered, `visited_style` while it is marked in the
+    `VisitedTags` resource (`visited.mark(&event)` from a tag event, or `mark_key`), in every
+    text, including texts composed later and texts recomposed under the pointer.
   - Custom tags: `register_tag_behavior` maps a `Custom(behavior: "…")` tag to a BSN patch
     applied to the spans it covers; self-closing custom tags are kept in `RichTextState::points`.
   - Localization hooks: `RichText::key("…").arg("…", value)`, resolved in the active

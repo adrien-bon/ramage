@@ -72,9 +72,9 @@ A tag sheet maps tag names to one of four kinds:
 | Kind | Effect | Fields |
 |---|---|---|
 | `Style(…)` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`Variant("bold")` or `Alias("body")`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`Px`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
-| `Wrapper(…)` | A style plus interaction on the covered text | `style: (…)`, `on_hover` / `on_click: Emit("name")`, `cursor` (`Default`, `Pointer`, `Text`, `Help`, `NotAllowed`) |
+| `Wrapper(…)` | A style plus interaction on the covered text | `style: (…)`, `hover_style` / `visited_style: (…)`, `on_hover` / `on_click: Emit("name")`, `cursor` (`Default`, `Pointer`, `Text`, `Help`, `NotAllowed`) |
 | `Inline(…)` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `source: Icon` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
-| `Custom(…)` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `behavior: "name"`, and optionally `style`, `on_hover`, `on_click`, `cursor` |
+| `Custom(…)` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `behavior: "name"`, and optionally `style`, `hover_style`, `visited_style`, `on_hover`, `on_click`, `cursor` |
 
 ```ron
 // ui/tags_base.ron: the base vocabulary.
@@ -84,6 +84,7 @@ A tag sheet maps tag names to one of four kinds:
     "small": Style(size: Em(0.8)),
     "term":  Wrapper(
       style: (color: "#7fb3ff", underline: true),
+      hover_style: (color: "#b3d1ff"),
       on_hover: Emit("term_hover"),
       cursor: Help,
     ),
@@ -218,6 +219,40 @@ The same observer serves every `RichText`, Yarn Spinner dialogue lines included.
 `interactive` and `fluent` examples. To use a tooltip crate instead, declare `Custom` tags
 and register their behaviors in Rust: the `nested-tooltips` example drives
 [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
+
+### Hover and visited styles
+
+A `Wrapper` or `Custom` tag can change its look under the pointer with `hover_style`, and once
+the game has marked it as visited with `visited_style`. Both apply on top of `style`, hover
+last, and a tag nested inside keeps its own style. Only `color`, `underline`, `strikethrough`
+and `background` are used: `font` and `size` would lay the text out again, so validation
+reports them and they are ignored.
+
+```ron
+"link": Wrapper(
+  style: (color: "#5dade2", underline: true),
+  visited_style: (color: "#a98bd9"),
+  hover_style: (color: "#aed6f1"),
+  on_click: Emit("link_click"),
+  cursor: Pointer,
+),
+```
+
+ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the
+`VisitedTags` resource, by tag name and value, and every text showing that tag, now or later,
+gets the `visited_style`. The tag events deref to `TagInfo`, so marking a clicked link takes
+one line:
+
+```rust
+fn links(event: On<TagClicked>, mut visited: ResMut<VisitedTags>) {
+    if event.name == "link_click" {
+        visited.mark(&event);
+    }
+}
+```
+
+Outside events, use `mark_key("link", "ledger")`, `unmark_key` and `clear`. Save the set with
+`iter()` and restore it with `collect()`.
 
 ## Fluent
 

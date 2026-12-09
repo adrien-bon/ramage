@@ -130,6 +130,24 @@ impl TagDef {
         }
     }
 
+    /// Style added on top of [`TagDef::style`] while the pointer is over the covered text.
+    pub fn hover_style(&self) -> Option<&TextStyle> {
+        match self {
+            TagDef::Wrapper(wrapper) => wrapper.hover_style.as_ref(),
+            TagDef::Custom(custom) => custom.hover_style.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Style added on top of [`TagDef::style`] once the game has marked the tag as visited.
+    pub fn visited_style(&self) -> Option<&TextStyle> {
+        match self {
+            TagDef::Wrapper(wrapper) => wrapper.visited_style.as_ref(),
+            TagDef::Custom(custom) => custom.visited_style.as_ref(),
+            _ => None,
+        }
+    }
+
     /// Cursor shown over the covered text.
     pub fn cursor(&self) -> Option<Cursor> {
         match self {
@@ -140,12 +158,16 @@ impl TagDef {
     }
 
     /// Whether the covered text is interactive: always for a wrapper, for a custom tag when it
-    /// has a behavior or a cursor.
+    /// has a behavior, a cursor, a hover style or a visited style.
     pub fn is_interactive(&self) -> bool {
         match self {
             TagDef::Wrapper(_) => true,
             TagDef::Custom(custom) => {
-                custom.on_hover.is_some() || custom.on_click.is_some() || custom.cursor.is_some()
+                custom.on_hover.is_some()
+                    || custom.on_click.is_some()
+                    || custom.cursor.is_some()
+                    || custom.hover_style.is_some()
+                    || custom.visited_style.is_some()
             }
             _ => false,
         }
@@ -167,6 +189,15 @@ pub struct CustomTag {
     /// Style of the covered text.
     #[serde(default)]
     pub style: TextStyle,
+    /// Style added on top of `style` while the pointer is over the covered text. Only
+    /// `color`, `underline`, `strikethrough` and `background` are applied.
+    #[serde(default)]
+    pub hover_style: Option<TextStyle>,
+    /// Style added on top of `style` once the game has marked the tag as visited
+    /// (`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and
+    /// `background` are applied.
+    #[serde(default)]
+    pub visited_style: Option<TextStyle>,
     /// Behavior when the pointer enters the covered text.
     #[serde(default)]
     pub on_hover: Option<Behavior>,
@@ -335,6 +366,13 @@ pub enum Size {
 pub struct Wrapper {
     /// Style of the covered text.
     pub style: TextStyle,
+    /// Style added on top of `style` while the pointer is over the covered text. Only
+    /// `color`, `underline`, `strikethrough` and `background` are applied.
+    pub hover_style: Option<TextStyle>,
+    /// Style added on top of `style` once the game has marked the tag as visited
+    /// (`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and
+    /// `background` are applied.
+    pub visited_style: Option<TextStyle>,
     /// Behavior when the pointer enters the covered text.
     pub on_hover: Option<Behavior>,
     /// Behavior on click.
@@ -612,6 +650,37 @@ mod tests {
         assert_eq!(tip.cursor(), Some(Cursor::Help));
         // The short form is gone.
         assert!(from_ron::<TagSheet>(r#"(tags: { "x": Custom("x") })"#).is_err());
+    }
+
+    #[test]
+    fn hover_and_visited_styles() {
+        let sheet: TagSheet = from_ron(
+            r##"(tags: {
+                "link": Wrapper(
+                    style: (color: "#5dade2"),
+                    hover_style: (color: "#aed6f1"),
+                    visited_style: (color: "#9b7fd4", underline: false),
+                ),
+                "plain": Wrapper(style: (color: "#fff")),
+                "hl": Custom(behavior: "hl", hover_style: (background: "#000")),
+            })"##,
+        )
+        .unwrap();
+        let link = sheet.get("link").unwrap();
+        assert_eq!(
+            link.hover_style()
+                .unwrap()
+                .color
+                .as_ref()
+                .and_then(HexColor::rgba),
+            Some([0xae, 0xd6, 0xf1, 255])
+        );
+        assert_eq!(link.visited_style().unwrap().underline, Some(false));
+        assert_eq!(sheet.get("plain").unwrap().hover_style(), None);
+        assert_eq!(sheet.get("plain").unwrap().visited_style(), None);
+        let hl = sheet.get("hl").unwrap();
+        assert!(hl.is_interactive());
+        assert!(hl.hover_style().is_some());
     }
 
     #[test]

@@ -8,12 +8,16 @@
 
     "term": Wrapper(
       style: (color: "#7fb3ff", underline: true),
+      hover_style: (color: "#b3d1ff"),
       on_hover: Emit("term_hover"),
       on_click: Emit("term_click"),
       cursor: Help,
     ),
     "link": Wrapper(
       style: (color: "#5dade2", underline: true),
+      // The game marks clicked links in `VisitedTags`.
+      visited_style: (color: "#a98bd9"),
+      hover_style: (color: "#aed6f1"),
       on_click: Emit("link_click"),
       cursor: Pointer,
     ),

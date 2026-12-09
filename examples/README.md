@@ -45,7 +45,9 @@ Interactive tags, whose behavior is data (`assets/ui/tags_base.ron`):
 
 - hover a `[term]` to get a tooltip, itself rich text, placed under the term's rectangles. A
   term may hold an icon, or wrap over two lines and still have one tooltip;
-- click a `[link]`: the game decides what it does (here, a status line);
+- click a `[link]`: the game decides what it does (here, a status line), and marks it in
+  `VisitedTags` so it keeps the `visited_style` color;
+- terms and links light up under the pointer (`hover_style`, from the tag sheet alone);
 - the cursor changes over terms and links;
 - the right panel lists every tag event (`TagHovered`, `TagUnhovered`, `TagClicked`) as it happens.
 

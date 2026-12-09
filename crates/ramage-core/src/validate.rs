@@ -167,6 +167,25 @@ pub fn check_tag_sheet(tags: &TagSheet, fonts: Option<&FontSet>) -> Vec<(String,
                 push(issue);
             }
         }
+        for (field, style) in [
+            ("hover_style", def.hover_style()),
+            ("visited_style", def.visited_style()),
+        ] {
+            let Some(style) = style else { continue };
+            for issue in check_style(style, fonts) {
+                push(issue);
+            }
+            for (property, set) in [
+                ("font", style.font.is_some()),
+                ("size", style.size.is_some()),
+            ] {
+                if set {
+                    push(Issue::warning(format!(
+                        "{field}: `{property}` is ignored (it would change the layout)"
+                    )));
+                }
+            }
+        }
         for behavior in [def.on_hover(), def.on_click()].into_iter().flatten() {
             let Behavior::Emit(event) = behavior;
             if event.is_empty() {
@@ -348,6 +367,31 @@ mod tests {
         let issues = check_tag_sheet(&tags, Some(&fonts));
         let names: Vec<&str> = issues.iter().map(|(n, _)| n.as_str()).collect();
         assert_eq!(names, ["bad-name", "c", "c", "d"]);
+    }
+
+    #[test]
+    fn hover_and_visited_style_checks() {
+        let tags: TagSheet = from_ron(
+            r##"(tags: {
+                "link": Wrapper(
+                    hover_style: (color: "blue", size: Em(1.2)),
+                    visited_style: (font: Variant("bold"), color: "#9b7fd4"),
+                ),
+            })"##,
+        )
+        .unwrap();
+        let messages: Vec<String> = check_tag_sheet(&tags, None)
+            .iter()
+            .map(|(_, issue)| issue.to_string())
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                "error: color `blue` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
+                "warning: hover_style: `size` is ignored (it would change the layout)",
+                "warning: visited_style: `font` is ignored (it would change the layout)",
+            ]
+        );
     }
 
     #[test]

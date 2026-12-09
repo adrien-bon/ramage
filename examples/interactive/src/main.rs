@@ -1,5 +1,6 @@
 //! Interactive tags: hover a term to get a tooltip (itself rich text), click a link, watch the
-//! cursor change. Every tag event is listed on the right.
+//! cursor change. Hovered terms and links light up, and clicked links keep a "visited" color.
+//! Every tag event is listed on the right.
 //!
 //! ```sh
 //! cargo run -p interactive
@@ -7,7 +8,9 @@
 //!
 //! What a tag does is data: in `assets/ui/tags_base.ron`, `term` emits `term_hover` and
 //! `term_click` with the help cursor, `link` emits `link_click` with the pointer cursor. The
-//! game decides what the events mean.
+//! game decides what the events mean. The colors under the pointer come from `hover_style`, the
+//! color of visited links from `visited_style`: the game only marks a clicked link in
+//! `VisitedTags`.
 
 use bevy::{asset::AssetPlugin, prelude::*};
 use ramage_bevy::{TagInfo, core::escape, prelude::*};
@@ -181,9 +184,15 @@ fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, Wi
 }
 
 /// What a link does is up to the game: here, a status line. The link's value is inserted as
-/// an argument, so it is shown as written even if it contains brackets.
-fn links(event: On<TagClicked>, mut status: Single<&mut RichText, With<Status>>) {
+/// an argument, so it is shown as written even if it contains brackets. The link is marked as
+/// visited: every text showing it gives it the tag sheet's `visited_style`.
+fn links(
+    event: On<TagClicked>,
+    mut status: Single<&mut RichText, With<Status>>,
+    mut visited: ResMut<VisitedTags>,
+) {
     if event.name == "link_click" {
+        visited.mark(&event);
         let target = event.value.as_deref().unwrap_or("?");
         **status = RichText::literal("[small]You clicked the link to [b]{target}[/b].[/small]")
             .arg("target", target);

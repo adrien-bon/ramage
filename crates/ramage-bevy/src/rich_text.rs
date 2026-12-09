@@ -17,6 +17,7 @@ use crate::{
     events::{TagInfo, TagUnhovered},
     geometry::BlockQuery,
     localization::{Locale, Resolver, best_language},
+    visited::VisitedTags,
 };
 
 /// Rich text: put it on a UI entity, it becomes a [`Text`] whose spans are built from the
@@ -160,6 +161,8 @@ pub struct RichTextState {
     pub(crate) hovered: Vec<usize>,
     /// Self-closing custom tags (pauses...), for the revealer.
     pub(crate) points: Vec<Attribute>,
+    /// Spans whose look depends on hovered or visited zones.
+    pub(crate) looks: Vec<DynamicLook>,
     /// The composed text.
     marked: MarkedText,
     /// What the revealer shows, in order.
@@ -216,6 +219,134 @@ pub(crate) struct Zone {
     pub(crate) on_click: Option<String>,
     pub(crate) cursor: Option<Cursor>,
     pub(crate) spans: Vec<Entity>,
+    /// Style added while the zone is hovered.
+    pub(crate) hover_style: Option<data::TextStyle>,
+    /// Style added while the tag is marked in [`VisitedTags`].
+    pub(crate) visited_style: Option<data::TextStyle>,
+    /// Whether the tag is marked in [`VisitedTags`] (only tracked with a `visited_style`).
+    pub(crate) visited: bool,
+    /// Indices of its spans in [`RichTextState::looks`].
+    pub(crate) looks: Vec<usize>,
+}
+
+impl Zone {
+    /// Whether the zone's tag is marked in `visited`.
+    pub(crate) fn is_visited(&self, visited: &VisitedTags) -> bool {
+        let value = self.attribute.value().map(ToString::to_string);
+        visited.is_visited_key(&self.attribute.name, value.as_deref().unwrap_or_default())
+    }
+}
+
+/// What a span looks like without changing the layout: what hover and visited styles can
+/// change.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Look {
+    color: Color,
+    underline: bool,
+    strikethrough: bool,
+    background: Option<Color>,
+}
+
+impl Look {
+    fn new(color: Color) -> Self {
+        Self {
+            color,
+            underline: false,
+            strikethrough: false,
+            background: None,
+        }
+    }
+
+    fn apply(&mut self, style: &data::TextStyle) {
+        // Invalid colors are reported when the tag sheet loads, and ignored here.
+        if let Some(color) = style.color.as_ref().and_then(color) {
+            self.color = color;
+        }
+        if let Some(underline) = style.underline {
+            self.underline = underline;
+        }
+        if let Some(strikethrough) = style.strikethrough {
+            self.strikethrough = strikethrough;
+        }
+        if let Some(background) = style.background.as_ref().and_then(color) {
+            self.background = Some(background);
+        }
+    }
+
+    /// Sets the look on a span.
+    fn set(self, span: &mut EntityCommands) {
+        span.try_insert(TextColor(self.color));
+        if self.underline {
+            span.try_insert(Underline);
+        } else {
+            span.try_remove::<Underline>();
+        }
+        if self.strikethrough {
+            span.try_insert(Strikethrough);
+        } else {
+            span.try_remove::<Strikethrough>();
+        }
+        match self.background {
+            Some(background) => span.try_insert(TextBackgroundColor(background)),
+            None => span.try_remove::<TextBackgroundColor>(),
+        };
+    }
+}
+
+/// A span covered by a zone with a hover or visited style: its look is computed again when
+/// such a zone is hovered, left, marked or unmarked.
+#[derive(Debug, Clone)]
+pub(crate) struct DynamicLook {
+    entity: Entity,
+    /// The look of the root.
+    base: Look,
+    /// The styles of the active tags, in order, with the zone of each interactive tag.
+    layers: Vec<(data::TextStyle, Option<usize>)>,
+}
+
+impl DynamicLook {
+    /// The look with the hover and visited styles of `zones` applied where they are on.
+    fn resolve(&self, zones: &[Zone], hovered: &[usize]) -> Look {
+        let mut look = self.base;
+        for (style, zone) in &self.layers {
+            look.apply(style);
+            let Some(index) = *zone else {
+                continue;
+            };
+            let zone = &zones[index];
+            if zone.visited
+                && let Some(visited) = &zone.visited_style
+            {
+                look.apply(visited);
+            }
+            if hovered.contains(&index)
+                && let Some(hover) = &zone.hover_style
+            {
+                look.apply(hover);
+            }
+        }
+        look
+    }
+}
+
+/// Sets the look of the spans of `zones` from their hover and visited state.
+pub(crate) fn restyle(
+    commands: &mut Commands,
+    state: &RichTextState,
+    zones: impl IntoIterator<Item = usize>,
+) {
+    let mut looks: Vec<usize> = zones
+        .into_iter()
+        .filter_map(|zone| state.zones.get(zone))
+        .flat_map(|zone| zone.looks.iter().copied())
+        .collect();
+    looks.sort_unstable();
+    looks.dedup();
+    for index in looks {
+        let look = &state.looks[index];
+        look.resolve(&state.zones, &state.hovered)
+            .set(&mut commands.entity(look.entity));
+    }
 }
 
 /// A span (or inline image) spawned for a [`RichText`].
@@ -237,16 +368,13 @@ impl RichSpan {
 /// Style accumulated while walking the active tags.
 struct StyleState<'a> {
     font: TextFont,
-    color: Color,
+    look: Look,
     size_px: Option<f32>,
     base_px: f32,
     rem_px: f32,
     alias: Option<String>,
     bold: bool,
     italic: bool,
-    underline: bool,
-    strikethrough: bool,
-    background: Option<Color>,
     fonts: Option<&'a FontSetAsset>,
     /// The key of the font set's `overrides` that matches the active language.
     font_language: Option<&'a str>,
@@ -267,16 +395,13 @@ impl<'a> StyleState<'a> {
         };
         Self {
             font: base.clone(),
-            color,
+            look: Look::new(color),
             size_px: None,
             base_px,
             rem_px: rem,
             alias: fonts.map(|f| f.data.default.clone()),
             bold: false,
             italic: false,
-            underline: false,
-            strikethrough: false,
-            background: None,
             fonts,
             font_language,
         }
@@ -307,21 +432,9 @@ impl<'a> StyleState<'a> {
             Some(FontRef::Alias(alias)) => self.alias = Some(alias.clone()),
             None => {}
         }
-        // Invalid colors are reported when the tag sheet loads, and ignored here.
-        if let Some(color) = style.color.as_ref().and_then(color) {
-            self.color = color;
-        }
+        self.look.apply(style);
         if let Some(size) = style.size {
             self.size_px = Some(self.size(size));
-        }
-        if let Some(underline) = style.underline {
-            self.underline = underline;
-        }
-        if let Some(strikethrough) = style.strikethrough {
-            self.strikethrough = strikethrough;
-        }
-        if let Some(background) = style.background.as_ref().and_then(color) {
-            self.background = Some(background);
         }
     }
 
@@ -438,6 +551,7 @@ pub(crate) fn compose(
     rem: Option<Res<RemSize>>,
     locale: Option<Res<Locale>>,
     resolver: Option<Res<Resolver>>,
+    visited: Option<Res<VisitedTags>>,
     mut roots: Query<RootQuery>,
     blocks: BlockQuery,
     parents: Query<&ChildOf>,
@@ -499,6 +613,7 @@ pub(crate) fn compose(
             color.0,
             &resources,
             behaviors.as_deref(),
+            visited.as_deref(),
             rem,
             &mut state,
         );
@@ -515,6 +630,11 @@ pub(crate) fn compose(
         hovered.sort_unstable();
         hovered.dedup();
         state.hovered = hovered;
+        // The spans were spawned with their plain look: hovered and visited zones get theirs.
+        let dynamic: Vec<usize> = (0..state.zones.len())
+            .filter(|&z| state.zones[z].visited || state.hovered.contains(&z))
+            .collect();
+        restyle(&mut commands, &state, dynamic);
         if source_changed {
             state.content += 1;
             state.source = Some(rich.source().clone());
@@ -629,6 +749,7 @@ fn compose_one(
     base_color: Color,
     resources: &Resources,
     behaviors: Option<&TagBehaviors>,
+    visited: Option<&VisitedTags>,
     rem: f32,
     state: &mut RichTextState,
 ) {
@@ -648,6 +769,7 @@ fn compose_one(
 
     state.zones.clear();
     state.points.clear();
+    state.looks.clear();
     state.timeline = Timeline::default();
     let mut zone_of = vec![None; attributes.len()];
     for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
@@ -660,13 +782,20 @@ fn compose_one(
                 Some(data::Behavior::Emit(name)) => Some(name.clone()),
                 _ => None,
             };
-            state.zones.push(Zone {
+            let mut zone = Zone {
                 attribute: attribute.clone(),
                 on_hover: emit(def.on_hover()),
                 on_click: emit(def.on_click()),
                 cursor: def.cursor(),
                 spans: Vec::new(),
-            });
+                hover_style: def.hover_style().cloned(),
+                visited_style: def.visited_style().cloned(),
+                visited: false,
+                looks: Vec::new(),
+            };
+            zone.visited =
+                zone.visited_style.is_some() && visited.is_some_and(|v| zone.is_visited(v));
+            state.zones.push(zone);
         }
     }
 
@@ -699,20 +828,20 @@ fn compose_one(
                 let mut span = commands.spawn((
                     TextSpan::new(text),
                     style.text_font(),
-                    TextColor(style.color),
+                    TextColor(style.look.color),
                     RichSpan {
                         root,
                         zones: zones.clone(),
                     },
                     ChildOf(root),
                 ));
-                if style.underline {
+                if style.look.underline {
                     span.insert(Underline);
                 }
-                if style.strikethrough {
+                if style.look.strikethrough {
                     span.insert(Strikethrough);
                 }
-                if let Some(background) = style.background {
+                if let Some(background) = style.look.background {
                     span.insert(TextBackgroundColor(background));
                 }
                 for &index in &active {
@@ -722,6 +851,27 @@ fn compose_one(
                 }
                 let entity = span.id();
                 state.spans.push(entity);
+                let dynamic = zones.iter().any(|&z| {
+                    let zone = &state.zones[z];
+                    zone.hover_style.is_some() || zone.visited_style.is_some()
+                });
+                if dynamic {
+                    let index = state.looks.len();
+                    state.looks.push(DynamicLook {
+                        entity,
+                        base: Look::new(base_color),
+                        layers: active
+                            .iter()
+                            .map(|&i| {
+                                let style = defs[i].and_then(TagDef::style).cloned();
+                                (style.unwrap_or_default(), zone_of[i])
+                            })
+                            .collect(),
+                    });
+                    for &zone in &zones {
+                        state.zones[zone].looks.push(index);
+                    }
+                }
                 for zone in zones {
                     state.zones[zone].spans.push(entity);
                 }

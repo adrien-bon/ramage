@@ -38,6 +38,7 @@ pub mod reveal;
 pub mod rich_text;
 #[cfg(feature = "strings-ron")]
 pub mod strings;
+pub mod visited;
 
 use bevy::{asset::AssetEvent, picking::PickingSystems, prelude::*, ui::UiSystems};
 
@@ -48,6 +49,7 @@ pub use ramage_core as core;
 pub use ramage_core::{ArgValue, Args, TextResolver};
 pub use reveal::{Reveal, RevealFinished, RevealReachedTag};
 pub use rich_text::{PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState};
+pub use visited::VisitedTags;
 
 use ramage_core::{
     assets::TagSheet,
@@ -62,7 +64,7 @@ use assets::{
 pub mod prelude {
     pub use crate::{
         Locale, RamageAppExt, RamagePlugin, Reveal, RevealFinished, RevealReachedTag, RichText,
-        TagArgs, TagClicked, TagHovered, TagUnhovered,
+        TagArgs, TagClicked, TagHovered, TagUnhovered, VisitedTags,
     };
     pub use bevy::scene::bsn;
 }
@@ -172,11 +174,17 @@ impl Plugin for RamagePlugin {
             .init_resource::<TagBehaviors>()
             .init_resource::<Locale>()
             .init_resource::<Resolver>()
+            .init_resource::<VisitedTags>()
             .insert_resource(RamagePaths(self.clone()))
             .add_systems(PreStartup, load_assets)
             .add_systems(
                 PostUpdate,
-                (track_asset_changes, report_asset_issues, rich_text::compose)
+                (
+                    track_asset_changes,
+                    report_asset_issues,
+                    rich_text::compose,
+                    visited::refresh_visited,
+                )
                     .chain()
                     .before(UiSystems::Prepare),
             )

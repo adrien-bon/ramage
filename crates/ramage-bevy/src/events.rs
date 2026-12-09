@@ -14,7 +14,7 @@ use ramage_core::{Properties, assets::Cursor};
 
 use crate::{
     geometry::{BlockQuery, span_rects},
-    rich_text::{RichSpan, RichTextState, Zone},
+    rich_text::{RichSpan, RichTextState, Zone, restyle},
 };
 
 /// What a tag event says about the tag. The events deref to it: `event.name`, `event.value`.
@@ -229,7 +229,15 @@ pub(crate) fn track_hover(
         if let Some(c) = innermost_cursor(&zones, &state.zones) {
             wanted_cursor = Some(c);
         }
+        let changed: Vec<usize> = state
+            .hovered
+            .iter()
+            .chain(&zones)
+            .copied()
+            .filter(|z| !(state.hovered.contains(z) && zones.contains(z)))
+            .collect();
         state.hovered = zones;
+        restyle(&mut commands, state, changed);
     }
 
     // The cursor: set while over a zone that asks for one, restored when leaving it.

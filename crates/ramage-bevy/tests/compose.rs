@@ -560,3 +560,130 @@ fn without_tags_texts_still_show() {
     app.update();
     assert_eq!(texts(&mut app, root), ["a ", "b"]);
 }
+
+const LINK_SHEET: &str = r##"(
+  tags: {
+    "red":  Style(color: "#ff0000"),
+    "link": Wrapper(
+      style: (color: "#0000ff"),
+      hover_style: (color: "#00ff00", background: "#111111"),
+      visited_style: (color: "#ff00ff", underline: true),
+      on_click: Emit("link_click"),
+    ),
+  },
+)"##;
+
+const BLUE: Color = Color::srgb(0.0, 0.0, 1.0);
+const GREEN: Color = Color::srgb(0.0, 1.0, 0.0);
+const MAGENTA: Color = Color::srgb(1.0, 0.0, 1.0);
+const RED: Color = Color::srgb(1.0, 0.0, 0.0);
+
+fn color(app: &App, span: Entity) -> Color {
+    app.world().get::<TextColor>(span).unwrap().0
+}
+
+fn visited(app: &mut App) -> Mut<'_, VisitedTags> {
+    app.world_mut().resource_mut::<VisitedTags>()
+}
+
+#[test]
+fn hover_style_applies_while_hovered() {
+    let mut app = app(LINK_SHEET);
+    let root = spawn(&mut app, "a [link=x]b [red]c[/red][/link] d");
+    let [_, b, c, d] = spans(&mut app, root)[..] else {
+        panic!("four spans");
+    };
+    assert_eq!((color(&app, b), color(&app, c)), (BLUE, RED));
+    assert!(app.world().get::<TextBackgroundColor>(b).is_none());
+
+    hover(&mut app, &[b]);
+    assert_eq!(color(&app, b), GREEN);
+    assert!(app.world().get::<TextBackgroundColor>(b).is_some());
+    // A tag inside the link keeps its color, and gets the link's background.
+    assert_eq!(color(&app, c), RED);
+    assert!(app.world().get::<TextBackgroundColor>(c).is_some());
+
+    hover(&mut app, &[d]);
+    assert_eq!((color(&app, b), color(&app, c)), (BLUE, RED));
+    assert!(app.world().get::<TextBackgroundColor>(b).is_none());
+}
+
+#[test]
+fn recomposing_keeps_the_hover_style() {
+    let mut app = app(LINK_SHEET);
+    let root = spawn(&mut app, "1 [link=x]b[/link]");
+    let span = spans(&mut app, root)[1];
+    hover(&mut app, &[span]);
+    assert_eq!(color(&app, span), GREEN);
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("2 [link=x]b[/link]");
+    app.update();
+    let span = spans(&mut app, root)[1];
+    assert_eq!(color(&app, span), GREEN);
+}
+
+#[test]
+fn visited_style_follows_visited_tags() {
+    let mut app = app(LINK_SHEET);
+    let root = spawn(&mut app, "[link=x]a[/link] [link=y]b[/link]");
+    let spans = spans(&mut app, root);
+    let (x, y) = (spans[0], spans[2]);
+    assert!(app.world().get::<Underline>(x).is_none());
+
+    assert!(visited(&mut app).mark_key("link", "x"));
+    app.update();
+    assert_eq!((color(&app, x), color(&app, y)), (MAGENTA, BLUE));
+    assert!(app.world().get::<Underline>(x).is_some());
+
+    // Hovered and visited: the hover style is on top.
+    hover(&mut app, &[x]);
+    assert_eq!(color(&app, x), GREEN);
+    hover(&mut app, &[]);
+    assert_eq!(color(&app, x), MAGENTA);
+
+    assert!(visited(&mut app).unmark_key("link", "x"));
+    app.update();
+    assert_eq!(color(&app, x), BLUE);
+    assert!(app.world().get::<Underline>(x).is_none());
+}
+
+#[test]
+fn a_new_text_starts_visited() {
+    let mut app = app(LINK_SHEET);
+    visited(&mut app).mark_key("link", "x");
+    let root = spawn(&mut app, "[link=x]a[/link] [link]b[/link]");
+    let spans = spans(&mut app, root);
+    assert_eq!(
+        (color(&app, spans[0]), color(&app, spans[2])),
+        (MAGENTA, BLUE)
+    );
+    // A tag without a value is marked with an empty value.
+    visited(&mut app).mark_key("link", "");
+    app.update();
+    assert_eq!(color(&app, spans[2]), MAGENTA);
+}
+
+#[test]
+fn clicked_links_can_be_marked_from_the_event() {
+    let mut app = app(LINK_SHEET);
+    app.add_observer(|event: On<TagClicked>, mut visited: ResMut<VisitedTags>| {
+        visited.mark(&event);
+    });
+    let root = spawn(&mut app, "[link=x]a[/link]");
+    let span = spans(&mut app, root)[0];
+    assert_eq!(click(&mut app, span, PointerButton::Primary), [Kind::Click]);
+    app.update();
+    assert!(
+        app.world()
+            .resource::<VisitedTags>()
+            .is_visited_key("link", "x")
+    );
+    assert_eq!(color(&app, span), MAGENTA);
+    let saved: Vec<(String, String)> = app
+        .world()
+        .resource::<VisitedTags>()
+        .iter()
+        .map(|(t, v)| (t.to_owned(), v.to_owned()))
+        .collect();
+    let restored: VisitedTags = saved.into_iter().collect();
+    assert_eq!(&restored, app.world().resource::<VisitedTags>());
+}
