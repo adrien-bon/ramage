@@ -38,19 +38,11 @@ Square brackets, compatible with Yarn Spinner (curly braces belong to Fluent):
 | Escapes | `\[`, `\]`, `\\` | Literal characters |
 | Raw text | `[nomarkup][b][/nomarkup]` | Shown verbatim |
 
-Tags may nest and overlap. Positions count grapheme clusters. As in Yarn Spinner, a
-self-closing tag preceded by whitespace swallows one whitespace character after it
-(`rises [icon=iron/] by` reads "rises 🪙by"); write `[icon=iron trimwhitespace=false/]` or
-`rises[icon=iron/] by` to keep it. Names and bare values only contain letters, digits and
-`_`: quote anything else (`[term="iron-price"]`).
+Tags may nest and overlap. Positions count grapheme clusters. As in Yarn Spinner, a self-closing tag preceded by whitespace swallows one whitespace character after it (`rises [icon=iron/] by` reads "rises 🪙by"); write `[icon=iron trimwhitespace=false/]` or `rises[icon=iron/] by` to keep it. Names and bare values only contain letters, digits and `_`: quote anything else (`[term="iron-price"]`).
 
 ## Declaring tags
 
-The markup only names tags: what each tag does is declared in JSONC assets, read from Bevy's
-asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher`
-feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder
-follows the default layout, for instance
-[`examples/rich-text/assets/`](examples/rich-text/assets).
+The markup only names tags: what each tag does is declared in JSONC assets, read from Bevy's asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher` feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder follows the default layout, for instance [`examples/rich-text/assets/`](examples/rich-text/assets).
 
 | File | Declares | Set with | Needed |
 | --- | --- | --- | --- |
@@ -110,24 +102,16 @@ A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }
 
 About `extends`:
 
-- the path is an asset path, from the root of the asset folder, not from the sheet's own
-  folder;
-- a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no
-  field-by-field merge: redefining `term` with only a color drops its `on_hover`;
-- tags defined only in the base are kept, and the base may itself extend another sheet;
-  a cycle is an error;
-- editing the base sheet reloads the sheets that extend it. The usual use is one base
-  vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
+- the path is an asset path, from the root of the asset folder, not from the sheet's own folder;
+- a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no field-by-field merge: redefining `term` with only a color drops its `on_hover`;
+- tags defined only in the base are kept, and the base may itself extend another sheet; a cycle is an error;
+- editing the base sheet reloads the sheets that extend it. The usual use is one base vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
 
 Unknown fields are rejected, so a typo (`colour`) fails to load instead of being ignored.
 
 ### Editor support
 
-The asset files are JSONC: JSON with `//` and `/* */` comments. Their JSON Schemas, generated
-from the Rust types, give completion of fields and tag kinds, documentation on hover and
-checks while typing (unknown fields, misspelled kinds, malformed colors). They are in
-[`schemas/`](schemas); `ramage schema DIR` writes them for a game's own repository. In VS Code,
-map the files to them in `.vscode/settings.json`, as this repository does:
+The asset files are JSONC: JSON with `//` and `/* */` comments. Their JSON Schemas, generated from the Rust types, give completion of fields and tag kinds, documentation on hover and checks while typing (unknown fields, misspelled kinds, malformed colors). They are in [`schemas/`](schemas); `ramage schema DIR` writes them for a game's own repository. In VS Code, map the files to them in `.vscode/settings.json`, as this repository does:
 
 ```jsonc
 "json.schemas": [
@@ -138,21 +122,13 @@ map the files to them in `.vscode/settings.json`, as this repository does:
 ]
 ```
 
-A `"$schema"` key inside an asset file would be rejected as an unknown field: map the schemas
-in the editor's settings instead.
+A `"$schema"` key inside an asset file would be rejected as an unknown field: map the schemas in the editor's settings instead.
 
-Any editor that reads JSON Schema can use the same files. The color picker on color values
-and the readable messages for malformed values use keywords outside the standard, from the
-JSON language service of VS Code, which other editors also use through
-`vscode-json-languageserver`.
+Any editor that reads JSON Schema can use the same files. The color picker on color values and the readable messages for malformed values use keywords outside the standard, from the JSON language service of VS Code, which other editors also use through `vscode-json-languageserver`.
 
-A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not
-stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of
-the tag still applies.
+A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of the tag still applies.
 
-A sheet can also be written in Rust, for tests or small tools, with
-`RamagePlugin::tag_sheet` (its `extends` is ignored), and `RamagePlugin::no_tags` shows
-texts without any sheet:
+A sheet can also be written in Rust, for tests or small tools, with `RamagePlugin::tag_sheet` (its `extends` is ignored), and `RamagePlugin::no_tags` shows texts without any sheet:
 
 ```rust
 let sheet = TagSheet::default().with(
@@ -164,8 +140,7 @@ app.add_plugins(RamagePlugin::default().tag_sheet(sheet));
 
 ## Texts
 
-A `RichText` component holds the source of a text; ramage composes it into text spans and
-inline images on the same entity:
+A `RichText` component holds the source of a text; ramage composes it into text spans and inline images on the same entity:
 
 | Constructor | Source |
 | --- | --- |
@@ -177,17 +152,11 @@ inline images on the same entity:
 
 `set_arg` changes an argument in place; setting the same source again composes nothing.
 
-`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a
-`{ "Custom": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a
-self-closing `Custom` tag (`[sound=chime/]`, pauses included), it triggers `RevealReachedTag`, to play a sound
-or start an animation at that point of the line; after `skip()`, the tags not reached yet are
-announced in order before `RevealFinished`.
+`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a `{ "Custom": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a self-closing `Custom` tag (`[sound=chime/]`, pauses included), it triggers `RevealReachedTag`, to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before `RevealFinished`.
 
 ## Hover, clicks and tooltips
 
-A `Wrapper` tag, or a `Custom` tag with `on_hover`, `on_click` or `cursor`, makes the text it
-covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when
-tags are nested). ramage then triggers three events on the `RichText` entity:
+A `Wrapper` tag, or a `Custom` tag with `on_hover`, `on_click` or `cursor`, makes the text it covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when tags are nested). ramage then triggers three events on the `RichText` entity:
 
 | Event | When | Own fields |
 | --- | --- | --- |
@@ -204,8 +173,7 @@ They all deref to a `TagInfo`:
 | `spans` | The text spans the tag covers |
 | `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
 
-ramage draws no tooltip itself: observe the events and show your own node, holding a
-`RichText` so that tooltips are rich text too, at `anchor()`:
+ramage draws no tooltip itself: observe the events and show your own node, holding a `RichText` so that tooltips are rich text too, at `anchor()`:
 
 ```rust
 fn show_tooltip(
@@ -234,18 +202,11 @@ fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, Wi
 }
 ```
 
-The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the
-`interactive` and `fluent` examples. To use a tooltip crate instead, declare `Custom` tags
-and register their behaviors in Rust: the `nested-tooltips` example drives
-[`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
+The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the `interactive` and `fluent` examples. To use a tooltip crate instead, declare `Custom` tags and register their behaviors in Rust: the `nested-tooltips` example drives [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
 
 ### Hover and visited styles
 
-A `Wrapper` or `Custom` tag can change its look under the pointer with `hover_style`, and once
-the game has marked it as visited with `visited_style`. Both apply on top of `style`, hover
-last, and a tag nested inside keeps its own style. Only `color`, `underline`, `strikethrough`
-and `background` are used: `font` and `size` would lay the text out again, so validation
-reports them and they are ignored.
+A `Wrapper` or `Custom` tag can change its look under the pointer with `hover_style`, and once the game has marked it as visited with `visited_style`. Both apply on top of `style`, hover last, and a tag nested inside keeps its own style. Only `color`, `underline`, `strikethrough` and `background` are used: `font` and `size` would lay the text out again, so validation reports them and they are ignored.
 
 ```jsonc
 "link": { "Wrapper": {
@@ -257,10 +218,7 @@ reports them and they are ignored.
 } },
 ```
 
-ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the
-`VisitedTags` resource, by tag name and value, and every text showing that tag, now or later,
-gets the `visited_style`. The tag events deref to `TagInfo`, so marking a clicked link takes
-one line:
+ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the `VisitedTags` resource, by tag name and value, and every text showing that tag, now or later, gets the `visited_style`. The tag events deref to `TagInfo`, so marking a clicked link takes one line:
 
 ```rust
 fn links(event: On<TagClicked>, mut visited: ResMut<VisitedTags>) {
@@ -270,8 +228,7 @@ fn links(event: On<TagClicked>, mut visited: ResMut<VisitedTags>) {
 }
 ```
 
-Outside events, use `mark_key("link", "ledger")`, `unmark_key` and `clear`. Save the set with
-`iter()` and restore it with `collect()`.
+Outside events, use `mark_key("link", "ledger")`, `unmark_key` and `clear`. Save the set with `iter()` and restore it with `collect()`.
 
 ## Fluent
 
@@ -290,34 +247,22 @@ App::new()
 commands.spawn(RichText::key("iron-price").arg("pct", 18));
 ```
 
-- Files: path patterns where `{lang}` stands for the language, `locales/{lang}/ui.ftl` by
-  default (`RamageFluentPlugin::default()`); several files per language if needed.
-- Keys are message ids (`iron-price`) or attributes (`iron-price-breakdown.tooltip`);
-  missing messages fall back to the next language of the `Locale`.
+- Files: path patterns where `{lang}` stands for the language, `locales/{lang}/ui.ftl` by default (`RamageFluentPlugin::default()`); several files per language if needed.
+- Keys are message ids (`iron-price`) or attributes (`iron-price-breakdown.tooltip`); missing messages fall back to the next language of the `Locale`.
 - Changing the `Locale` resource loads the new language and composes every text again.
-- Languages match folder names exactly. To start from the player's languages, negotiate
-  among the shipped ones: `Locale::negotiate(["fr-CA"], ["en", "fr"], "en")` gives `fr`,
-  then `en` (`en-GB` would find `en-US`, `fr` would find `fr-FR`).
-  The same matching picks the font set's per-language `overrides` (`ja-JP` uses `ja`) and
-  the Yarn Spinner translation; `best_language` exposes it.
-- Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String
-  arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
+- Languages match folder names exactly. To start from the player's languages, negotiate among the shipped ones: `Locale::negotiate(["fr-CA"], ["en", "fr"], "en")` gives `fr`, then `en` (`en-GB` would find `en-US`, `fr` would find `fr-FR`). The same matching picks the font set's per-language `overrides` (`ja-JP` uses `ja`) and the Yarn Spinner translation; `best_language` exposes it.
+- Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
 
 ```ftl
 iron-price = The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+{ $pct }%[/gold][/b].
 tooltip-iron_price = [b]Iron[/b]: used by smiths and armies.
 ```
 
-Without Fluent, the `strings-jsonc` feature of `ramage-bevy` reads plain string tables,
-`locales/<language>/*.jsonc` (key → string, `{name}` arguments, no plural rules): see the
-`string-tables` example. In both cases, `ramage check` verifies that every translation
-uses the same `[term=…]` and icon tags and the same variables as the others.
+Without Fluent, the `strings-jsonc` feature of `ramage-bevy` reads plain string tables, `locales/<language>/*.jsonc` (key → string, `{name}` arguments, no plural rules): see the `string-tables` example. In both cases, `ramage check` verifies that every translation uses the same `[term=…]` and icon tags and the same variables as the others.
 
 ## Yarn Spinner
 
-[`ramage-yarn`](crates/ramage-yarn) is a dialogue view for
-[`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner): Yarn Spinner runs and
-translates the dialogue, ramage displays it.
+[`ramage-yarn`](crates/ramage-yarn) is a dialogue view for [`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner). Yarn Spinner runs and translates the dialogue, ramage displays it.
 
 ```rust
 App::new().add_plugins((
@@ -328,27 +273,15 @@ App::new().add_plugins((
 ));
 ```
 
-- Write the dialogue in `.yarn` files with the same tags as the interface: lines use the
-  same tag sheet, fonts and icons, and trigger the same tag events, so one tooltip observer
-  covers both.
-- Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin`
-  with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line
-  on.
-- The view shows the speaker's name in its own box and reveals each line progressively;
-  declare `"pause": { "Custom": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter`
-  or a click shows the whole line, then continues; options are clickable, or chosen with
-  the number keys.
+- Write the dialogue in `.yarn` files with the same tags as the interface: lines use the same tag sheet, fonts and icons, and trigger the same tag events, so one tooltip observer covers both.
+- Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin` with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line on.
+- The view shows the speaker's name in its own box and reveals each line progressively; declare `"pause": { "Custom": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter` or a click shows the whole line, then continues; options are clickable, or chosen with the number keys.
 
-See the `yarn` and `fluent-yarn` examples. `ramage check` also checks the string tables
-under `dialogue/`.
+See the `yarn` and `fluent-yarn` examples. `ramage check` also checks the string tables under `dialogue/`.
 
 ## Examples
 
-Each example is a standalone binary in [`examples/`](examples), run with
-`cargo run -p <name>`, presented in [`examples/README.md`](examples/README.md). Each one
-reads its own `assets/` folder, with only what it uses: edit them while an example runs. The
-fonts and icon images, which several of them use, live once in
-[`examples/shared/`](examples/shared), read through a `shared://` asset source.
+Each example is a standalone binary in [`examples/`](examples), run with `cargo run -p <name>`, presented in [`examples/README.md`](examples/README.md). Each one reads its own `assets/` folder, with only what it uses: edit them while an example runs. The fonts and icon images, which several of them use, live once in [`examples/shared/`](examples/shared), read through a `shared://` asset source.
 
 | Example | Shows |
 | --- | --- |
@@ -370,12 +303,7 @@ cargo run -p ramage-cli -- check assets
 cargo run -p ramage-cli -- check examples/rich-text/assets --source shared=examples/shared
 ```
 
-Checks the tag sheet, fonts and icons, every Fluent message and every Yarn Spinner string
-table: tags exist and are closed, icons exist, translations use the same `[term=…]` and
-icon tags and the same variables. The expected layout is described in
-[Declaring tags](#declaring-tags), and followed by every example's `assets/` folder.
-`--source NAME=DIR` resolves the paths of an asset source registered in Bevy with
-`register_asset_source`; `just check-assets` checks every example.
+Checks the tag sheet, fonts and icons, every Fluent message and every Yarn Spinner string table: tags exist and are closed, icons exist, translations use the same `[term=…]` and icon tags and the same variables. The expected layout is described in [Declaring tags](#declaring-tags), and followed by every example's `assets/` folder. `--source NAME=DIR` resolves the paths of an asset source registered in Bevy with `register_asset_source`; `just check-assets` checks every example.
 
 ## Development
 
@@ -397,6 +325,4 @@ Contributors are welcome to use LLM tools as well, but they must fully understan
 
 ## License
 
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
-The example fonts in `examples/shared/fonts` are DejaVu fonts, under their own
-[license](examples/shared/fonts/LICENSE-DejaVu.txt).
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The example fonts in `examples/shared/fonts` are DejaVu fonts, under their own [license](examples/shared/fonts/LICENSE-DejaVu.txt).
