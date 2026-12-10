@@ -24,8 +24,27 @@ the workspace share the same version.
 - Every validation `Issue` has an `IssueKind`, with a stable code (`unknown-tag`,
   `invalid-color`...) shown by `Display` and by `ramage check`.
 
+- `RichText::arg` and `RichText::set_arg` are replaced by `RichText::literal_with` and
+  `RichText::key_with`, which take `Args`, and `RichText::args_mut`, `None` for plain and
+  attributed texts. `RichText` converts from `RichTextSource`.
+- `ArgValue` keeps integers exact (`ArgValue::Integer(i64)`) and has `ArgValue::Bool`; it
+  converts from every integer type, `bool`, `char`, `&String` and `Cow<str>`.
+- `TagHovered::pointer` is a `Vec2`, like `TagClicked::pointer`. `RevealReachedTag` carries
+  `tag`, `value`, `properties` and `position`, named like the fields of `TagInfo`. `TagInfo`
+  and the tag and reveal events are no longer `#[non_exhaustive]`: tests can build them.
+- The asset loaders claim the compound extensions `tags.jsonc`, `fonts.jsonc`, `icons.jsonc`
+  and `strings.jsonc` only. ramage's own loads are typed and accept any file name.
+- The prelude no longer re-exports `bsn`; it adds `Args`, `ArgValue`, `RamageAssets`,
+  `RichTextSource`, `TagInfo`, `TagSheet`, `TagDef`, `SpanTag`, `TextStyle` and `HexColor`.
+
 ### Added
 
+- `ramage_core::source_location` gives the line, column and byte offset of a parser source
+  position.
+- `App::register_tag_bundle`: a tag behavior that inserts a bundle, next to the `bsn!` form
+  of `register_tag_behavior`.
+- A `behavior` named in the tag sheet but not registered in Rust is reported when the sheet
+  loads.
 - Cargo workspace with six crates: `ramage-core`, `ramage-bevy`, `ramage-fluent`,
   `ramage-yarn`, `ramage-cli` and `ramage-compat-tests`.
 - `ramage-core`, with no Bevy dependency:

@@ -7,11 +7,11 @@ use bevy::{
         backend::HitData,
         events::{Pointer, PointerClick},
         hover::HoverMap,
-        pointer::{Location, PointerButton, PointerId},
+        pointer::{Location, PointerButton, PointerId, PointerLocation, PointerMap},
     },
     platform::collections::HashMap,
     prelude::*,
-    scene::ScenePlugin,
+    scene::{ScenePlugin, bsn},
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
@@ -79,6 +79,18 @@ fn app(sheet: &str) -> App {
         let entry = (Kind::Click, event.name.clone(), event.value.clone());
         received.0.push(entry);
     });
+    // The mouse, with a position: picking only hovers what is under a located pointer.
+    app.init_resource::<PointerMap>();
+    app.world_mut().spawn((
+        PointerId::Mouse,
+        PointerLocation::new(Location {
+            target: NormalizedRenderTarget::None {
+                width: 100,
+                height: 100,
+            },
+            position: Vec2::new(10.0, 20.0),
+        }),
+    ));
     let sheet: TagSheet = from_jsonc(sheet).expect("valid sheet");
     let handle = app
         .world_mut()
@@ -507,11 +519,10 @@ fn literal_arguments_are_escaped() {
     let mut app = app(SHEET);
     let root = app
         .world_mut()
-        .spawn(
-            RichText::literal("Hi [b]{name}[/b] {gold} {missing}")
-                .arg("name", "[u]Mallory[/u]")
-                .arg("gold", 42),
-        )
+        .spawn(RichText::literal_with(
+            "Hi [b]{name}[/b] {gold} {missing}",
+            Args::new().with("name", "[u]Mallory[/u]").with("gold", 42),
+        ))
         .id();
     app.update();
     assert_eq!(

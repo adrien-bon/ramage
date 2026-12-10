@@ -12,7 +12,7 @@ use bevy::{
     text::{ComputedTextBlock, PositionedGlyph, RunGeometry, TextLayoutInfo},
 };
 
-use ramage_core::Attribute;
+use ramage_core::Properties;
 
 use crate::rich_text::RichTextState;
 
@@ -92,19 +92,26 @@ impl Reveal {
 /// # use bevy::prelude::*;
 /// # use ramage_bevy::prelude::*;
 /// fn sounds(event: On<RevealReachedTag>) {
-///     if event.attribute.name == "sound" {
-///         info!("play {:?}", event.attribute.value());
+///     if event.tag == "sound" {
+///         info!("play {:?}", event.value);
 ///     }
 /// }
 /// # App::new().add_observer(sounds);
 /// ```
-#[derive(EntityEvent, Debug, Clone)]
-#[non_exhaustive]
+///
+/// Its fields are named like those of [`TagInfo`](crate::TagInfo).
+#[derive(EntityEvent, Debug, Clone, PartialEq)]
 pub struct RevealReachedTag {
     /// The text entity.
     pub entity: Entity,
-    /// The tag: name, position and properties.
-    pub attribute: Attribute,
+    /// The tag: `sound` for `[sound=bell/]`.
+    pub tag: String,
+    /// The tag's main value, as text: `bell` for `[sound=bell/]`.
+    pub value: Option<String>,
+    /// All properties of the tag, main value included.
+    pub properties: Properties,
+    /// Grapheme position of the tag in the text.
+    pub position: usize,
 }
 
 /// Emitted on a [`Reveal`] entity when the whole text is shown.
@@ -178,7 +185,10 @@ pub(crate) fn advance(
             if let Some(attribute) = state.points.get(point) {
                 commands.trigger(RevealReachedTag {
                     entity,
-                    attribute: attribute.clone(),
+                    tag: attribute.name.clone(),
+                    value: attribute.value().map(ToString::to_string),
+                    properties: attribute.properties.clone(),
+                    position: attribute.position,
                 });
             }
         }

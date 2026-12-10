@@ -15,7 +15,7 @@
 //!     ))
 //!     .insert_resource(Locale::new("fr").with_fallback("en"))
 //!     .add_systems(Startup, |mut commands: Commands| {
-//!         commands.spawn(RichText::key("iron-price").arg("pct", 18));
+//!         commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
 //!     });
 //! ```
 //!
@@ -165,7 +165,13 @@ fn fluent_args(args: &Args) -> FluentArgs<'_> {
     for (name, value) in args.iter() {
         let value = match value {
             ArgValue::String(s) => FluentValue::from(s.as_str()),
+            // Fluent numbers are `f64`: an integer they cannot hold exactly goes as text.
+            ArgValue::Integer(i) if i.unsigned_abs() <= 1 << f64::MANTISSA_DIGITS => {
+                FluentValue::from(*i)
+            }
+            ArgValue::Integer(i) => FluentValue::from(i.to_string()),
             ArgValue::Number(n) => FluentValue::from(*n),
+            ArgValue::Bool(b) => FluentValue::from(if *b { "true" } else { "false" }),
         };
         fluent.set(name, value);
     }
@@ -288,6 +294,28 @@ mod tests {
         );
         assert_eq!(fr.resolve("missing", &args), None);
         assert_eq!(fr.language(), "fr");
+    }
+
+    #[test]
+    fn integers_and_booleans_reach_fluent() {
+        let en = resolver(&[(
+            "en",
+            "big = { $n }\ndoor = { $open ->\n    [true] Open\n   *[false] Closed\n}\n",
+        )]);
+        let big = (1u64 << 53) + 1;
+        assert_eq!(
+            en.resolve("big", &Args::new().with("n", big)).unwrap(),
+            big.to_string()
+        );
+        assert_eq!(
+            en.resolve("door", &Args::new().with("open", true)).unwrap(),
+            "Open"
+        );
+        assert_eq!(
+            en.resolve("door", &Args::new().with("open", false))
+                .unwrap(),
+            "Closed"
+        );
     }
 
     #[test]

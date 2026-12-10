@@ -21,6 +21,7 @@ pub struct Attribute {
     /// Properties, including the main value of `[name=value]` stored under `name`.
     pub properties: Properties,
     /// Index, in characters (`char`) of the NFC-normalized source, of the opening `[`.
+    /// [`source_location`](crate::source_location) gives its line and column.
     pub source_position: usize,
     /// Index, in characters (`char`) of the NFC-normalized source, of the `[` of the tag that
     /// closed the range (`[/term]` or `[/]`). `None` for a self-closing tag, and for attributes

@@ -206,8 +206,10 @@ fn links(
     if event.name == "link_click" {
         visited.mark(&event);
         let target = event.value.as_deref().unwrap_or("?");
-        **status = RichText::literal("[small]You clicked the link to [b]{target}[/b].[/small]")
-            .arg("target", target);
+        **status = RichText::literal_with(
+            "[small]You clicked the link to [b]{target}[/b].[/small]",
+            Args::new().with("target", target),
+        );
     }
 }
 

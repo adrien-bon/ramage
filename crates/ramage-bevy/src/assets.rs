@@ -1,4 +1,18 @@
 //! Bevy assets for the JSONC formats of `ramage_core::assets`, and their loaders.
+//!
+//! | Asset | Loader | Extension |
+//! |---|---|---|
+//! | [`TagSheetAsset`] | [`TagSheetLoader`] | `tags.jsonc` |
+//! | [`FontSetAsset`] | [`FontSetLoader`] | `fonts.jsonc` |
+//! | [`IconSetAsset`] | [`IconSetLoader`] | `icons.jsonc` |
+//! | `StringTableAsset` (feature `strings-jsonc`) | `StringTableLoader` | `strings.jsonc` |
+//!
+//! ramage loads its assets by type (`server.load::<TagSheetAsset>(…)`, `extends` included):
+//! Bevy then picks the loader from the type, so any file name works, `ui/tags.jsonc` as well
+//! as `ui/theme.jsonc`. The extensions only matter to loads that do not name a type
+//! (`load_untyped`, `load_folder`): name the files `*.tags.jsonc`, `*.fonts.jsonc`,
+//! `*.icons.jsonc` and `*.strings.jsonc` for those. No loader claims `.jsonc` alone, so ramage
+//! does not compete with another crate's `.jsonc` loader.
 
 use bevy::{asset::AssetLoader, platform::collections::HashMap, prelude::*};
 use ramage_core::assets::{self as data, from_jsonc};
@@ -132,7 +146,7 @@ impl AssetLoader for TagSheetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["jsonc"]
+        &["tags.jsonc"]
     }
 }
 
@@ -178,7 +192,7 @@ impl AssetLoader for FontSetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["jsonc"]
+        &["fonts.jsonc"]
     }
 }
 
@@ -227,7 +241,7 @@ impl AssetLoader for IconSetLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["jsonc"]
+        &["icons.jsonc"]
     }
 }
 

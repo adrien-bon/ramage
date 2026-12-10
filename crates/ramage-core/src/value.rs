@@ -10,7 +10,8 @@ pub type Properties = BTreeMap<String, Value>;
 ///
 /// Same types as Yarn Spinner's `MarkupValue`: `3` is an integer, `2.5` a float, `true` and
 /// `false` booleans, anything else (bare word or quoted) a string. There are no negative
-/// numbers: `-3` is not a valid value.
+/// numbers, as in Yarn Spinner: `[shake amp=-3]` is a syntax error. Quote the value
+/// (`amp="-3"`, a string) and convert it where it is used.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Value {

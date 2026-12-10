@@ -11,6 +11,8 @@
 //! - [`escape`] protects untrusted values (player names, ...) before they are inserted in a
 //!   string that will be parsed.
 //! - [`TextResolver`] is the single point of contact with localization crates.
+//! - [`source_location`] turns a tag's position, as the parser gives it, into a line and a
+//!   column.
 //! - With the `assets` feature: the JSONC asset formats ([`assets`]), their validation
 //!   ([`validate`]), and simple string tables with their resolver ([`strings`]), for
 //!   applications that do not use Fluent.
@@ -26,6 +28,7 @@ mod escape;
 mod interpolate;
 mod marked;
 mod parse;
+mod position;
 mod resolver;
 mod segments;
 mod value;
@@ -44,6 +47,7 @@ pub use parse::{
     CONTENTS_PROPERTY, NOMARKUP_TAG, ParseError, ParseErrorKind, TRIM_WHITESPACE_PROPERTY, Warning,
     parse, parse_lenient, parse_with_warnings,
 };
+pub use position::{SourcePosition, source_location};
 pub use resolver::{ArgValue, Args, NullResolver, TextResolver};
 pub use segments::Segment;
 pub use value::{Properties, Value};

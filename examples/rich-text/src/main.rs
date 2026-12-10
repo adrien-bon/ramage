@@ -1,5 +1,5 @@
 //! Rich text written in the code (`RichText::literal`), no localization: styles, fonts,
-//! sizes, colors, decorations, inline icons, escaping of untrusted values and custom tags.
+//! sizes, colors, decorations, inline icons, escaping of untrusted values and tag behaviors.
 //!
 //! ```sh
 //! cargo run -p rich-text
@@ -13,6 +13,7 @@ use bevy::{
     asset::{AssetPlugin, io::AssetSourceBuilder},
     ecs::change_detection::Tick,
     prelude::*,
+    scene::bsn,
     text::{ComputedTextBlock, PositionedGlyph, TextLayoutInfo},
     ui::UiSystems,
 };
@@ -41,11 +42,11 @@ fn main() {
                 .icons("ui/icons.jsonc"),
         ))
         // Tag behaviors: `"pulse": { "span": { "behavior": "pulse" } }` in the tag sheet, Rust
-        // behavior here.
-        .register_tag_behavior("pulse", |args| {
-            let speed = args.num("speed", 3.0);
-            Box::new(bsn! { Pulse { speed: {speed} } })
+        // behavior here. The simplest form inserts a bundle on the spans of the tag...
+        .register_tag_bundle("pulse", |args| Pulse {
+            speed: args.num("speed", 3.0),
         })
+        // ...the reference form applies a scene patch written with `bsn!`.
         .register_tag_behavior("shake", |args| {
             let amplitude = args.num("amp", 1.5);
             Box::new(bsn! { Shake { amplitude: {amplitude} } })

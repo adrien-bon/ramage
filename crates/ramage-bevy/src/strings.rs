@@ -33,7 +33,7 @@ impl AssetLoader for StringTableLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["jsonc"]
+        &["strings.jsonc"]
     }
 }
 

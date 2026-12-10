@@ -7,8 +7,12 @@ use crate::escape;
 pub enum ArgValue {
     /// A string, escaped by [`Args::escaped`] before insertion.
     String(String),
+    /// An integer, kept exact (plural rules apply).
+    Integer(i64),
     /// A number, formatted by the localization engine (plural rules apply).
     Number(f64),
+    /// `true` or `false`, inserted as text (Fluent selectors match `[true]` and `[false]`).
+    Bool(bool),
 }
 
 impl std::fmt::Display for ArgValue {
@@ -16,22 +20,63 @@ impl std::fmt::Display for ArgValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ArgValue::String(s) => f.write_str(s),
+            ArgValue::Integer(i) => write!(f, "{i}"),
             ArgValue::Number(n) if n.fract() == 0.0 && n.abs() < 1e15 => write!(f, "{}", *n as i64),
             ArgValue::Number(n) => write!(f, "{n}"),
+            ArgValue::Bool(b) => write!(f, "{b}"),
         }
     }
 }
 
-macro_rules! number_from {
+macro_rules! integer_from {
     ($($t:ty),*) => {$(
         impl From<$t> for ArgValue {
             fn from(value: $t) -> Self {
-                ArgValue::Number(value as f64)
+                ArgValue::Integer(value.into())
             }
         }
     )*};
 }
-number_from!(i8, i16, i32, i64, u8, u16, u32, u64, usize, isize, f32, f64);
+integer_from!(i8, i16, i32, i64, u8, u16, u32);
+
+macro_rules! wide_integer_from {
+    ($($t:ty),*) => {$(
+        impl From<$t> for ArgValue {
+            /// Exact up to `i64::MAX`, a [`ArgValue::Number`] beyond.
+            fn from(value: $t) -> Self {
+                match i64::try_from(value) {
+                    Ok(value) => ArgValue::Integer(value),
+                    Err(_) => ArgValue::Number(value as f64),
+                }
+            }
+        }
+    )*};
+}
+wide_integer_from!(u64, usize, isize, i128, u128);
+
+impl From<f32> for ArgValue {
+    fn from(value: f32) -> Self {
+        ArgValue::Number(value.into())
+    }
+}
+
+impl From<f64> for ArgValue {
+    fn from(value: f64) -> Self {
+        ArgValue::Number(value)
+    }
+}
+
+impl From<bool> for ArgValue {
+    fn from(value: bool) -> Self {
+        ArgValue::Bool(value)
+    }
+}
+
+impl From<char> for ArgValue {
+    fn from(value: char) -> Self {
+        ArgValue::String(value.into())
+    }
+}
 
 impl From<String> for ArgValue {
     fn from(value: String) -> Self {
@@ -39,9 +84,21 @@ impl From<String> for ArgValue {
     }
 }
 
+impl From<&String> for ArgValue {
+    fn from(value: &String) -> Self {
+        ArgValue::String(value.clone())
+    }
+}
+
 impl From<&str> for ArgValue {
     fn from(value: &str) -> Self {
         ArgValue::String(value.to_owned())
+    }
+}
+
+impl From<Cow<'_, str>> for ArgValue {
+    fn from(value: Cow<'_, str>) -> Self {
+        ArgValue::String(value.into_owned())
     }
 }
 
@@ -98,7 +155,7 @@ impl Args {
                             Cow::Borrowed(_) => value.clone(),
                             Cow::Owned(s) => ArgValue::String(s),
                         },
-                        ArgValue::Number(_) => value.clone(),
+                        _ => value.clone(),
                     };
                     (name.clone(), value)
                 })
@@ -130,5 +187,31 @@ pub struct NullResolver;
 impl TextResolver for NullResolver {
     fn resolve(&self, _key: &str, _args: &Args) -> Option<String> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn conversions_keep_integers_exact() {
+        assert_eq!(ArgValue::from(42u8), ArgValue::Integer(42));
+        assert_eq!(ArgValue::from(-3i32), ArgValue::Integer(-3));
+        let big = (1u64 << 53) + 1;
+        assert_eq!(ArgValue::from(big).to_string(), big.to_string());
+        assert_eq!(ArgValue::from(u64::MAX), ArgValue::Number(u64::MAX as f64));
+        assert_eq!(ArgValue::from(2.5f32).to_string(), "2.5");
+        assert_eq!(ArgValue::from(18.0).to_string(), "18");
+        assert_eq!(ArgValue::from(true).to_string(), "true");
+        assert_eq!(ArgValue::from('x'), ArgValue::String("x".into()));
+        assert_eq!(
+            ArgValue::from(Cow::Borrowed("a")),
+            ArgValue::String("a".into())
+        );
+        assert_eq!(
+            ArgValue::from(&String::from("a")),
+            ArgValue::String("a".into())
+        );
     }
 }

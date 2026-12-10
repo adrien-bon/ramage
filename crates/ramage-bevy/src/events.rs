@@ -18,8 +18,10 @@ use crate::{
 };
 
 /// What a tag event says about the tag. The events deref to it: `event.name`, `event.value`.
-#[derive(Debug, Clone)]
-#[non_exhaustive]
+///
+/// Plain data: build one in a test to trigger an event or call
+/// [`VisitedTags::mark`](crate::VisitedTags::mark).
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TagInfo {
     /// The name given by the tag sheet: `{ "emit": "show_tooltip" }` gives `show_tooltip`.
     pub name: String,
@@ -77,7 +79,7 @@ macro_rules! deref_to_info {
     )*};
 }
 
-/// A pointer entered the text of a tag with `on_hover`. Triggered on the
+/// A pointer entered the text of a tag with `onHover`. Triggered on the
 /// [`RichText`](crate::RichText) entity: observe it there, or globally.
 ///
 /// ```no_run
@@ -97,21 +99,19 @@ macro_rules! deref_to_info {
 /// # App::new().add_observer(show_tooltip).add_observer(hide_tooltip);
 /// ```
 #[derive(EntityEvent, Debug, Clone)]
-#[non_exhaustive]
 pub struct TagHovered {
     /// The [`RichText`](crate::RichText) entity.
     pub entity: Entity,
     /// The tag.
     pub info: TagInfo,
     /// Pointer position, in logical window coordinates.
-    pub pointer: Option<Vec2>,
+    pub pointer: Vec2,
 }
 
-/// No pointer is over the text of a tag with `on_hover` anymore, or the tag is gone (new
-/// text, [`RichText`](crate::RichText) removed, entity despawned). Carries the `on_hover`
+/// No pointer is over the text of a tag with `onHover` anymore, or the tag is gone (new
+/// text, [`RichText`](crate::RichText) removed, entity despawned). Carries the `onHover`
 /// name, like [`TagHovered`].
 #[derive(EntityEvent, Debug, Clone)]
-#[non_exhaustive]
 pub struct TagUnhovered {
     /// The [`RichText`](crate::RichText) entity.
     pub entity: Entity,
@@ -119,10 +119,14 @@ pub struct TagUnhovered {
     pub info: TagInfo,
 }
 
-/// The text of a tag with `on_click` was clicked with the primary button. The other buttons
+/// The text of a tag with `onClick` was clicked with the primary button. The other buttons
 /// are left to the game (a middle click that locks a tooltip, a context menu...).
+///
+/// Nested interactive tags each get their click: `[link=a]see [link=b]this[/link][/link]`
+/// clicked on `this` triggers one `TagClicked` for `a`, then one for `b` (in the order of
+/// their opening tags, outermost first). Nothing stops the others: an observer that only
+/// wants the innermost tag keeps the last event of the frame.
 #[derive(EntityEvent, Debug, Clone)]
-#[non_exhaustive]
 pub struct TagClicked {
     /// The [`RichText`](crate::RichText) entity.
     pub entity: Entity,
@@ -218,7 +222,8 @@ pub(crate) fn track_hover(
         }
         for &zone in entered {
             let zone = &state.zones[zone];
-            if let Some(name) = &zone.on_hover {
+            // Picking needs the pointer's position: it is known for any hovered zone.
+            if let (Some(name), Some(pointer)) = (&zone.on_hover, pointer) {
                 commands.trigger(TagHovered {
                     entity: root,
                     info: TagInfo::new(name, zone, &parents, &blocks),

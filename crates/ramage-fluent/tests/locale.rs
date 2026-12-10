@@ -54,15 +54,14 @@ fn switching_language_rebuilds_texts() {
     let mut app = app();
     let stock = app
         .world_mut()
-        .spawn(RichText::key("stock").arg("count", 1))
+        .spawn(RichText::key_with("stock", Args::new().with("count", 1)))
         .id();
     let greeting = app
         .world_mut()
-        .spawn(
-            RichText::key("greeting")
-                .arg("name", "[b]Mallory[/b]")
-                .arg("gold", 42),
-        )
+        .spawn(RichText::key_with(
+            "greeting",
+            Args::new().with("name", "[b]Mallory[/b]").with("gold", 42),
+        ))
         .id();
     let tooltip = app
         .world_mut()
@@ -90,7 +89,9 @@ fn switching_language_rebuilds_texts() {
     app.world_mut()
         .get_mut::<RichText>(stock)
         .unwrap()
-        .set_arg("count", 5);
+        .args_mut()
+        .unwrap()
+        .set("count", 5);
     app.update();
     assert_eq!(shown(&mut app, stock).0, "5 crates of wheat left.");
 
@@ -112,7 +113,9 @@ fn switching_language_rebuilds_texts() {
     app.world_mut()
         .get_mut::<RichText>(stock)
         .unwrap()
-        .set_arg("count", 0);
+        .args_mut()
+        .unwrap()
+        .set("count", 0);
     app.update();
     assert_eq!(shown(&mut app, stock).0, "Il reste une caisse de blé.");
 
@@ -127,7 +130,7 @@ fn missing_keys_show_the_key() {
     let mut app = app();
     let known = app
         .world_mut()
-        .spawn(RichText::key("stock").arg("count", 2))
+        .spawn(RichText::key_with("stock", Args::new().with("count", 2)))
         .id();
     let missing = app.world_mut().spawn(RichText::key("no-such-key")).id();
     run_until(&mut app, |app| !shown(app, known).0.is_empty());
@@ -141,7 +144,7 @@ fn a_negotiated_locale_loads_the_matching_folder() {
     app.insert_resource(Locale::negotiate(["fr-CA"], ["en", "fr"], "en"));
     let stock = app
         .world_mut()
-        .spawn(RichText::key("stock").arg("count", 0))
+        .spawn(RichText::key_with("stock", Args::new().with("count", 0)))
         .id();
     run_until(&mut app, |app| !shown(app, stock).0.is_empty());
     // French text, French plural rules (0 is singular).

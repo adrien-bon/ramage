@@ -1,0 +1,7 @@
+// A sheet named with the compound extension, so that untyped loads find its loader.
+{
+  "extends": "ui/tags.jsonc",
+  "tags": {
+    "gold": { "style": { "color": "#ffd700" } }
+  }
+}

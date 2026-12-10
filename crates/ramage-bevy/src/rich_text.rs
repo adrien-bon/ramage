@@ -2,11 +2,10 @@
 
 use bevy::{
     prelude::*,
-    scene::EntityCommandsSceneExt,
     text::{FontSource, RemSize},
 };
 use ramage_core::{
-    ArgValue, Args, Attribute, MarkedText, Segment,
+    Args, Attribute, MarkedText, Segment,
     assets::{self as data, Cursor, FontRef, FontVariant, HexColor, Size, TagDef, TagSheet},
 };
 
@@ -25,9 +24,10 @@ use crate::{
 ///
 /// The entity's own [`TextFont`] and [`TextColor`] are the base style; tags apply on top.
 ///
-/// The text is either written in the code ([`RichText::literal`], or [`RichText::plain`] for
-/// text without markup), looked up by key in the active language ([`RichText::key`], through
-/// the [`Resolver`]), or already parsed ([`RichText::attributed`]).
+/// The text is either written in the code ([`RichText::literal`] and
+/// [`RichText::literal_with`], or [`RichText::plain`] for text without markup), looked up by
+/// key in the active language ([`RichText::key`] and [`RichText::key_with`], through the
+/// [`Resolver`]), or already parsed ([`RichText::attributed`]).
 ///
 /// ```no_run
 /// # use bevy::prelude::*;
@@ -70,21 +70,26 @@ pub enum RichTextSource {
 }
 
 impl RichText {
-    /// A string with markup. With arguments ([`RichText::arg`]), its `{name}` placeholders
-    /// are replaced by their values, escaped so that they cannot inject tags:
-    ///
-    /// ```
-    /// # use ramage_bevy::RichText;
-    /// let player = "[b]Mallory[/b]";
-    /// let text = RichText::literal("Welcome, [b]{name}[/b]!").arg("name", player);
-    /// ```
-    ///
-    /// Without arguments, braces are left as written.
+    /// A string with markup, shown as written: braces are text.
     pub fn literal(text: impl Into<String>) -> Self {
+        Self::literal_with(text, Args::new())
+    }
+
+    /// A string with markup and `{name}` placeholders, replaced by the arguments. String values
+    /// are escaped, so that they cannot inject tags:
+    ///
+    /// ```
+    /// # use ramage_bevy::{Args, RichText};
+    /// let player = "[b]Mallory[/b]";
+    /// let text = RichText::literal_with("Welcome, [b]{name}[/b]!", Args::new().with("name", player));
+    /// ```
+    ///
+    /// Placeholders without an argument are left as written.
+    pub fn literal_with(text: impl Into<String>, args: Args) -> Self {
         Self {
             source: RichTextSource::Literal {
                 text: text.into(),
-                args: Args::new(),
+                args,
             },
         }
     }
@@ -97,37 +102,24 @@ impl RichText {
         }
     }
 
-    /// A localized string, looked up by key in the active language. Add arguments with
-    /// [`RichText::arg`]:
+    /// A localized string without arguments, looked up by key in the active language.
+    pub fn key(key: impl Into<String>) -> Self {
+        Self::key_with(key, Args::new())
+    }
+
+    /// A localized string with arguments, looked up by key in the active language. String
+    /// values are escaped before they reach the localization engine:
     ///
     /// ```
-    /// # use ramage_bevy::RichText;
-    /// let text = RichText::key("greeting").arg("name", "Ada").arg("gold", 42);
+    /// # use ramage_bevy::{Args, RichText};
+    /// let text = RichText::key_with("greeting", Args::new().with("name", "Ada").with("gold", 42));
     /// ```
-    pub fn key(key: impl Into<String>) -> Self {
+    pub fn key_with(key: impl Into<String>, args: Args) -> Self {
         Self {
             source: RichTextSource::Key {
                 key: key.into(),
-                args: Args::new(),
+                args,
             },
-        }
-    }
-
-    /// Adds (or replaces) an argument of a [`RichText::literal`] or [`RichText::key`] text.
-    /// Ignored, with a warning, on other texts.
-    pub fn arg(mut self, name: impl Into<String>, value: impl Into<ArgValue>) -> Self {
-        self.set_arg(name, value);
-        self
-    }
-
-    /// Sets an argument of a [`RichText::literal`] or [`RichText::key`] text, in place: the
-    /// text is composed again if the value changed.
-    pub fn set_arg(&mut self, name: impl Into<String>, value: impl Into<ArgValue>) {
-        match &mut self.source {
-            RichTextSource::Literal { args, .. } | RichTextSource::Key { args, .. } => {
-                args.set(name, value)
-            }
-            _ => warn!("ramage-bevy: arguments only apply to literal and key texts"),
         }
     }
 
@@ -141,6 +133,30 @@ impl RichText {
     /// The source of the text.
     pub fn source(&self) -> &RichTextSource {
         &self.source
+    }
+
+    /// The arguments of a literal or key text, to change them in place; `None` for plain and
+    /// attributed texts. The text is composed again only if a value actually changed:
+    ///
+    /// ```
+    /// # use ramage_bevy::{Args, RichText};
+    /// let mut text = RichText::key_with("stock", Args::new().with("count", 3));
+    /// if let Some(args) = text.args_mut() {
+    ///     args.set("count", 2);
+    /// }
+    /// assert!(RichText::plain("x").args_mut().is_none());
+    /// ```
+    pub fn args_mut(&mut self) -> Option<&mut Args> {
+        match &mut self.source {
+            RichTextSource::Literal { args, .. } | RichTextSource::Key { args, .. } => Some(args),
+            _ => None,
+        }
+    }
+}
+
+impl From<RichTextSource> for RichText {
+    fn from(source: RichTextSource) -> Self {
+        Self { source }
     }
 }
 
@@ -942,13 +958,11 @@ fn apply_behavior(
     name: &str,
     attribute: &Attribute,
 ) {
-    match behaviors.and_then(|b| b.build(name, &TagArgs::new(attribute))) {
-        Some(scene) => {
-            span.apply_scene(scene);
-        }
-        None => warn_once(&format!(
+    let applied = behaviors.is_some_and(|b| b.apply(name, &TagArgs::new(attribute), span));
+    if !applied {
+        warn_once(&format!(
             "ramage-bevy: no behavior registered under \"{name}\" (register_tag_behavior)"
-        )),
+        ));
     }
 }
 

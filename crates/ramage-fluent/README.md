@@ -16,7 +16,7 @@ App::new()
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"));
 
-commands.spawn(RichText::key("iron-price").arg("pct", 18));
+commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
 ```
 
 Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String

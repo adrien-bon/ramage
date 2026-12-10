@@ -70,22 +70,31 @@ fn setup(mut commands: Commands) {
         .with_children(|parent| {
             // `{ $name }` is a player's name: escaped, its brackets are shown as written.
             parent.spawn((
-                RichText::key("greeting")
-                    .arg("name", "[b]Mallory[/b]")
-                    .arg("gold", 42),
+                RichText::key_with(
+                    "greeting",
+                    Args::new().with("name", "[b]Mallory[/b]").with("gold", 42),
+                ),
                 font(),
             ));
-            parent.spawn((RichText::key("iron-price").arg("pct", 18), font()));
             parent.spawn((
-                RichText::key("iron-price-breakdown")
-                    .arg("military", 12)
-                    .arg("roads", 6),
+                RichText::key_with("iron-price", Args::new().with("pct", 18)),
+                font(),
+            ));
+            parent.spawn((
+                RichText::key_with(
+                    "iron-price-breakdown",
+                    Args::new().with("military", 12).with("roads", 6),
+                ),
                 font(),
             ));
             // A message attribute: `iron-price-breakdown.tooltip`.
             parent.spawn((RichText::key("iron-price-breakdown.tooltip"), font()));
             // Plural rules: `[one]` / `[other]` in the `.ftl` (in French, 0 is singular).
-            parent.spawn((Stock(1), RichText::key("stock").arg("count", 1), font()));
+            parent.spawn((
+                Stock(1),
+                RichText::key_with("stock", Args::new().with("count", 1)),
+                font(),
+            ));
             parent.spawn((
                 RichText::literal(
                     "[small][b]L[/b]: language   [b]↑[/b] [b]↓[/b]: crates   hover the \
@@ -136,7 +145,9 @@ fn change_stock(keys: Res<ButtonInput<KeyCode>>, mut stock: Single<(&mut Stock, 
         return;
     };
     count.0 = next;
-    text.set_arg("count", next);
+    if let Some(args) = text.args_mut() {
+        args.set("count", next);
+    }
 }
 
 /// The tooltip of a term is the Fluent message `tooltip-<term>`: localized, with markup.

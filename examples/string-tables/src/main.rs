@@ -59,10 +59,13 @@ fn setup(mut commands: Commands) {
         .with_children(|parent| {
             parent.spawn((LanguageLabel, RichText::literal(""), font()));
             // A key and its arguments; the string comes from the active language's table.
-            parent.spawn((RichText::key("iron-price").arg("pct", 18), font()));
+            parent.spawn((
+                RichText::key_with("iron-price", Args::new().with("pct", 18)),
+                font(),
+            ));
             // String arguments are escaped: the brackets of this name are shown as is.
             parent.spawn((
-                RichText::key("greeting").arg("name", "[b]Mallory[/b]"),
+                RichText::key_with("greeting", Args::new().with("name", "[b]Mallory[/b]")),
                 font(),
             ));
             parent.spawn((RichText::key("menu-quit"), font()));

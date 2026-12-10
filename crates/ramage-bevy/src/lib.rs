@@ -63,10 +63,11 @@ use assets::{
 /// Everything needed to use ramage.
 pub mod prelude {
     pub use crate::{
-        Locale, RamageAppExt, RamagePlugin, Reveal, RevealFinished, RevealReachedTag, RichText,
-        TagArgs, TagClicked, TagHovered, TagUnhovered, VisitedTags,
+        ArgValue, Args, Locale, RamageAppExt, RamageAssets, RamagePlugin, Reveal, RevealFinished,
+        RevealReachedTag, RichText, RichTextSource, TagArgs, TagClicked, TagHovered, TagInfo,
+        TagUnhovered, VisitedTags,
     };
-    pub use bevy::scene::bsn;
+    pub use ramage_core::assets::{HexColor, SpanTag, TagDef, TagSheet, TextStyle};
 }
 
 /// The ramage plugin: asset loaders, composition of [`RichText`], tag events.
@@ -286,14 +287,15 @@ fn track_asset_changes(
 }
 
 /// Logs the problems of the tag sheet and the font set (unknown font variant or alias, invalid
-/// color...), once per [`RamageAssets::revision`], when every configured asset is loaded. The
-/// texts still render: what is wrong is ignored.
+/// color, behavior not registered...), once per [`RamageAssets::revision`], when every
+/// configured asset is loaded. The texts still render: what is wrong is ignored.
 fn report_asset_issues(
     assets: Option<Res<RamageAssets>>,
     server: Res<AssetServer>,
     tag_sheets: Res<Assets<TagSheetAsset>>,
     font_sets: Res<Assets<FontSetAsset>>,
     icon_sets: Res<Assets<IconSetAsset>>,
+    behaviors: Option<Res<TagBehaviors>>,
     mut reported: Local<Option<u64>>,
 ) {
     let Some(assets) = assets else {
@@ -323,6 +325,25 @@ fn report_asset_issues(
         .unwrap_or_default()
         .into_iter()
         .map(|issue| ("font set".to_owned(), issue));
+    // A `behavior` means Rust code is expected: `pause` is the only one built in.
+    let unregistered: Vec<(String, String)> = resources
+        .tags
+        .tags
+        .iter()
+        .filter_map(|(tag, def)| Some((tag, def.behavior()?)))
+        .filter(|(_, behavior)| {
+            !behavior.is_empty()
+                && *behavior != PAUSE_BEHAVIOR
+                && !behaviors.as_ref().is_some_and(|b| b.contains(behavior))
+        })
+        .map(|(tag, behavior)| (tag.clone(), behavior.to_owned()))
+        .collect();
+    for (tag, behavior) in unregistered {
+        warn!(
+            "ramage-bevy: tag sheet, [{tag}]: no behavior registered under \"{behavior}\" \
+             (App::register_tag_behavior or register_tag_bundle)"
+        );
+    }
     for (place, issue) in sheet_issues.chain(font_issues) {
         match issue.severity {
             Severity::Error => error!("ramage-bevy: {place}: {}", issue.message),

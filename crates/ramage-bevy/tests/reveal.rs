@@ -38,7 +38,7 @@ fn app() -> App {
         },
     )
     .add_observer(|event: On<RevealReachedTag>, mut log: ResMut<Log>| {
-        log.0.push(event.attribute.name.clone());
+        log.0.push(event.tag.clone());
     });
     let sheet: TagSheet = from_jsonc(
         r#"{ "tags": {

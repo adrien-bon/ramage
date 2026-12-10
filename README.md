@@ -144,14 +144,14 @@ A `RichText` component holds the source of a text; ramage composes it into text 
 | Constructor | Source |
 | --- | --- |
 | `RichText::literal("The [b]iron[/b] price")` | Markup |
-| `RichText::literal("Welcome, [b]{name}[/b]!").arg("name", player)` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
+| `RichText::literal_with("Welcome, [b]{name}[/b]!", Args::new().with("name", player))` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
 | `RichText::plain("[not a tag]")` | Text shown as written, brackets included (a player name, for instance) |
-| `RichText::key("iron-price").arg("pct", 18)` | A localized string (see [Fluent](#fluent)) |
+| `RichText::key_with("iron-price", Args::new().with("pct", 18))` | A localized string (see [Fluent](#fluent)) |
 | `RichText::attributed(marked)` | A `MarkedText` already parsed |
 
-`set_arg` changes an argument in place; setting the same source again composes nothing.
+`RichText::literal` and `RichText::key` take no argument. `args_mut()` changes the arguments in place (it is `None` for plain and attributed texts); setting the same source again composes nothing.
 
-`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a `{ "span": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a self-closing `span` tag (`[sound=chime/]` with `"sound": { "span": {} }`, pauses included), it triggers `RevealReachedTag`, to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before `RevealFinished`.
+`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a `{ "span": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a self-closing `span` tag (`[sound=chime/]` with `"sound": { "span": {} }`, pauses included), it triggers `RevealReachedTag` (with `tag`, `value`, `properties` and `position`, named like `TagInfo`'s fields), to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before `RevealFinished`.
 
 ## Hover, clicks and tooltips
 
@@ -161,7 +161,7 @@ A `span` tag with `onHover`, `onClick`, `cursor`, `hoverStyle` or `visitedStyle`
 | --- | --- | --- |
 | `TagHovered` | The pointer enters the text | `pointer` |
 | `TagUnhovered` | The pointer leaves it, the text changes or the entity goes away | |
-| `TagClicked` | The text is clicked with the primary button | `pointer` |
+| `TagClicked` | The text is clicked with the primary button; nested interactive tags each get one, outermost first | `pointer` |
 
 They all deref to a `TagInfo`:
 
@@ -243,7 +243,7 @@ App::new()
     .insert_resource(Locale::new("fr").with_fallback("en"));
 
 // Later, in a system:
-commands.spawn(RichText::key("iron-price").arg("pct", 18));
+commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
 ```
 
 - Files: path patterns where `{lang}` stands for the language, `locales/{lang}/ui.ftl` by default (`RamageFluentPlugin::default()`); several files per language if needed.

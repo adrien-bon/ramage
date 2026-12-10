@@ -91,15 +91,26 @@ fn setup(mut commands: Commands) {
         ))
         .with_children(|board| {
             board.spawn((RichText::key("hud-title"), TextFont::from_font_size(28.0)));
-            board.spawn((RichText::key("hud-purse").arg("gold", 42), font()));
-            board.spawn((RichText::key("iron-price").arg("pct", 18), font()));
             board.spawn((
-                RichText::key("iron-price-breakdown")
-                    .arg("military", 12)
-                    .arg("roads", 6),
+                RichText::key_with("hud-purse", Args::new().with("gold", 42)),
                 font(),
             ));
-            board.spawn((Stock(3), RichText::key("stock").arg("count", 3), font()));
+            board.spawn((
+                RichText::key_with("iron-price", Args::new().with("pct", 18)),
+                font(),
+            ));
+            board.spawn((
+                RichText::key_with(
+                    "iron-price-breakdown",
+                    Args::new().with("military", 12).with("roads", 6),
+                ),
+                font(),
+            ));
+            board.spawn((
+                Stock(3),
+                RichText::key_with("stock", Args::new().with("count", 3)),
+                font(),
+            ));
             board.spawn((
                 RichText::key("hud-help"),
                 font(),
@@ -163,7 +174,9 @@ fn keys(
         return;
     };
     count.0 = next;
-    text.set_arg("count", next);
+    if let Some(args) = text.args_mut() {
+        args.set("count", next);
+    }
 }
 
 /// One tooltip for every term, in the interface or in the dialogue: the Fluent message

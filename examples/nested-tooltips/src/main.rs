@@ -21,6 +21,7 @@ use bevy::{
     ecs::template::template,
     platform::collections::HashMap,
     prelude::*,
+    scene::bsn,
 };
 use bevy_nested_tooltips::{TooltipReference, prelude::*};
 use ramage_bevy::{core::parse, prelude::*};

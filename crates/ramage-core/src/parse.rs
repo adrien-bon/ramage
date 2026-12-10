@@ -71,6 +71,7 @@ pub struct ParseError {
     /// What went wrong.
     pub kind: ParseErrorKind,
     /// Index, in characters of the NFC-normalized input, of the `[` of the faulty tag.
+    /// [`source_location`](crate::source_location) gives its line and column.
     pub source_position: usize,
 }
 
