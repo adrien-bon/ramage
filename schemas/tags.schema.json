@@ -112,12 +112,14 @@
             "background": {
               "description": "Background color behind the text.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
             "color": {
               "description": "Text color.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
@@ -262,12 +264,14 @@
             "background": {
               "description": "Background color behind the text.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
             "color": {
               "description": "Text color.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
@@ -416,6 +420,7 @@
     "HexColor": {
       "description": "A color, written `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.",
       "type": "string",
+      "format": "color",
       "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
       "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
     },
@@ -652,12 +657,14 @@
         "background": {
           "description": "Background color behind the text.",
           "type": "string",
+          "format": "color",
           "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
         },
         "color": {
           "description": "Text color.",
           "type": "string",
+          "format": "color",
           "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
         },
@@ -791,12 +798,14 @@
             "background": {
               "description": "Background color behind the text.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
             "color": {
               "description": "Text color.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
@@ -941,12 +950,14 @@
             "background": {
               "description": "Background color behind the text.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },
             "color": {
               "description": "Text color.",
               "type": "string",
+              "format": "color",
               "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
               "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
             },

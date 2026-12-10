@@ -18,6 +18,8 @@ impl JsonSchema for HexColor {
         json_schema!({
             "description": "A color, written `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.",
             "type": "string",
+            // Makes VS Code show a color swatch and picker.
+            "format": "color",
             "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
             // Shown by VS Code instead of the raw pattern.
             "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
@@ -177,6 +179,7 @@ mod tests {
         assert_eq!(color["description"], "Text color.");
         assert_eq!(color["type"], "string");
         assert!(color["pattern"].is_string());
+        assert_eq!(color["format"], "color");
     }
 
     #[test]
