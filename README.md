@@ -149,6 +149,11 @@ map the files to them in `.vscode/settings.json`, as this repository does:
 A `"$schema"` key inside an asset file would be rejected as an unknown field: map the schemas
 in the editor's settings instead.
 
+Any editor that reads JSON Schema can use the same files. The color picker on color values
+and the readable messages for malformed values use keywords outside the standard, from the
+JSON language service of VS Code, which other editors also use through
+`vscode-json-languageserver`.
+
 A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not
 stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of
 the tag still applies.

@@ -18,10 +18,11 @@ impl JsonSchema for HexColor {
         json_schema!({
             "description": "A color, written `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.",
             "type": "string",
-            // Makes VS Code show a color swatch and picker.
+            // Not standard: the JSON language service of VS Code (also used by other editors)
+            // shows a color picker for it.
             "format": "color",
             "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-            // Shown by VS Code instead of the raw pattern.
+            // Not standard: shown by the same service instead of the raw pattern.
             "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
         })
     }
@@ -72,7 +73,8 @@ fn schema<T: JsonSchema>() -> String {
 /// Adapts the generated schemas to what editors show:
 /// - no `null` for optional fields: an unset field is left out, so it should not be offered;
 /// - a documented field that refers to a type gets the type inlined, without the type's own
-///   description: VS Code would show that one on hover instead of the field's;
+///   description: the JSON language service would show that one on hover instead of the
+///   field's;
 /// - rustdoc links in descriptions become plain code spans.
 struct ForEditors {
     definitions: Map<String, Value>,
