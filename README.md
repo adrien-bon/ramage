@@ -1,14 +1,10 @@
-<h1><img src="branding/logo.svg" alt="ramage" width="480"></h1>
+# ![ramage](branding/logo.svg)
 
 Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in JSONC assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
 
 ```text
 The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold][/b].
 ```
-
-> **Status:** early development, not yet published on crates.io; the API may still change. The
-> parser, the validation tool, the Bevy plugin, the Fluent and JSONC localization and the Yarn
-> Spinner dialogue view all work: see the [examples](#examples).
 
 ## The name
 
@@ -17,14 +13,10 @@ The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold]
 - **birdsong**: the warbling of birds among the branches;
 - **a decorative pattern** of branches, leaves and flowers, as on a fabric "à ramages".
 
-Both fit the project: voices, with its dialogue, and ornament, with its decorated text.
-
-The birds were chosen to go with Bevy: in English, a *bevy* is a group of birds.
-
 ## Crates
 
 | Crate | Role | Bevy |
-|---|---|---|
+| --- | --- | --- |
 | [`ramage-core`](crates/ramage-core) | Markup parser (same output as Yarn Spinner's), marked text, `TextResolver`, asset formats, validation | No |
 | [`ramage-bevy`](crates/ramage-bevy) | Bevy plugin: asset loaders, `RichText` component, composition, events | Yes |
 | [`ramage-fluent`](crates/ramage-fluent) | Fluent localization (`TextResolver` on `fluent-bundle`) | Yes |
@@ -37,7 +29,7 @@ The birds were chosen to go with Bevy: in English, a *bevy* is a group of birds.
 Square brackets, compatible with Yarn Spinner (curly braces belong to Fluent):
 
 | Form | Example | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | Open / close | `[b]bold[/b]` | A range of text |
 | Main value | `[term=iron_price]iron[/term]` | Stored under the tag name |
 | Properties | `[shake amp=3 speed=2.5]` | Integers, floats, `true`/`false`, words or `"quoted strings"` |
@@ -61,7 +53,7 @@ follows the default layout, for instance
 [`examples/rich-text/assets/`](examples/rich-text/assets).
 
 | File | Declares | Set with | Needed |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | Yes (default path) |
 | A base sheet, e.g. `ui/tags_base.jsonc` | Tags shared by several sheets, pulled in with `extends` | `"extends": "…"` in the sheet | No |
 | `ui/icons.jsonc` | Icons by name: `{ "Image": "icons/gold.png" }` or `{ "Atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `Inline` tags with `"source": "Icon"` |
@@ -71,7 +63,7 @@ follows the default layout, for instance
 A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }`:
 
 | Kind | Effect | Fields |
-|---|---|---|
+| --- | --- | --- |
 | `Style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "Variant": "bold" }` or `{ "Alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "Px": 16 }`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
 | `Wrapper` | A style plus interaction on the covered text | `style`, `hover_style` / `visited_style` (styles), `on_hover` / `on_click` (`{ "Emit": "name" }`), `cursor` (`"Default"`, `"Pointer"`, `"Text"`, `"Help"`, `"NotAllowed"`) |
 | `Inline` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `"source": "Icon"` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
@@ -176,7 +168,7 @@ A `RichText` component holds the source of a text; ramage composes it into text 
 inline images on the same entity:
 
 | Constructor | Source |
-|---|---|
+| --- | --- |
 | `RichText::literal("The [b]iron[/b] price")` | Markup |
 | `RichText::literal("Welcome, [b]{name}[/b]!").arg("name", player)` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
 | `RichText::plain("[not a tag]")` | Text shown as written, brackets included (a player name, for instance) |
@@ -198,7 +190,7 @@ covers interactive, and its `cursor` replaces the pointer over it (the innermost
 tags are nested). ramage then triggers three events on the `RichText` entity:
 
 | Event | When | Own fields |
-|---|---|---|
+| --- | --- | --- |
 | `TagHovered` | The pointer enters the text | `pointer` |
 | `TagUnhovered` | The pointer leaves it, the text changes or the entity goes away | |
 | `TagClicked` | The text is clicked with the primary button | `pointer` |
@@ -206,7 +198,7 @@ tags are nested). ramage then triggers three events on the `RichText` entity:
 They all deref to a `TagInfo`:
 
 | Field | Content |
-|---|---|
+| --- | --- |
 | `name` | The name given by `{ "Emit": "…" }`: `term_hover` |
 | `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
 | `spans` | The text spans the tag covers |
@@ -359,7 +351,7 @@ fonts and icon images, which several of them use, live once in
 [`examples/shared/`](examples/shared), read through a `shared://` asset source.
 
 | Example | Shows |
-|---|---|
+| --- | --- |
 | `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, custom tags written in Rust |
 | `interactive` | Hovered terms with rich tooltips, links, cursors, every tag event |
 | `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
@@ -392,7 +384,7 @@ The toolchain is pinned in `rust-toolchain.toml`. `just ci` runs what the CI run
 ## Bevy compatibility
 
 | ramage-bevy | Bevy |
-|---|---|
+| --- | --- |
 | 0.1 | 0.20 |
 
 ## AI disclaimer

@@ -1,0 +1,5 @@
+// markdownlint configuration (https://github.com/DavidAnson/markdownlint).
+{
+  // Prose is wrapped at about 95 columns and tables are long: no line-length limit.
+  "MD013": false
+}
