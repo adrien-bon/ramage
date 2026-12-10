@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use ramage_core::validate::{Issue, Severity};
+use ramage_core::validate::{Issue, IssueKind, Severity};
 
 /// One line of the report.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,11 +43,12 @@ impl Report {
     /// Records an error.
     pub fn error(
         &mut self,
+        kind: IssueKind,
         location: impl Into<String>,
         subject: impl Into<String>,
         message: impl Into<String>,
     ) {
-        self.issue(location, subject, Issue::error(message));
+        self.issue(location, subject, Issue::error(kind, message));
     }
 
     /// Number of entries with this severity.
@@ -74,11 +75,14 @@ impl Report {
         let mut out = String::new();
         for entry in shown {
             let (label, message) = match &entry.issue {
-                None => ("OK", ""),
-                Some(issue) => match issue.severity {
-                    Severity::Error => ("ERROR", issue.message.as_str()),
-                    Severity::Warning => ("WARN", issue.message.as_str()),
-                },
+                None => ("OK", String::new()),
+                Some(issue) => {
+                    let label = match issue.severity {
+                        Severity::Error => "ERROR",
+                        Severity::Warning => "WARN",
+                    };
+                    (label, format!("[{}] {}", issue.kind, issue.message))
+                }
             };
             let line = format!(
                 "{:location_width$}  {:subject_width$}  {label:5}  {message}",

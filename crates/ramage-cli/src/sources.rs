@@ -9,6 +9,7 @@ use std::{
 use fluent_syntax::ast::{
     Expression, InlineExpression, Pattern, PatternElement, Variant, VariantKey,
 };
+use ramage_core::validate::IssueKind;
 use ramage_core::{
     Args,
     assets::from_jsonc,
@@ -67,6 +68,7 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     for path in files(locales, "ftl") {
         let Some(language) = language_of(locales, &path) else {
             report.error(
+                IssueKind::InvalidFile,
                 display(root, &path),
                 "",
                 "Fluent files go in a folder per language",
@@ -77,7 +79,12 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
         let source = match std::fs::read_to_string(&path) {
             Ok(source) => source,
             Err(error) => {
-                report.error(location, "", format!("cannot read: {error}"));
+                report.error(
+                    IssueKind::MissingFile,
+                    location,
+                    "",
+                    format!("cannot read: {error}"),
+                );
                 continue;
             }
         };
@@ -90,6 +97,7 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
                         .count()
                         .max(1);
                     report.error(
+                        IssueKind::InvalidFile,
                         format!("{location}:{line}"),
                         "",
                         format!("invalid Fluent: {:?}", error.kind),
@@ -138,13 +146,23 @@ pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     for path in files(locales, "jsonc") {
         let location = display(root, &path);
         let Some(language) = language_of(locales, &path) else {
-            report.error(location, "", "string tables go in a folder per language");
+            report.error(
+                IssueKind::InvalidFile,
+                location,
+                "",
+                "string tables go in a folder per language",
+            );
             continue;
         };
         let source = match std::fs::read_to_string(&path) {
             Ok(source) => source,
             Err(error) => {
-                report.error(location, "", format!("cannot read: {error}"));
+                report.error(
+                    IssueKind::MissingFile,
+                    location,
+                    "",
+                    format!("cannot read: {error}"),
+                );
                 continue;
             }
         };
@@ -152,6 +170,7 @@ pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
             Ok(table) => table,
             Err(error) => {
                 report.error(
+                    IssueKind::InvalidFile,
                     format!("{location}:{}", error.line),
                     "",
                     format!("invalid string table: {}", error.message),
@@ -352,14 +371,24 @@ pub fn yarn(root: &Path, dialogue: &Path, report: &mut Report) -> Vec<Text> {
         let mut reader = match csv::Reader::from_path(&path) {
             Ok(reader) => reader,
             Err(error) => {
-                report.error(location, "", format!("cannot read: {error}"));
+                report.error(
+                    IssueKind::MissingFile,
+                    location,
+                    "",
+                    format!("cannot read: {error}"),
+                );
                 continue;
             }
         };
         let headers = match reader.headers() {
             Ok(headers) => headers.clone(),
             Err(error) => {
-                report.error(location, "", format!("invalid CSV: {error}"));
+                report.error(
+                    IssueKind::InvalidFile,
+                    location,
+                    "",
+                    format!("invalid CSV: {error}"),
+                );
                 continue;
             }
         };
@@ -368,6 +397,7 @@ pub fn yarn(root: &Path, dialogue: &Path, report: &mut Report) -> Vec<Text> {
             (column("language"), column("id"), column("text"))
         else {
             report.error(
+                IssueKind::InvalidFile,
                 location,
                 "",
                 "a Yarn string table needs `language`, `id` and `text` columns",
@@ -378,7 +408,12 @@ pub fn yarn(root: &Path, dialogue: &Path, report: &mut Report) -> Vec<Text> {
             let record = match record {
                 Ok(record) => record,
                 Err(error) => {
-                    report.error(&location, "", format!("invalid CSV: {error}"));
+                    report.error(
+                        IssueKind::InvalidFile,
+                        &location,
+                        "",
+                        format!("invalid CSV: {error}"),
+                    );
                     continue;
                 }
             };

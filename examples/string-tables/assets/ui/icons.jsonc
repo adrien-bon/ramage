@@ -2,6 +2,6 @@
 // in `main.rs`, the `examples/shared/` folder.
 {
   "icons": {
-    "iron":  { "Image": "shared://icons/iron.png" }
+    "iron":  { "image": "shared://icons/iron.png" }
   }
 }

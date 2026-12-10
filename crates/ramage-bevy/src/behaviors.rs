@@ -1,9 +1,9 @@
-//! Custom tags: behaviors written in Rust, declared once, then used from data.
+//! Tag behaviors: written in Rust, declared once, then used from data.
 
 use bevy::{platform::collections::HashMap, prelude::*, scene::Scene};
 use ramage_core::{Attribute, Value};
 
-/// The arguments of a custom tag, as written in the text: `[shake amp=3]`.
+/// The arguments of a tag with a behavior, as written in the text: `[shake amp=3]`.
 #[derive(Debug, Clone, Copy)]
 pub struct TagArgs<'a> {
     attribute: &'a Attribute,
@@ -47,8 +47,8 @@ impl<'a> TagArgs<'a> {
 
 type BehaviorFn = Box<dyn Fn(&TagArgs) -> Box<dyn Scene> + Send + Sync>;
 
-/// Registry of custom tag behaviors, by behavior name (the string of
-/// `{ "Custom": { "behavior": "…" } }` in the tag sheet).
+/// Registry of tag behaviors, by behavior name (the string of
+/// `{ "span": { "behavior": "…" } }` in the tag sheet).
 #[derive(Resource, Default)]
 pub struct TagBehaviors(HashMap<String, BehaviorFn>);
 
@@ -73,9 +73,9 @@ impl TagBehaviors {
     }
 }
 
-/// Registration of custom tag behaviors on the [`App`].
+/// Registration of tag behaviors on the [`App`].
 pub trait RamageAppExt {
-    /// Registers a behavior for `{ "Custom": { "behavior": "name" } }` tags: the returned scene
+    /// Registers a behavior for `{ "span": { "behavior": "name" } }` tags: the returned scene
     /// patch is applied to every text span the tag covers. The tag's style and events, if any,
     /// come from the tag sheet.
     ///

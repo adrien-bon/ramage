@@ -29,7 +29,7 @@ use std::{
 use clap::{Parser, Subcommand};
 use ramage_core::{
     assets::{IconSet, TagSheet, json_schemas},
-    validate::{Issue, Severity, Signature, check_text, signature},
+    validate::{Issue, IssueKind, Severity, Signature, check_text, signature},
 };
 
 use crate::{assets::AssetPaths, report::Report, sources::Text};
@@ -195,7 +195,7 @@ fn check_texts(
                 report.issue(
                     &text.location,
                     &subject,
-                    Issue::new(issue.severity, message),
+                    Issue::new(issue.severity, issue.kind, message),
                 );
             }
         }
@@ -242,7 +242,10 @@ fn check_consistency(
                 report.issue(
                     &texts[any].location,
                     format!("{key} [{language}]"),
-                    Issue::warning(format!("missing in `{language}`")),
+                    Issue::warning(
+                        IssueKind::MissingTranslation,
+                        format!("missing in `{language}`"),
+                    ),
                 );
             }
         }
@@ -278,33 +281,43 @@ fn compare(
 ) -> Vec<Issue> {
     let mut issues = Vec::new();
     for variable in text.variables.difference(&base.variables) {
-        issues.push(Issue::error(format!(
-            "uses ${variable}, which `{reference}` does not use: it is probably not provided"
-        )));
+        issues.push(Issue::error(
+            IssueKind::VariableMismatch,
+            format!(
+                "uses ${variable}, which `{reference}` does not use: it is probably not provided"
+            ),
+        ));
     }
     for variable in base.variables.difference(&text.variables) {
-        issues.push(Issue::warning(format!(
-            "does not use ${variable} (used in `{reference}`)"
-        )));
+        issues.push(Issue::warning(
+            IssueKind::VariableMismatch,
+            format!("does not use ${variable} (used in `{reference}`)"),
+        ));
     }
     if let (Some(base), Some(signature)) = (base_signature, signature) {
         for (tags, base_tags, make) in [
             (
                 &signature.behaviors,
                 &base.behaviors,
-                Issue::error as fn(String) -> Issue,
+                Issue::error as fn(IssueKind, String) -> Issue,
             ),
             (
                 &signature.styles,
                 &base.styles,
-                Issue::warning as fn(String) -> Issue,
+                Issue::warning as fn(IssueKind, String) -> Issue,
             ),
         ] {
             for tag in difference(base_tags, tags) {
-                issues.push(make(format!("[{tag}] missing (present in `{reference}`)")));
+                issues.push(make(
+                    IssueKind::TagMismatch,
+                    format!("[{tag}] missing (present in `{reference}`)"),
+                ));
             }
             for tag in difference(tags, base_tags) {
-                issues.push(make(format!("[{tag}] not in `{reference}`")));
+                issues.push(make(
+                    IssueKind::TagMismatch,
+                    format!("[{tag}] not in `{reference}`"),
+                ));
             }
         }
     }

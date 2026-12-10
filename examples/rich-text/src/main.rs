@@ -40,7 +40,7 @@ fn main() {
                 .fonts("ui/fonts.jsonc")
                 .icons("ui/icons.jsonc"),
         ))
-        // Custom tags: `"pulse": { "Custom": { "behavior": "pulse" } }` in the tag sheet, Rust
+        // Tag behaviors: `"pulse": { "span": { "behavior": "pulse" } }` in the tag sheet, Rust
         // behavior here.
         .register_tag_behavior("pulse", |args| {
             let speed = args.num("speed", 3.0);
@@ -94,7 +94,7 @@ fn setup(mut commands: Commands) {
             ),
         ),
         (
-            "Custom tags",
+            "Tag behaviors",
             "Behaviors written in Rust, used from data: [pulse speed=4]pulsing[/pulse] and \
              [shake amp=2]shaking[/shake] text."
                 .into(),

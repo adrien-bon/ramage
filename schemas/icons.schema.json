@@ -24,20 +24,20 @@
           "description": "A whole image file.",
           "type": "object",
           "properties": {
-            "Image": {
+            "image": {
               "type": "string"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Image"
+            "image"
           ]
         },
         {
           "description": "A tile of a texture atlas.",
           "type": "object",
           "properties": {
-            "Atlas": {
+            "atlas": {
               "type": "object",
               "properties": {
                 "image": {
@@ -78,7 +78,7 @@
           },
           "additionalProperties": false,
           "required": [
-            "Atlas"
+            "atlas"
           ]
         }
       ]

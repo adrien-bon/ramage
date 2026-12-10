@@ -8,6 +8,22 @@ the workspace share the same version.
 
 ## [Unreleased]
 
+### Changed
+
+- The JSONC asset files are written in camelCase: kinds (`style`, `span`, `inline`), fields
+  (`hoverStyle`, `visitedStyle`, `onHover`, `onClick`, `boldItalic`) and values
+  (`{ "variant": "bold" }`, `{ "em": 1.2 }`, `{ "emit": "…" }`, `"cursor": "pointer"`,
+  `"source": "icon"`, `{ "image": … }`, `{ "atlas": … }`). The JSON Schemas follow.
+- `Wrapper` and `Custom` tags are merged into one `span` kind whose fields are all optional,
+  `behavior` included. A `span` is interactive when it has `onHover`, `onClick`, `cursor`,
+  `hoverStyle` or `visitedStyle` (a former `Wrapper` with only a `style` is not anymore). Every
+  self-closing `span` triggers `RevealReachedTag`, with or without a behavior.
+- `FontVariant` replaces variant names given as strings: `FontVariant::ALL` replaces
+  `FONT_VARIANTS`, `FontFamily::variant` takes a `FontVariant` and `FontFamily::files` yields
+  them.
+- Every validation `Issue` has an `IssueKind`, with a stable code (`unknown-tag`,
+  `invalid-color`...) shown by `Display` and by `ramage check`.
+
 ### Added
 
 - Cargo workspace with six crates: `ramage-core`, `ramage-bevy`, `ramage-fluent`,

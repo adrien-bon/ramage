@@ -48,34 +48,33 @@ The markup only names tags: what each tag does is declared in JSONC assets, read
 | --- | --- | --- | --- |
 | `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | For any tag; without it, texts show their content and every tag is unknown |
 | A base sheet, e.g. `ui/tags_base.jsonc` | Tags shared by several sheets, pulled in with `extends` | `"extends": "…"` in the sheet | No |
-| `ui/icons.jsonc` | Icons by name: `{ "Image": "icons/gold.png" }` or `{ "Atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `Inline` tags with `"source": "Icon"` |
-| `ui/fonts.jsonc` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `"font": { "Variant": … }` / `{ "Alias": … }` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
-| Rust code | Behaviors of `Custom` tags, reactions to `Emit` | `App::register_tag_behavior`, observers on `TagHovered`, `TagUnhovered`, `TagClicked` | For `Custom` and `Wrapper` tags |
+| `ui/icons.jsonc` | Icons by name: `{ "image": "icons/gold.png" }` or `{ "atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `inline` tags with `"source": "icon"` |
+| `ui/fonts.jsonc` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `"font": { "variant": … }` / `{ "alias": … }` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
+| Rust code | Behaviors of `span` tags, reactions to `emit` | `App::register_tag_behavior`, observers on `TagHovered`, `TagUnhovered`, `TagClicked` | For `span` tags with a `behavior`, `onHover` or `onClick` |
 
-A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }`:
+A tag sheet maps tag names to one of three kinds, written `{ "kind": { fields } }`. Every name in the files is camelCase:
 
 | Kind | Effect | Fields |
 | --- | --- | --- |
-| `Style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "Variant": "bold" }` or `{ "Alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "Px": 16 }`, `Em`, `Rem`), `underline`, `strikethrough`, `background` |
-| `Wrapper` | A style plus interaction on the covered text | `style`, `hover_style` / `visited_style` (styles), `on_hover` / `on_click` (`{ "Emit": "name" }`), `cursor` (`"Default"`, `"Pointer"`, `"Text"`, `"Help"`, `"NotAllowed"`) |
-| `Inline` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `"source": "Icon"` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
-| `Custom` | A behavior written in Rust, registered under `behavior`; it can also style and react like a `Wrapper` | `"behavior": "name"`, and optionally `style`, `hover_style`, `visited_style`, `on_hover`, `on_click`, `cursor` |
+| `style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "variant": "bold" }`, `"italic"`, `"boldItalic"`, `"regular"`, or `{ "alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "px": 16 }`, `{ "em": 1.2 }`, `{ "rem": 2 }`), `underline`, `strikethrough`, `background` |
+| `span` | Everything else, all fields optional: a style, interaction, a behavior written in Rust. Self-closing (`[pause=0.5/]`, `[sound=chime/]`), it marks a point that a progressive reveal announces | `style`, `hoverStyle` / `visitedStyle` (styles), `onHover` / `onClick` (`{ "emit": "name" }`), `cursor` (`"default"`, `"pointer"`, `"text"`, `"help"`, `"notAllowed"`), `behavior` (a name registered in Rust; `pause` is built in) |
+| `inline` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `"source": "icon"` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
 
 ```jsonc
 // ui/tags_base.jsonc: the base vocabulary.
 {
   "tags": {
-    "b":     { "Style": { "font": { "Variant": "bold" } } },
-    "small": { "Style": { "size": { "Em": 0.8 } } },
-    "term":  { "Wrapper": {
+    "b":     { "style": { "font": { "variant": "bold" } } },
+    "small": { "style": { "size": { "em": 0.8 } } },
+    "term":  { "span": {
       "style": { "color": "#7fb3ff", "underline": true },
-      "hover_style": { "color": "#b3d1ff" },
-      "on_hover": { "Emit": "term_hover" },
-      "cursor": "Help"
+      "hoverStyle": { "color": "#b3d1ff" },
+      "onHover": { "emit": "term_hover" },
+      "cursor": "help"
     } },
-    "icon":  { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } },
-    "shake": { "Custom": { "behavior": "shake" } },
-    "tip":   { "Custom": { "behavior": "tip", "style": { "color": "#7fb3ff", "underline": true } } }
+    "icon":  { "inline": { "source": "icon", "height": { "em": 1.0 } } },
+    "shake": { "span": { "behavior": "shake" } },
+    "tip":   { "span": { "behavior": "tip", "style": { "color": "#7fb3ff", "underline": true } } }
   }
 }
 ```
@@ -85,7 +84,7 @@ A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }
 {
   "extends": "ui/tags_base.jsonc",
   "tags": {
-    "gold": { "Style": { "color": "#d4a017" } }
+    "gold": { "style": { "color": "#d4a017" } }
   }
 }
 ```
@@ -94,8 +93,8 @@ A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }
 // ui/icons.jsonc
 {
   "icons": {
-    "gold":  { "Image": "icons/gold.png" },
-    "wheat": { "Atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
+    "gold":  { "image": "icons/gold.png" },
+    "wheat": { "atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
   }
 }
 ```
@@ -103,7 +102,7 @@ A tag sheet maps tag names to one of four kinds, written `{ "Kind": { fields } }
 About `extends`:
 
 - the path is an asset path, from the root of the asset folder, not from the sheet's own folder;
-- a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no field-by-field merge: redefining `term` with only a color drops its `on_hover`;
+- a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no field-by-field merge: redefining `term` with only a color drops its `onHover`;
 - tags defined only in the base are kept, and the base may itself extend another sheet; a cycle is an error;
 - editing the base sheet reloads the sheets that extend it. The usual use is one base vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`; to switch themes while the game runs, replace the handle in the `RamageAssets` resource.
 
@@ -126,7 +125,7 @@ A `"$schema"` key inside an asset file would be rejected as an unknown field: ma
 
 Any editor that reads JSON Schema can use the same files. The color picker on color values and the readable messages for malformed values use keywords outside the standard, from the JSON language service of VS Code, which other editors also use through `vscode-json-languageserver`.
 
-A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of the tag still applies.
+A malformed value (a color like `"red"`, a font variant like `{ "variant": "heavy" }`) does not stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of the tag still applies.
 
 A sheet can also be written in Rust, for tests or small tools, with `RamagePlugin::tag_sheet` (its `extends` is ignored); `RamagePlugin::default()` alone shows texts without any sheet:
 
@@ -152,11 +151,11 @@ A `RichText` component holds the source of a text; ramage composes it into text 
 
 `set_arg` changes an argument in place; setting the same source again composes nothing.
 
-`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a `{ "Custom": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a self-closing `Custom` tag (`[sound=chime/]`, pauses included), it triggers `RevealReachedTag`, to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before `RevealFinished`.
+`Reveal` adds a typewriter effect to a `RichText`: pauses on `[pause=0.5/]` (a `{ "span": { "behavior": "pause" } }` tag), `skip()`, then `RevealFinished`. When it reaches a self-closing `span` tag (`[sound=chime/]` with `"sound": { "span": {} }`, pauses included), it triggers `RevealReachedTag`, to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before `RevealFinished`.
 
 ## Hover, clicks and tooltips
 
-A `Wrapper` tag, or a `Custom` tag with `on_hover`, `on_click` or `cursor`, makes the text it covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when tags are nested). ramage then triggers three events on the `RichText` entity:
+A `span` tag with `onHover`, `onClick`, `cursor`, `hoverStyle` or `visitedStyle` makes the text it covers interactive, and its `cursor` replaces the pointer over it (the innermost tag's, when tags are nested). ramage then triggers three events on the `RichText` entity:
 
 | Event | When | Own fields |
 | --- | --- | --- |
@@ -168,7 +167,7 @@ They all deref to a `TagInfo`:
 
 | Field | Content |
 | --- | --- |
-| `name` | The name given by `{ "Emit": "…" }`: `term_hover` |
+| `name` | The name given by `{ "emit": "…" }`: `term_hover` |
 | `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
 | `spans` | The text spans the tag covers |
 | `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
@@ -202,23 +201,23 @@ fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, Wi
 }
 ```
 
-The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the `interactive` and `fluent` examples. To use a tooltip crate instead, declare `Custom` tags and register their behaviors in Rust: the `nested-tooltips` example drives [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
+The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the `interactive` and `fluent` examples. To use a tooltip crate instead, declare `span` tags with a `behavior` and register the behaviors in Rust: the `nested-tooltips` example drives [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
 
 ### Hover and visited styles
 
-A `Wrapper` or `Custom` tag can change its look under the pointer with `hover_style`, and once the game has marked it as visited with `visited_style`. Both apply on top of `style`, hover last, and a tag nested inside keeps its own style. Only `color`, `underline`, `strikethrough` and `background` are used: `font` and `size` would lay the text out again, so validation reports them and they are ignored.
+A `span` tag can change its look under the pointer with `hoverStyle`, and once the game has marked it as visited with `visitedStyle`. Both apply on top of `style`, hover last, and a tag nested inside keeps its own style. Only `color`, `underline`, `strikethrough` and `background` are used: `font` and `size` would lay the text out again, so validation reports them and they are ignored.
 
 ```jsonc
-"link": { "Wrapper": {
+"link": { "span": {
   "style": { "color": "#5dade2", "underline": true },
-  "visited_style": { "color": "#a98bd9" },
-  "hover_style": { "color": "#aed6f1" },
-  "on_click": { "Emit": "link_click" },
-  "cursor": "Pointer"
+  "visitedStyle": { "color": "#a98bd9" },
+  "hoverStyle": { "color": "#aed6f1" },
+  "onClick": { "emit": "link_click" },
+  "cursor": "pointer"
 } },
 ```
 
-ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the `VisitedTags` resource, by tag name and value, and every text showing that tag, now or later, gets the `visited_style`. The tag events deref to `TagInfo`, so marking a clicked link takes one line:
+ramage tracks the hover itself. What "visited" means is up to the game: it marks tags in the `VisitedTags` resource, by tag name and value, and every text showing that tag, now or later, gets the `visitedStyle`. The tag events deref to `TagInfo`, so marking a clicked link takes one line:
 
 ```rust
 fn links(event: On<TagClicked>, mut visited: ResMut<VisitedTags>) {
@@ -275,7 +274,7 @@ App::new().add_plugins((
 
 - Write the dialogue in `.yarn` files with the same tags as the interface: lines use the same tag sheet, fonts and icons, and trigger the same tag events, so one tooltip observer covers both.
 - Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin` with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line on.
-- The view shows the speaker's name in its own box and reveals each line progressively; declare `"pause": { "Custom": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter` or a click shows the whole line, then continues; options are clickable, or chosen with the number keys.
+- The view shows the speaker's name in its own box and reveals each line progressively; declare `"pause": { "span": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter` or a click shows the whole line, then continues; options are clickable, or chosen with the number keys.
 
 See the `yarn` and `fluent-yarn` examples. `ramage check` also checks the string tables under `dialogue/`.
 
@@ -285,10 +284,10 @@ Each example is a standalone binary in [`examples/`](examples), run with `cargo 
 
 | Example | Shows |
 | --- | --- |
-| `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, custom tags written in Rust |
+| `rich-text` | Literal markup: styles, sizes, overlapping tags, inline icons, escaping, tag behaviors written in Rust |
 | `interactive` | Hovered terms with rich tooltips, links, cursors, every tag event |
 | `typewriter` | `Reveal`: progressive display, pauses, skip, speed |
-| `nested-tooltips` | Custom tags driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
+| `nested-tooltips` | `span` tags with Rust behaviors driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
 | `string-tables` | JSONC string tables (`strings-jsonc` feature), language switch and fallback |
 | `fluent` | Fluent messages: arguments, plurals, attributes, localized tooltips |
 | `yarn` | Yarn Spinner dialogue view: speaker, reveal, options, terms in lines |

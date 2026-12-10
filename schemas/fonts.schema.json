@@ -49,7 +49,7 @@
           "description": "Bold face.",
           "type": "string"
         },
-        "bold_italic": {
+        "boldItalic": {
           "description": "Bold italic face.",
           "type": "string"
         },

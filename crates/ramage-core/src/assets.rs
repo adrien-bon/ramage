@@ -11,18 +11,19 @@
 //! let sheet: TagSheet = from_jsonc(r##"{
 //!     // Comments are allowed.
 //!     "tags": {
-//!         "b": { "Style": { "font": { "Variant": "bold" } } },
-//!         "gold": { "Style": { "color": "#d4a017" } },
-//!         "term": { "Wrapper": {
+//!         "b": { "style": { "font": { "variant": "bold" } } },
+//!         "gold": { "style": { "color": "#d4a017" } },
+//!         "term": { "span": {
 //!             "style": { "color": "#7fb3ff", "underline": true },
-//!             "on_hover": { "Emit": "term_hover" },
-//!             "cursor": "Pointer"
+//!             "onHover": { "emit": "term_hover" },
+//!             "cursor": "pointer"
 //!         } },
-//!         "icon": { "Inline": { "source": "Icon", "height": { "Em": 1.0 } } },
-//!         "shake": { "Custom": { "behavior": "shake" } }
+//!         "icon": { "inline": { "source": "icon", "height": { "em": 1.0 } } },
+//!         "shake": { "span": { "behavior": "shake" } }
 //!     }
 //! }"##).unwrap();
-//! assert!(matches!(sheet.get("term"), Some(TagDef::Wrapper(_))));
+//! assert!(matches!(sheet.get("term"), Some(TagDef::Span(_))));
+//! assert_eq!(sheet.get("shake").and_then(TagDef::behavior), Some("shake"));
 //! ```
 
 use std::collections::BTreeMap;
@@ -115,7 +116,7 @@ fn strip_comments(source: &str) -> String {
 /// The tag vocabulary: what each tag name means.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TagSheet {
     /// Path of a base sheet whose tags this one overrides (themes).
     #[serde(default)]
@@ -152,26 +153,28 @@ impl TagSheet {
 /// What a tag does.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
+// A sheet holds a few dozen tags, loaded once: boxing `Span` would only make it harder to write.
+#[allow(clippy::large_enum_variant)]
 pub enum TagDef {
     /// Changes how the covered text looks; styles stack.
     Style(TextStyle),
-    /// A style plus behaviors (hover, click) on the covered text.
-    Wrapper(Wrapper),
+    /// A style, interaction (hover, click, cursor) and a behavior written in Rust, all
+    /// optional. Self-closing (`[pause=0.5/]`, `[sound=chime/]`), it marks a point of the text
+    /// that a progressive reveal announces.
+    Span(SpanTag),
     /// Replaced by inline content (an image); used self-closing: `[icon=gold/]`.
     Inline(Inline),
-    /// A behavior registered in Rust, with an optional style and interaction.
-    Custom(CustomTag),
 }
 
 impl TagDef {
-    /// Short name of the kind of tag, for messages.
+    /// Short name of the kind of tag, as written in a tag sheet, for messages.
     pub fn kind(&self) -> &'static str {
         match self {
-            TagDef::Style(_) => "Style",
-            TagDef::Wrapper(_) => "Wrapper",
-            TagDef::Inline(_) => "Inline",
-            TagDef::Custom(_) => "Custom",
+            TagDef::Style(_) => "style",
+            TagDef::Span(_) => "span",
+            TagDef::Inline(_) => "inline",
         }
     }
 
@@ -179,114 +182,109 @@ impl TagDef {
     pub fn style(&self) -> Option<&TextStyle> {
         match self {
             TagDef::Style(style) => Some(style),
-            TagDef::Wrapper(wrapper) => Some(&wrapper.style),
-            TagDef::Custom(custom) => Some(&custom.style),
+            TagDef::Span(span) => Some(&span.style),
             TagDef::Inline(_) => None,
         }
     }
 
-    /// Behavior when the pointer enters the covered text.
-    pub fn on_hover(&self) -> Option<&Behavior> {
+    /// The span definition, for a `span` tag.
+    pub fn span(&self) -> Option<&SpanTag> {
         match self {
-            TagDef::Wrapper(wrapper) => wrapper.on_hover.as_ref(),
-            TagDef::Custom(custom) => custom.on_hover.as_ref(),
+            TagDef::Span(span) => Some(span),
             _ => None,
         }
+    }
+
+    /// Name of the behavior registered in Rust, if any.
+    pub fn behavior(&self) -> Option<&str> {
+        self.span().and_then(|span| span.behavior.as_deref())
+    }
+
+    /// Behavior when the pointer enters the covered text.
+    pub fn on_hover(&self) -> Option<&Behavior> {
+        self.span().and_then(|span| span.on_hover.as_ref())
     }
 
     /// Behavior on click.
     pub fn on_click(&self) -> Option<&Behavior> {
-        match self {
-            TagDef::Wrapper(wrapper) => wrapper.on_click.as_ref(),
-            TagDef::Custom(custom) => custom.on_click.as_ref(),
-            _ => None,
-        }
+        self.span().and_then(|span| span.on_click.as_ref())
     }
 
     /// Style added on top of [`TagDef::style`] while the pointer is over the covered text.
     pub fn hover_style(&self) -> Option<&TextStyle> {
-        match self {
-            TagDef::Wrapper(wrapper) => wrapper.hover_style.as_ref(),
-            TagDef::Custom(custom) => custom.hover_style.as_ref(),
-            _ => None,
-        }
+        self.span().and_then(|span| span.hover_style.as_ref())
     }
 
     /// Style added on top of [`TagDef::style`] once the game has marked the tag as visited.
     pub fn visited_style(&self) -> Option<&TextStyle> {
-        match self {
-            TagDef::Wrapper(wrapper) => wrapper.visited_style.as_ref(),
-            TagDef::Custom(custom) => custom.visited_style.as_ref(),
-            _ => None,
-        }
+        self.span().and_then(|span| span.visited_style.as_ref())
     }
 
     /// Cursor shown over the covered text.
     pub fn cursor(&self) -> Option<Cursor> {
-        match self {
-            TagDef::Wrapper(wrapper) => wrapper.cursor,
-            TagDef::Custom(custom) => custom.cursor,
-            _ => None,
-        }
+        self.span().and_then(|span| span.cursor)
     }
 
-    /// Whether the covered text is interactive: always for a wrapper, for a custom tag when it
-    /// has a behavior, a cursor, a hover style or a visited style.
+    /// Whether the covered text is interactive: a `span` tag with `onHover`, `onClick`,
+    /// `cursor`, `hoverStyle` or `visitedStyle`.
     pub fn is_interactive(&self) -> bool {
-        match self {
-            TagDef::Wrapper(_) => true,
-            TagDef::Custom(custom) => {
-                custom.on_hover.is_some()
-                    || custom.on_click.is_some()
-                    || custom.cursor.is_some()
-                    || custom.hover_style.is_some()
-                    || custom.visited_style.is_some()
-            }
-            _ => false,
-        }
+        self.span().is_some_and(SpanTag::is_interactive)
     }
 }
 
-/// A tag whose behavior is written in Rust (`register_tag_behavior` in `ramage-bevy`). It can
-/// also style its text and react to the pointer, like a [`Wrapper`]:
+/// A `span` tag: everything is optional.
 ///
 /// ```jsonc
-/// "tip": { "Custom": { "behavior": "tip", "style": { "color": "#7fb3ff", "underline": true } } },
-/// "pause": { "Custom": { "behavior": "pause" } },
+/// "term":  { "span": {
+///   "style": { "color": "#7fb3ff", "underline": true },
+///   "hoverStyle": { "color": "#b3d1ff" },
+///   "onHover": { "emit": "term_hover" },
+///   "cursor": "help"
+/// } },
+/// "shake": { "span": { "behavior": "shake" } },
+/// "pause": { "span": { "behavior": "pause" } },
+/// "sound": { "span": {} },
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
-pub struct CustomTag {
-    /// Name the behavior is registered under.
-    pub behavior: String,
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct SpanTag {
+    /// Name of a behavior written in Rust (`register_tag_behavior` in `ramage-bevy`), applied to
+    /// the covered text. `pause` is built in: `[pause=0.5/]` pauses a progressive reveal.
+    pub behavior: Option<String>,
     /// Style of the covered text.
-    #[serde(default)]
     pub style: TextStyle,
     /// Style added on top of `style` while the pointer is over the covered text. Only
     /// `color`, `underline`, `strikethrough` and `background` are applied.
-    #[serde(default)]
     pub hover_style: Option<TextStyle>,
     /// Style added on top of `style` once the game has marked the tag as visited
     /// (`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and
     /// `background` are applied.
-    #[serde(default)]
     pub visited_style: Option<TextStyle>,
     /// Behavior when the pointer enters the covered text.
-    #[serde(default)]
     pub on_hover: Option<Behavior>,
     /// Behavior on click.
-    #[serde(default)]
     pub on_click: Option<Behavior>,
     /// Cursor shown over the covered text.
-    #[serde(default)]
     pub cursor: Option<Cursor>,
+}
+
+impl SpanTag {
+    /// Whether the covered text reacts to the pointer: with `onHover`, `onClick`, `cursor`,
+    /// `hoverStyle` or `visitedStyle`.
+    pub fn is_interactive(&self) -> bool {
+        self.on_hover.is_some()
+            || self.on_click.is_some()
+            || self.cursor.is_some()
+            || self.hover_style.is_some()
+            || self.visited_style.is_some()
+    }
 }
 
 /// Text style properties; unset properties are inherited from the enclosing tags.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct TextStyle {
     /// Font: a variant of the current family, or another family.
     pub font: Option<FontRef>,
@@ -358,18 +356,16 @@ impl std::fmt::Display for HexColor {
 /// Font selection in a style.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum FontRef {
-    /// A variant of the current family: `{ "Variant": "bold" }`.
+    /// A variant of the current family: `{ "variant": "bold" }`.
     Variant(FontVariant),
-    /// A family alias of the [`FontSet`].
+    /// A family alias of the [`FontSet`]: `{ "alias": "title" }`.
     Alias(String),
 }
 
-/// Font variants a [`FontFamily`] can provide.
-pub const FONT_VARIANTS: [&str; 4] = ["regular", "bold", "italic", "bold_italic"];
-
 /// A face of a font family, written by name: `"regular"`, `"bold"`, `"italic"` or
-/// `"bold_italic"` (see [`FONT_VARIANTS`]).
+/// `"boldItalic"` (see [`FontVariant::ALL`]).
 ///
 /// An unknown name does not make the whole file fail: it is kept as
 /// [`FontVariant::Unknown`], reported by validation, and ignored when rendering.
@@ -389,13 +385,21 @@ pub enum FontVariant {
 }
 
 impl FontVariant {
+    /// The variants a [`FontFamily`] can provide.
+    pub const ALL: [FontVariant; 4] = [
+        FontVariant::Regular,
+        FontVariant::Bold,
+        FontVariant::Italic,
+        FontVariant::BoldItalic,
+    ];
+
     /// The name of the variant, as written in a tag sheet.
     pub fn name(&self) -> &str {
         match self {
             FontVariant::Regular => "regular",
             FontVariant::Bold => "bold",
             FontVariant::Italic => "italic",
-            FontVariant::BoldItalic => "bold_italic",
+            FontVariant::BoldItalic => "boldItalic",
             FontVariant::Unknown(name) => name,
         }
     }
@@ -407,7 +411,7 @@ impl From<String> for FontVariant {
             "regular" => FontVariant::Regular,
             "bold" => FontVariant::Bold,
             "italic" => FontVariant::Italic,
-            "bold_italic" => FontVariant::BoldItalic,
+            "boldItalic" => FontVariant::BoldItalic,
             _ => FontVariant::Unknown(name),
         }
     }
@@ -428,6 +432,7 @@ impl From<FontVariant> for String {
 /// A size.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum Size {
     /// Logical pixels.
     Px(f32),
@@ -437,40 +442,20 @@ pub enum Size {
     Rem(f32),
 }
 
-/// A style plus behaviors.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(default, deny_unknown_fields)]
-pub struct Wrapper {
-    /// Style of the covered text.
-    pub style: TextStyle,
-    /// Style added on top of `style` while the pointer is over the covered text. Only
-    /// `color`, `underline`, `strikethrough` and `background` are applied.
-    pub hover_style: Option<TextStyle>,
-    /// Style added on top of `style` once the game has marked the tag as visited
-    /// (`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and
-    /// `background` are applied.
-    pub visited_style: Option<TextStyle>,
-    /// Behavior when the pointer enters the covered text.
-    pub on_hover: Option<Behavior>,
-    /// Behavior on click.
-    pub on_click: Option<Behavior>,
-    /// Cursor shown over the covered text.
-    pub cursor: Option<Cursor>,
-}
-
-/// A behavior triggered by a [`Wrapper`] tag.
+/// What a tag does when the pointer interacts with it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum Behavior {
-    /// Emit an event with this name.
+    /// Emit an event with this name: `{ "emit": "term_hover" }`.
     Emit(String),
 }
 
 /// Pointer cursor shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum Cursor {
     /// The default arrow.
@@ -488,7 +473,7 @@ pub enum Cursor {
 /// Inline content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Inline {
     /// Where the content comes from.
     pub source: InlineSource,
@@ -503,6 +488,7 @@ pub struct Inline {
 /// Source of inline content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum InlineSource {
     /// An icon of the [`IconSet`], named by the tag's value: `[icon=gold/]`.
@@ -512,7 +498,7 @@ pub enum InlineSource {
 /// Fonts: families by alias, with per-language overrides.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct FontSet {
     /// Families by alias.
     pub aliases: BTreeMap<String, FontFamily>,
@@ -539,7 +525,7 @@ impl FontSet {
 /// Font files of a family.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct FontFamily {
     /// Regular face.
     pub regular: String,
@@ -555,29 +541,29 @@ pub struct FontFamily {
 }
 
 impl FontFamily {
-    /// The file of a variant (see [`FONT_VARIANTS`]), if the family provides it.
-    pub fn variant(&self, variant: &str) -> Option<&str> {
+    /// The file of a variant, if the family provides it.
+    pub fn variant(&self, variant: &FontVariant) -> Option<&str> {
         match variant {
-            "regular" => Some(&self.regular),
-            "bold" => self.bold.as_deref(),
-            "italic" => self.italic.as_deref(),
-            "bold_italic" => self.bold_italic.as_deref(),
-            _ => None,
+            FontVariant::Regular => Some(&self.regular),
+            FontVariant::Bold => self.bold.as_deref(),
+            FontVariant::Italic => self.italic.as_deref(),
+            FontVariant::BoldItalic => self.bold_italic.as_deref(),
+            FontVariant::Unknown(_) => None,
         }
     }
 
-    /// All the files of the family, with their variant name.
-    pub fn files(&self) -> impl Iterator<Item = (&'static str, &str)> {
-        FONT_VARIANTS
+    /// All the files of the family, with their variant.
+    pub fn files(&self) -> impl Iterator<Item = (FontVariant, &str)> {
+        FontVariant::ALL
             .into_iter()
-            .filter_map(|variant| self.variant(variant).map(|file| (variant, file)))
+            .filter_map(|variant| self.variant(&variant).map(|file| (variant, file)))
     }
 }
 
 /// Icons by name.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(deny_unknown_fields)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct IconSet {
     /// Icons by name.
     pub icons: BTreeMap<String, Icon>,
@@ -586,10 +572,12 @@ pub struct IconSet {
 /// An icon.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub enum Icon {
     /// A whole image file.
     Image(String),
     /// A tile of a texture atlas.
+    #[serde(rename_all = "camelCase")]
     Atlas {
         /// Image file of the atlas.
         image: String,
@@ -657,15 +645,15 @@ mod tests {
         assert_eq!(fonts.resolve_alias("body", Some("ja")), "body_cjk");
         assert_eq!(fonts.resolve_alias("body", Some("fr")), "body");
         assert_eq!(
-            fonts.aliases["body"].variant("bold"),
+            fonts.aliases["body"].variant(&FontVariant::Bold),
             Some("fonts/Body-Bold.ttf")
         );
         assert_eq!(fonts.aliases["body"].files().count(), 2);
 
         let icons: IconSet = from_jsonc(
             r#"{ "icons": {
-                "gold": { "Image": "icons/gold.png" },
-                "wheat": { "Atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
+                "gold": { "image": "icons/gold.png" },
+                "wheat": { "atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
             } }"#,
         )
         .unwrap();
@@ -675,10 +663,10 @@ mod tests {
     #[test]
     fn sheets_merge() {
         let base: TagSheet =
-            from_jsonc(r##"{ "tags": { "b": { "Style": { "color": "#000" } }, "i": { "Custom": { "behavior": "x" } } } }"##)
+            from_jsonc(r##"{ "tags": { "b": { "style": { "color": "#000" } }, "i": { "span": { "behavior": "x" } } } }"##)
                 .unwrap();
         let theme: TagSheet = from_jsonc(
-            r##"{ "extends": "base.jsonc", "tags": { "b": { "Style": { "color": "#fff" } } } }"##,
+            r##"{ "extends": "base.jsonc", "tags": { "b": { "style": { "color": "#fff" } } } }"##,
         )
         .unwrap();
         assert_eq!(theme.extends.as_deref(), Some("base.jsonc"));
@@ -694,8 +682,8 @@ mod tests {
     fn invalid_colors_and_variants_are_kept_not_rejected() {
         let sheet: TagSheet = from_jsonc(
             r##"{ "tags": {
-                "ok": { "Style": { "color": "#d4a017", "font": { "Variant": "bold" } } },
-                "bad": { "Style": { "color": "red", "background": "#12345", "font": { "Variant": "heavy" } } }
+                "ok": { "style": { "color": "#d4a017", "font": { "variant": "bold" } } },
+                "bad": { "style": { "color": "red", "background": "#12345", "font": { "variant": "heavy" } } }
             } }"##,
         )
         .unwrap();
@@ -718,12 +706,12 @@ mod tests {
     fn custom_tags_can_style_and_interact() {
         let sheet: TagSheet = from_jsonc(
             r##"{ "tags": {
-                "pause": { "Custom": { "behavior": "pause" } },
-                "tip": { "Custom": {
+                "pause": { "span": { "behavior": "pause" } },
+                "tip": { "span": {
                     "behavior": "tip",
                     "style": { "color": "#7fb3ff", "underline": true },
-                    "on_hover": { "Emit": "tip_hover" },
-                    "cursor": "Help"
+                    "onHover": { "emit": "tip_hover" },
+                    "cursor": "help"
                 } }
             } }"##,
         )
@@ -736,21 +724,23 @@ mod tests {
         assert_eq!(tip.style().unwrap().underline, Some(true));
         assert_eq!(tip.on_hover(), Some(&Behavior::Emit("tip_hover".into())));
         assert_eq!(tip.cursor(), Some(Cursor::Help));
-        // The short form is gone.
-        assert!(from_jsonc::<TagSheet>(r#"{ "tags": { "x": { "Custom": "x" } } }"#).is_err());
+        // Every field is optional.
+        let empty = from_jsonc::<TagSheet>(r#"{ "tags": { "x": { "span": {} } } }"#).unwrap();
+        assert!(!empty.get("x").unwrap().is_interactive());
+        assert_eq!(empty.get("x").unwrap().behavior(), None);
     }
 
     #[test]
     fn hover_and_visited_styles() {
         let sheet: TagSheet = from_jsonc(
             r##"{ "tags": {
-                "link": { "Wrapper": {
+                "link": { "span": {
                     "style": { "color": "#5dade2" },
-                    "hover_style": { "color": "#aed6f1" },
-                    "visited_style": { "color": "#9b7fd4", "underline": false }
+                    "hoverStyle": { "color": "#aed6f1" },
+                    "visitedStyle": { "color": "#9b7fd4", "underline": false }
                 } },
-                "plain": { "Wrapper": { "style": { "color": "#fff" } } },
-                "hl": { "Custom": { "behavior": "hl", "hover_style": { "background": "#000" } } }
+                "plain": { "span": { "style": { "color": "#fff" } } },
+                "hl": { "span": { "behavior": "hl", "hoverStyle": { "background": "#000" } } }
             } }"##,
         )
         .unwrap();
@@ -766,22 +756,48 @@ mod tests {
         assert_eq!(link.visited_style().unwrap().underline, Some(false));
         assert_eq!(sheet.get("plain").unwrap().hover_style(), None);
         assert_eq!(sheet.get("plain").unwrap().visited_style(), None);
+        // A span with only a style does not react to the pointer.
+        assert!(!sheet.get("plain").unwrap().is_interactive());
         let hl = sheet.get("hl").unwrap();
         assert!(hl.is_interactive());
         assert!(hl.hover_style().is_some());
     }
 
     #[test]
+    fn names_are_camel_case() {
+        let fonts: FontSet = from_jsonc(
+            r#"{ "aliases": { "body": { "regular": "r.ttf", "boldItalic": "bi.ttf" } }, "default": "body" }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            fonts.aliases["body"].variant(&FontVariant::BoldItalic),
+            Some("bi.ttf")
+        );
+        let sheet: TagSheet = from_jsonc(
+            r##"{ "tags": { "x": { "span": { "style": { "font": { "variant": "boldItalic" }, "size": { "rem": 2 } }, "cursor": "notAllowed" } } } }"##,
+        )
+        .unwrap();
+        let x = sheet.get("x").unwrap();
+        assert_eq!(
+            x.style().unwrap().font,
+            Some(FontRef::Variant(FontVariant::BoldItalic))
+        );
+        assert_eq!(x.cursor(), Some(Cursor::NotAllowed));
+        // The old PascalCase names are rejected.
+        assert!(from_jsonc::<TagSheet>(r##"{ "tags": { "x": { "Style": {} } } }"##).is_err());
+    }
+
+    #[test]
     fn unknown_fields_are_rejected() {
         assert!(
-            from_jsonc::<TagSheet>(r##"{ "tags": { "b": { "Style": { "colour": "#fff" } } } }"##)
+            from_jsonc::<TagSheet>(r##"{ "tags": { "b": { "style": { "colour": "#fff" } } } }"##)
                 .is_err()
         );
     }
 
     #[test]
     fn comments_keep_error_positions() {
-        let source = "/* a block\n   comment */ {\n  // a line comment\n  \"tags\": { \"b\": { \"Style\": { \"colour\": \"#fff\" } } }\n}";
+        let source = "/* a block\n   comment */ {\n  // a line comment\n  \"tags\": { \"b\": { \"style\": { \"colour\": \"#fff\" } } }\n}";
         let error = from_jsonc::<TagSheet>(source).unwrap_err();
         assert_eq!(error.line, 4, "{error}");
         assert!(

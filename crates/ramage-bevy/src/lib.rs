@@ -71,7 +71,7 @@ pub mod prelude {
 
 /// The ramage plugin: asset loaders, composition of [`RichText`], tag events.
 ///
-/// Needs Bevy's `AssetPlugin`, and `ScenePlugin` for custom tag behaviors (both are in
+/// Needs Bevy's `AssetPlugin`, and `ScenePlugin` for tag behaviors (both are in
 /// `DefaultPlugins`).
 #[derive(Debug, Clone)]
 pub struct RamagePlugin {
@@ -135,7 +135,7 @@ impl RamagePlugin {
         self
     }
 
-    /// The icon set, needed by `Inline` tags with `"source": "Icon"`.
+    /// The icon set, needed by `Inline` tags with `"source": "icon"`.
     pub fn icons(mut self, path: impl Into<String>) -> Self {
         self.icons = Some(path.into());
         self

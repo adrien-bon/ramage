@@ -155,11 +155,11 @@ pub struct RichTextState {
     resolver: Option<(u64, u64)>,
     /// Spans (and inline images) spawned for the text.
     spans: Vec<Entity>,
-    /// Interactive zones (wrapper tags), by index.
+    /// Interactive zones (span tags that react to the pointer), by index.
     pub(crate) zones: Vec<Zone>,
     /// Zones under a pointer.
     pub(crate) hovered: Vec<usize>,
-    /// Self-closing custom tags (pauses...), for the revealer.
+    /// Self-closing span tags (pauses...), for the revealer.
     pub(crate) points: Vec<Attribute>,
     /// Spans whose look depends on hovered or visited zones.
     pub(crate) looks: Vec<DynamicLook>,
@@ -183,14 +183,14 @@ pub(crate) struct Timeline {
     pub(crate) items: Vec<(Entity, usize, usize)>,
     /// Pauses: unit after which to pause, and for how long (seconds).
     pub(crate) pauses: Vec<(usize, f32)>,
-    /// Self-closing custom tags: unit at which they are reached, index in
+    /// Self-closing span tags: unit at which they are reached, index in
     /// [`RichTextState::points`].
     pub(crate) marks: Vec<(usize, usize)>,
     /// Total number of units.
     pub(crate) units: usize,
 }
 
-/// Name of the custom behavior the revealer treats as a pause: `"pause": { "Custom": {
+/// Name of the behavior the revealer treats as a pause: `"pause": { "span": {
 /// "behavior": "pause" } }` in the tag sheet, `[pause=0.5/]` in a text (seconds; 0.5 when omitted).
 pub const PAUSE_BEHAVIOR: &str = "pause";
 
@@ -205,13 +205,13 @@ impl RichTextState {
         &self.marked
     }
 
-    /// Self-closing custom tags, with their grapheme position.
+    /// Self-closing span tags, with their grapheme position.
     pub fn points(&self) -> &[Attribute] {
         &self.points
     }
 }
 
-/// An interactive zone: the spans covered by one wrapper tag.
+/// An interactive zone: the spans covered by one interactive span tag.
 #[derive(Debug, Clone)]
 pub(crate) struct Zone {
     pub(crate) attribute: Attribute,
@@ -359,7 +359,7 @@ pub struct RichSpan {
 }
 
 impl RichSpan {
-    /// Whether the span is covered by an interactive (wrapper) tag.
+    /// Whether the span is covered by an interactive span tag.
     pub fn is_interactive(&self) -> bool {
         !self.zones.is_empty()
     }
@@ -776,7 +776,7 @@ fn compose_one(
     state.timeline = Timeline::default();
     let mut zone_of = vec![None; attributes.len()];
     for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
-        // Wrappers, and custom tags with a behavior or a cursor, make interactive zones.
+        // Span tags that react to the pointer make interactive zones.
         if let Some(def) = def
             && def.is_interactive()
         {
@@ -848,8 +848,10 @@ fn compose_one(
                     span.insert(TextBackgroundColor(background));
                 }
                 for &index in &active {
-                    if let Some(TagDef::Custom(custom)) = defs[index] {
-                        apply_behavior(&mut span, behaviors, &custom.behavior, &attributes[index]);
+                    if let Some(behavior) = defs[index].and_then(TagDef::behavior)
+                        && behavior != PAUSE_BEHAVIOR
+                    {
+                        apply_behavior(&mut span, behaviors, behavior, &attributes[index]);
                     }
                 }
                 let entity = span.id();
@@ -917,8 +919,8 @@ fn compose_one(
                         timeline.items.push((entity, timeline.units, 1));
                         timeline.units += 1;
                     }
-                    Some(TagDef::Custom(custom)) => {
-                        if custom.behavior == PAUSE_BEHAVIOR {
+                    Some(TagDef::Span(span)) => {
+                        if span.behavior.as_deref() == Some(PAUSE_BEHAVIOR) {
                             let seconds = attribute.value().and_then(|v| v.as_f32()).unwrap_or(0.5);
                             let timeline = &mut state.timeline;
                             timeline.pauses.push((timeline.units, seconds.max(0.0)));
@@ -945,7 +947,7 @@ fn apply_behavior(
             span.apply_scene(scene);
         }
         None => warn_once(&format!(
-            "ramage-bevy: no behavior registered for Custom(\"{name}\")"
+            "ramage-bevy: no behavior registered under \"{name}\" (register_tag_behavior)"
         )),
     }
 }

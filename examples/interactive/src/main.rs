@@ -8,8 +8,8 @@
 //!
 //! What a tag does is data: in `assets/ui/tags.jsonc`, `term` emits `term_hover` and
 //! `term_click` with the help cursor, `link` emits `link_click` with the pointer cursor. The
-//! game decides what the events mean. The colors under the pointer come from `hover_style`, the
-//! color of visited links from `visited_style`: the game only marks a clicked link in
+//! game decides what the events mean. The colors under the pointer come from `hoverStyle`, the
+//! color of visited links from `visitedStyle`: the game only marks a clicked link in
 //! `VisitedTags`.
 
 use bevy::{
@@ -197,7 +197,7 @@ fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, Wi
 
 /// What a link does is up to the game: here, a status line. The link's value is inserted as
 /// an argument, so it is shown as written even if it contains brackets. The link is marked as
-/// visited: every text showing it gives it the tag sheet's `visited_style`.
+/// visited: every text showing it gives it the tag sheet's `visitedStyle`.
 fn links(
     event: On<TagClicked>,
     mut status: Single<&mut RichText, With<Status>>,

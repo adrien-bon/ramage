@@ -42,9 +42,9 @@ fn app() -> App {
     });
     let sheet: TagSheet = from_jsonc(
         r#"{ "tags": {
-            "pause": { "Custom": { "behavior": "pause" } },
-            "sound": { "Custom": { "behavior": "sound" } },
-            "icon": { "Inline": { "source": "Icon" } }
+            "pause": { "span": { "behavior": "pause" } },
+            "sound": { "span": {} },
+            "icon": { "inline": { "source": "icon" } }
         } }"#,
     )
     .unwrap();

@@ -21,7 +21,7 @@ use crate::{
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct TagInfo {
-    /// The name given by the tag sheet: `{ "Emit": "show_tooltip" }` gives `show_tooltip`.
+    /// The name given by the tag sheet: `{ "emit": "show_tooltip" }` gives `show_tooltip`.
     pub name: String,
     /// The tag: `term` for `[term=iron_price]`.
     pub tag: String,

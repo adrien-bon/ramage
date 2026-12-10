@@ -20,19 +20,19 @@
   "additionalProperties": false,
   "definitions": {
     "Behavior": {
-      "description": "A behavior triggered by a `Wrapper` tag.",
+      "description": "What a tag does when the pointer interacts with it.",
       "oneOf": [
         {
-          "description": "Emit an event with this name.",
+          "description": "Emit an event with this name: `{ \"emit\": \"term_hover\" }`.",
           "type": "object",
           "properties": {
-            "Emit": {
+            "emit": {
               "type": "string"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Emit"
+            "emit"
           ]
         }
       ]
@@ -43,360 +43,57 @@
         {
           "description": "The default arrow.",
           "type": "string",
-          "const": "Default"
+          "const": "default"
         },
         {
           "description": "A hand, for clickable text.",
           "type": "string",
-          "const": "Pointer"
+          "const": "pointer"
         },
         {
           "description": "A text cursor.",
           "type": "string",
-          "const": "Text"
+          "const": "text"
         },
         {
           "description": "A question mark.",
           "type": "string",
-          "const": "Help"
+          "const": "help"
         },
         {
           "description": "Not allowed.",
           "type": "string",
-          "const": "NotAllowed"
+          "const": "notAllowed"
         }
-      ]
-    },
-    "CustomTag": {
-      "description": "A tag whose behavior is written in Rust (`register_tag_behavior` in `ramage-bevy`). It can\nalso style its text and react to the pointer, like a `Wrapper`:\n\n```jsonc\n\"tip\": { \"Custom\": { \"behavior\": \"tip\", \"style\": { \"color\": \"#7fb3ff\", \"underline\": true } } },\n\"pause\": { \"Custom\": { \"behavior\": \"pause\" } },\n```",
-      "type": "object",
-      "properties": {
-        "behavior": {
-          "description": "Name the behavior is registered under.",
-          "type": "string"
-        },
-        "cursor": {
-          "description": "Cursor shown over the covered text.",
-          "oneOf": [
-            {
-              "description": "The default arrow.",
-              "type": "string",
-              "const": "Default"
-            },
-            {
-              "description": "A hand, for clickable text.",
-              "type": "string",
-              "const": "Pointer"
-            },
-            {
-              "description": "A text cursor.",
-              "type": "string",
-              "const": "Text"
-            },
-            {
-              "description": "A question mark.",
-              "type": "string",
-              "const": "Help"
-            },
-            {
-              "description": "Not allowed.",
-              "type": "string",
-              "const": "NotAllowed"
-            }
-          ]
-        },
-        "hover_style": {
-          "description": "Style added on top of `style` while the pointer is over the covered text. Only\n`color`, `underline`, `strikethrough` and `background` are applied.",
-          "type": "object",
-          "properties": {
-            "background": {
-              "description": "Background color behind the text.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "color": {
-              "description": "Text color.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "font": {
-              "description": "Font: a variant of the current family, or another family.",
-              "oneOf": [
-                {
-                  "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
-                  "type": "object",
-                  "properties": {
-                    "Variant": {
-                      "$ref": "#/definitions/FontVariant"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Variant"
-                  ]
-                },
-                {
-                  "description": "A family alias of the `FontSet`.",
-                  "type": "object",
-                  "properties": {
-                    "Alias": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Alias"
-                  ]
-                }
-              ]
-            },
-            "size": {
-              "description": "Font size.",
-              "oneOf": [
-                {
-                  "description": "Logical pixels.",
-                  "type": "object",
-                  "properties": {
-                    "Px": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Px"
-                  ]
-                },
-                {
-                  "description": "Relative to the current font size.",
-                  "type": "object",
-                  "properties": {
-                    "Em": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Em"
-                  ]
-                },
-                {
-                  "description": "Relative to the root font size.",
-                  "type": "object",
-                  "properties": {
-                    "Rem": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Rem"
-                  ]
-                }
-              ]
-            },
-            "strikethrough": {
-              "description": "Strike the text through.",
-              "type": "boolean"
-            },
-            "underline": {
-              "description": "Underline the text.",
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "on_click": {
-          "description": "Behavior on click.",
-          "oneOf": [
-            {
-              "description": "Emit an event with this name.",
-              "type": "object",
-              "properties": {
-                "Emit": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "required": [
-                "Emit"
-              ]
-            }
-          ]
-        },
-        "on_hover": {
-          "description": "Behavior when the pointer enters the covered text.",
-          "oneOf": [
-            {
-              "description": "Emit an event with this name.",
-              "type": "object",
-              "properties": {
-                "Emit": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "required": [
-                "Emit"
-              ]
-            }
-          ]
-        },
-        "style": {
-          "description": "Style of the covered text.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/TextStyle"
-            }
-          ],
-          "default": {}
-        },
-        "visited_style": {
-          "description": "Style added on top of `style` once the game has marked the tag as visited\n(`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and\n`background` are applied.",
-          "type": "object",
-          "properties": {
-            "background": {
-              "description": "Background color behind the text.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "color": {
-              "description": "Text color.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "font": {
-              "description": "Font: a variant of the current family, or another family.",
-              "oneOf": [
-                {
-                  "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
-                  "type": "object",
-                  "properties": {
-                    "Variant": {
-                      "$ref": "#/definitions/FontVariant"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Variant"
-                  ]
-                },
-                {
-                  "description": "A family alias of the `FontSet`.",
-                  "type": "object",
-                  "properties": {
-                    "Alias": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Alias"
-                  ]
-                }
-              ]
-            },
-            "size": {
-              "description": "Font size.",
-              "oneOf": [
-                {
-                  "description": "Logical pixels.",
-                  "type": "object",
-                  "properties": {
-                    "Px": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Px"
-                  ]
-                },
-                {
-                  "description": "Relative to the current font size.",
-                  "type": "object",
-                  "properties": {
-                    "Em": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Em"
-                  ]
-                },
-                {
-                  "description": "Relative to the root font size.",
-                  "type": "object",
-                  "properties": {
-                    "Rem": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Rem"
-                  ]
-                }
-              ]
-            },
-            "strikethrough": {
-              "description": "Strike the text through.",
-              "type": "boolean"
-            },
-            "underline": {
-              "description": "Underline the text.",
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "behavior"
       ]
     },
     "FontRef": {
       "description": "Font selection in a style.",
       "oneOf": [
         {
-          "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
+          "description": "A variant of the current family: `{ \"variant\": \"bold\" }`.",
           "type": "object",
           "properties": {
-            "Variant": {
+            "variant": {
               "$ref": "#/definitions/FontVariant"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Variant"
+            "variant"
           ]
         },
         {
-          "description": "A family alias of the `FontSet`.",
+          "description": "A family alias of the `FontSet`: `{ \"alias\": \"title\" }`.",
           "type": "object",
           "properties": {
-            "Alias": {
+            "alias": {
               "type": "string"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Alias"
+            "alias"
           ]
         }
       ]
@@ -409,7 +106,7 @@
             "regular",
             "bold",
             "italic",
-            "bold_italic"
+            "boldItalic"
           ]
         },
         {
@@ -435,42 +132,42 @@
               "description": "Logical pixels.",
               "type": "object",
               "properties": {
-                "Px": {
+                "px": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Px"
+                "px"
               ]
             },
             {
               "description": "Relative to the current font size.",
               "type": "object",
               "properties": {
-                "Em": {
+                "em": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Em"
+                "em"
               ]
             },
             {
               "description": "Relative to the root font size.",
               "type": "object",
               "properties": {
-                "Rem": {
+                "rem": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Rem"
+                "rem"
               ]
             }
           ]
@@ -490,42 +187,42 @@
               "description": "Logical pixels.",
               "type": "object",
               "properties": {
-                "Px": {
+                "px": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Px"
+                "px"
               ]
             },
             {
               "description": "Relative to the current font size.",
               "type": "object",
               "properties": {
-                "Em": {
+                "em": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Em"
+                "em"
               ]
             },
             {
               "description": "Relative to the root font size.",
               "type": "object",
               "properties": {
-                "Rem": {
+                "rem": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Rem"
+                "rem"
               ]
             }
           ]
@@ -542,7 +239,7 @@
         {
           "description": "An icon of the `IconSet`, named by the tag's value: `[icon=gold/]`.",
           "type": "string",
-          "const": "Icon"
+          "const": "icon"
         }
       ]
     },
@@ -553,45 +250,345 @@
           "description": "Logical pixels.",
           "type": "object",
           "properties": {
-            "Px": {
+            "px": {
               "type": "number",
               "format": "float"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Px"
+            "px"
           ]
         },
         {
           "description": "Relative to the current font size.",
           "type": "object",
           "properties": {
-            "Em": {
+            "em": {
               "type": "number",
               "format": "float"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Em"
+            "em"
           ]
         },
         {
           "description": "Relative to the root font size.",
           "type": "object",
           "properties": {
-            "Rem": {
+            "rem": {
               "type": "number",
               "format": "float"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Rem"
+            "rem"
           ]
         }
       ]
+    },
+    "SpanTag": {
+      "description": "A `span` tag: everything is optional.\n\n```jsonc\n\"term\":  { \"span\": {\n  \"style\": { \"color\": \"#7fb3ff\", \"underline\": true },\n  \"hoverStyle\": { \"color\": \"#b3d1ff\" },\n  \"onHover\": { \"emit\": \"term_hover\" },\n  \"cursor\": \"help\"\n} },\n\"shake\": { \"span\": { \"behavior\": \"shake\" } },\n\"pause\": { \"span\": { \"behavior\": \"pause\" } },\n\"sound\": { \"span\": {} },\n```",
+      "type": "object",
+      "properties": {
+        "behavior": {
+          "description": "Name of a behavior written in Rust (`register_tag_behavior` in `ramage-bevy`), applied to\nthe covered text. `pause` is built in: `[pause=0.5/]` pauses a progressive reveal.",
+          "type": "string"
+        },
+        "cursor": {
+          "description": "Cursor shown over the covered text.",
+          "oneOf": [
+            {
+              "description": "The default arrow.",
+              "type": "string",
+              "const": "default"
+            },
+            {
+              "description": "A hand, for clickable text.",
+              "type": "string",
+              "const": "pointer"
+            },
+            {
+              "description": "A text cursor.",
+              "type": "string",
+              "const": "text"
+            },
+            {
+              "description": "A question mark.",
+              "type": "string",
+              "const": "help"
+            },
+            {
+              "description": "Not allowed.",
+              "type": "string",
+              "const": "notAllowed"
+            }
+          ]
+        },
+        "hoverStyle": {
+          "description": "Style added on top of `style` while the pointer is over the covered text. Only\n`color`, `underline`, `strikethrough` and `background` are applied.",
+          "type": "object",
+          "properties": {
+            "background": {
+              "description": "Background color behind the text.",
+              "type": "string",
+              "format": "color",
+              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
+            },
+            "color": {
+              "description": "Text color.",
+              "type": "string",
+              "format": "color",
+              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
+            },
+            "font": {
+              "description": "Font: a variant of the current family, or another family.",
+              "oneOf": [
+                {
+                  "description": "A variant of the current family: `{ \"variant\": \"bold\" }`.",
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "$ref": "#/definitions/FontVariant"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "variant"
+                  ]
+                },
+                {
+                  "description": "A family alias of the `FontSet`: `{ \"alias\": \"title\" }`.",
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "alias"
+                  ]
+                }
+              ]
+            },
+            "size": {
+              "description": "Font size.",
+              "oneOf": [
+                {
+                  "description": "Logical pixels.",
+                  "type": "object",
+                  "properties": {
+                    "px": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "px"
+                  ]
+                },
+                {
+                  "description": "Relative to the current font size.",
+                  "type": "object",
+                  "properties": {
+                    "em": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "em"
+                  ]
+                },
+                {
+                  "description": "Relative to the root font size.",
+                  "type": "object",
+                  "properties": {
+                    "rem": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "rem"
+                  ]
+                }
+              ]
+            },
+            "strikethrough": {
+              "description": "Strike the text through.",
+              "type": "boolean"
+            },
+            "underline": {
+              "description": "Underline the text.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "onClick": {
+          "description": "Behavior on click.",
+          "oneOf": [
+            {
+              "description": "Emit an event with this name: `{ \"emit\": \"term_hover\" }`.",
+              "type": "object",
+              "properties": {
+                "emit": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "emit"
+              ]
+            }
+          ]
+        },
+        "onHover": {
+          "description": "Behavior when the pointer enters the covered text.",
+          "oneOf": [
+            {
+              "description": "Emit an event with this name: `{ \"emit\": \"term_hover\" }`.",
+              "type": "object",
+              "properties": {
+                "emit": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "emit"
+              ]
+            }
+          ]
+        },
+        "style": {
+          "description": "Style of the covered text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextStyle"
+            }
+          ],
+          "default": {}
+        },
+        "visitedStyle": {
+          "description": "Style added on top of `style` once the game has marked the tag as visited\n(`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and\n`background` are applied.",
+          "type": "object",
+          "properties": {
+            "background": {
+              "description": "Background color behind the text.",
+              "type": "string",
+              "format": "color",
+              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
+            },
+            "color": {
+              "description": "Text color.",
+              "type": "string",
+              "format": "color",
+              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
+            },
+            "font": {
+              "description": "Font: a variant of the current family, or another family.",
+              "oneOf": [
+                {
+                  "description": "A variant of the current family: `{ \"variant\": \"bold\" }`.",
+                  "type": "object",
+                  "properties": {
+                    "variant": {
+                      "$ref": "#/definitions/FontVariant"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "variant"
+                  ]
+                },
+                {
+                  "description": "A family alias of the `FontSet`: `{ \"alias\": \"title\" }`.",
+                  "type": "object",
+                  "properties": {
+                    "alias": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "alias"
+                  ]
+                }
+              ]
+            },
+            "size": {
+              "description": "Font size.",
+              "oneOf": [
+                {
+                  "description": "Logical pixels.",
+                  "type": "object",
+                  "properties": {
+                    "px": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "px"
+                  ]
+                },
+                {
+                  "description": "Relative to the current font size.",
+                  "type": "object",
+                  "properties": {
+                    "em": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "em"
+                  ]
+                },
+                {
+                  "description": "Relative to the root font size.",
+                  "type": "object",
+                  "properties": {
+                    "rem": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "rem"
+                  ]
+                }
+              ]
+            },
+            "strikethrough": {
+              "description": "Strike the text through.",
+              "type": "boolean"
+            },
+            "underline": {
+              "description": "Underline the text.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "TagDef": {
       "description": "What a tag does.",
@@ -600,52 +597,39 @@
           "description": "Changes how the covered text looks; styles stack.",
           "type": "object",
           "properties": {
-            "Style": {
+            "style": {
               "$ref": "#/definitions/TextStyle"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Style"
+            "style"
           ]
         },
         {
-          "description": "A style plus behaviors (hover, click) on the covered text.",
+          "description": "A style, interaction (hover, click, cursor) and a behavior written in Rust, all\noptional. Self-closing (`[pause=0.5/]`, `[sound=chime/]`), it marks a point of the text\nthat a progressive reveal announces.",
           "type": "object",
           "properties": {
-            "Wrapper": {
-              "$ref": "#/definitions/Wrapper"
+            "span": {
+              "$ref": "#/definitions/SpanTag"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Wrapper"
+            "span"
           ]
         },
         {
           "description": "Replaced by inline content (an image); used self-closing: `[icon=gold/]`.",
           "type": "object",
           "properties": {
-            "Inline": {
+            "inline": {
               "$ref": "#/definitions/Inline"
             }
           },
           "additionalProperties": false,
           "required": [
-            "Inline"
-          ]
-        },
-        {
-          "description": "A behavior registered in Rust, with an optional style and interaction.",
-          "type": "object",
-          "properties": {
-            "Custom": {
-              "$ref": "#/definitions/CustomTag"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "Custom"
+            "inline"
           ]
         }
       ]
@@ -672,29 +656,29 @@
           "description": "Font: a variant of the current family, or another family.",
           "oneOf": [
             {
-              "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
+              "description": "A variant of the current family: `{ \"variant\": \"bold\" }`.",
               "type": "object",
               "properties": {
-                "Variant": {
+                "variant": {
                   "$ref": "#/definitions/FontVariant"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Variant"
+                "variant"
               ]
             },
             {
-              "description": "A family alias of the `FontSet`.",
+              "description": "A family alias of the `FontSet`: `{ \"alias\": \"title\" }`.",
               "type": "object",
               "properties": {
-                "Alias": {
+                "alias": {
                   "type": "string"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Alias"
+                "alias"
               ]
             }
           ]
@@ -706,42 +690,42 @@
               "description": "Logical pixels.",
               "type": "object",
               "properties": {
-                "Px": {
+                "px": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Px"
+                "px"
               ]
             },
             {
               "description": "Relative to the current font size.",
               "type": "object",
               "properties": {
-                "Em": {
+                "em": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Em"
+                "em"
               ]
             },
             {
               "description": "Relative to the root font size.",
               "type": "object",
               "properties": {
-                "Rem": {
+                "rem": {
                   "type": "number",
                   "format": "float"
                 }
               },
               "additionalProperties": false,
               "required": [
-                "Rem"
+                "rem"
               ]
             }
           ]
@@ -753,302 +737,6 @@
         "underline": {
           "description": "Underline the text.",
           "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "Wrapper": {
-      "description": "A style plus behaviors.",
-      "type": "object",
-      "properties": {
-        "cursor": {
-          "description": "Cursor shown over the covered text.",
-          "oneOf": [
-            {
-              "description": "The default arrow.",
-              "type": "string",
-              "const": "Default"
-            },
-            {
-              "description": "A hand, for clickable text.",
-              "type": "string",
-              "const": "Pointer"
-            },
-            {
-              "description": "A text cursor.",
-              "type": "string",
-              "const": "Text"
-            },
-            {
-              "description": "A question mark.",
-              "type": "string",
-              "const": "Help"
-            },
-            {
-              "description": "Not allowed.",
-              "type": "string",
-              "const": "NotAllowed"
-            }
-          ]
-        },
-        "hover_style": {
-          "description": "Style added on top of `style` while the pointer is over the covered text. Only\n`color`, `underline`, `strikethrough` and `background` are applied.",
-          "type": "object",
-          "properties": {
-            "background": {
-              "description": "Background color behind the text.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "color": {
-              "description": "Text color.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "font": {
-              "description": "Font: a variant of the current family, or another family.",
-              "oneOf": [
-                {
-                  "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
-                  "type": "object",
-                  "properties": {
-                    "Variant": {
-                      "$ref": "#/definitions/FontVariant"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Variant"
-                  ]
-                },
-                {
-                  "description": "A family alias of the `FontSet`.",
-                  "type": "object",
-                  "properties": {
-                    "Alias": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Alias"
-                  ]
-                }
-              ]
-            },
-            "size": {
-              "description": "Font size.",
-              "oneOf": [
-                {
-                  "description": "Logical pixels.",
-                  "type": "object",
-                  "properties": {
-                    "Px": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Px"
-                  ]
-                },
-                {
-                  "description": "Relative to the current font size.",
-                  "type": "object",
-                  "properties": {
-                    "Em": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Em"
-                  ]
-                },
-                {
-                  "description": "Relative to the root font size.",
-                  "type": "object",
-                  "properties": {
-                    "Rem": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Rem"
-                  ]
-                }
-              ]
-            },
-            "strikethrough": {
-              "description": "Strike the text through.",
-              "type": "boolean"
-            },
-            "underline": {
-              "description": "Underline the text.",
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "on_click": {
-          "description": "Behavior on click.",
-          "oneOf": [
-            {
-              "description": "Emit an event with this name.",
-              "type": "object",
-              "properties": {
-                "Emit": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "required": [
-                "Emit"
-              ]
-            }
-          ]
-        },
-        "on_hover": {
-          "description": "Behavior when the pointer enters the covered text.",
-          "oneOf": [
-            {
-              "description": "Emit an event with this name.",
-              "type": "object",
-              "properties": {
-                "Emit": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": false,
-              "required": [
-                "Emit"
-              ]
-            }
-          ]
-        },
-        "style": {
-          "description": "Style of the covered text.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/TextStyle"
-            }
-          ],
-          "default": {}
-        },
-        "visited_style": {
-          "description": "Style added on top of `style` once the game has marked the tag as visited\n(`VisitedTags` in `ramage-bevy`). Only `color`, `underline`, `strikethrough` and\n`background` are applied.",
-          "type": "object",
-          "properties": {
-            "background": {
-              "description": "Background color behind the text.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "color": {
-              "description": "Text color.",
-              "type": "string",
-              "format": "color",
-              "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-              "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
-            },
-            "font": {
-              "description": "Font: a variant of the current family, or another family.",
-              "oneOf": [
-                {
-                  "description": "A variant of the current family: `{ \"Variant\": \"bold\" }`.",
-                  "type": "object",
-                  "properties": {
-                    "Variant": {
-                      "$ref": "#/definitions/FontVariant"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Variant"
-                  ]
-                },
-                {
-                  "description": "A family alias of the `FontSet`.",
-                  "type": "object",
-                  "properties": {
-                    "Alias": {
-                      "type": "string"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Alias"
-                  ]
-                }
-              ]
-            },
-            "size": {
-              "description": "Font size.",
-              "oneOf": [
-                {
-                  "description": "Logical pixels.",
-                  "type": "object",
-                  "properties": {
-                    "Px": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Px"
-                  ]
-                },
-                {
-                  "description": "Relative to the current font size.",
-                  "type": "object",
-                  "properties": {
-                    "Em": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Em"
-                  ]
-                },
-                {
-                  "description": "Relative to the root font size.",
-                  "type": "object",
-                  "properties": {
-                    "Rem": {
-                      "type": "number",
-                      "format": "float"
-                    }
-                  },
-                  "additionalProperties": false,
-                  "required": [
-                    "Rem"
-                  ]
-                }
-              ]
-            },
-            "strikethrough": {
-              "description": "Strike the text through.",
-              "type": "boolean"
-            },
-            "underline": {
-              "description": "Underline the text.",
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
         }
       },
       "additionalProperties": false

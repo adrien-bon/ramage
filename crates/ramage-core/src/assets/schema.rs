@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema, transform::Transform};
 use serde_json::{Map, Value, json};
 
-use super::{FONT_VARIANTS, FontSet, FontVariant, HexColor, IconSet, TagSheet};
+use super::{FontSet, FontVariant, HexColor, IconSet, TagSheet};
 use crate::strings::StringTable;
 
 impl JsonSchema for HexColor {
@@ -36,9 +36,10 @@ impl JsonSchema for FontVariant {
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         // Any name is accepted (validation reports an unknown one); the known ones are offered
         // for completion.
+        let known: Vec<&str> = FontVariant::ALL.iter().map(FontVariant::name).collect();
         json_schema!({
             "description": "A face of a font family.",
-            "anyOf": [{ "enum": FONT_VARIANTS }, { "type": "string" }]
+            "anyOf": [{ "enum": known }, { "type": "string" }]
         })
     }
 }
@@ -140,7 +141,7 @@ fn drop_null_members(value: &mut Value) {
     }
 }
 
-/// `` [`Wrapper`] `` and `` [`Wrapper`](path) `` become `` `Wrapper` ``.
+/// `` [`SpanTag`] `` and `` [`SpanTag`](path) `` become `` `SpanTag` ``.
 fn plain_links(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -187,8 +188,8 @@ mod tests {
     #[test]
     fn rustdoc_links_become_code() {
         assert_eq!(
-            plain_links("a [`Wrapper`] and [`B`](crate::B)."),
-            "a `Wrapper` and `B`."
+            plain_links("a [`SpanTag`] and [`B`](crate::B)."),
+            "a `SpanTag` and `B`."
         );
         assert_eq!(plain_links("[not a link] [`open"), "[not a link] [`open");
     }

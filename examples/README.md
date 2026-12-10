@@ -19,7 +19,7 @@ follow, without recompiling.
 
 | Example | Text source | Shows |
 |---|---|---|
-| [`rich-text`](#rich-text) | Literal markup | Styles, sizes, icons, escaping, custom tags |
+| [`rich-text`](#rich-text) | Literal markup | Styles, sizes, icons, escaping, tag behaviors |
 | [`interactive`](#interactive) | Literal markup | Tooltips, links, cursors, tag events |
 | [`typewriter`](#typewriter) | Literal markup | Progressive reveal |
 | [`nested-tooltips`](#nested-tooltips) | Literal markup | Tooltips from `bevy_nested_tooltips` |
@@ -38,7 +38,7 @@ Rich text written in the code with `RichText::literal`, no localization. It show
 - relative and nested sizes, and overlapping tags (`[b]bold [gold]bold gold[/b] gold[/gold]`);
 - inline icons, including a tile cut from an atlas, that follow the text size;
 - `escape` of an untrusted value (a player name containing `[b]`), and literal `\[`, `\\`;
-- two custom tags whose behavior is written in Rust and registered with
+- two tags whose behavior is written in Rust and registered with
   `register_tag_behavior`: `[pulse]` changes the alpha of the span, `[shake]` moves its glyphs
   after layout, so the text is never laid out again.
 
@@ -52,8 +52,8 @@ Interactive tags, whose behavior is data (`interactive/assets/ui/tags.jsonc`):
 - hover a `[term]` to get a tooltip, itself rich text, placed under the term's rectangles. A
   term may hold an icon, or wrap over two lines and still have one tooltip;
 - click a `[link]`: the game decides what it does (here, a status line), and marks it in
-  `VisitedTags` so it keeps the `visited_style` color;
-- terms and links light up under the pointer (`hover_style`, from the tag sheet alone);
+  `VisitedTags` so it keeps the `visitedStyle` color;
+- terms and links light up under the pointer (`hoverStyle`, from the tag sheet alone);
 - the cursor changes over terms and links;
 - the right panel lists every tag event (`TagHovered`, `TagUnhovered`, `TagClicked`) as it happens.
 
@@ -72,7 +72,7 @@ events.
 
 ramage with the [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) crate:
 terms open tooltips, tooltips have terms of their own, and some words highlight a panel. The
-bridge is two custom tags, declared in `nested-tooltips/assets/ui/tags.jsonc` and written in
+bridge is two `span` tags with a Rust behavior, declared in `nested-tooltips/assets/ui/tags.jsonc` and written in
 Rust in the example:
 
 - `[tip=iron]iron[/tip]` puts the crate's `TooltipTermLink` on the span;

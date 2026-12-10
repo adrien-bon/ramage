@@ -2,8 +2,8 @@
 // in `main.rs`, the `examples/shared/` folder.
 {
   "icons": {
-    "gold":  { "Image": "shared://icons/gold.png" },
-    "iron":  { "Image": "shared://icons/iron.png" },
-    "wheat": { "Atlas": { "image": "shared://icons/wheat.png", "tile": [32, 32], "index": 0 } }
+    "gold":  { "image": "shared://icons/gold.png" },
+    "iron":  { "image": "shared://icons/iron.png" },
+    "wheat": { "atlas": { "image": "shared://icons/wheat.png", "tile": [32, 32], "index": 0 } }
   }
 }

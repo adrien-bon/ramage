@@ -24,17 +24,17 @@ use ramage_bevy::{
 
 const SHEET: &str = r##"{
   "tags": {
-    "b":    { "Style": { "font": { "Variant": "bold" } } },
-    "gold": { "Style": { "color": "#d4a017", "size": { "Em": 2.0 } } },
-    "u":    { "Style": { "underline": true } },
-    "term": { "Wrapper": {
+    "b":    { "style": { "font": { "variant": "bold" } } },
+    "gold": { "style": { "color": "#d4a017", "size": { "em": 2.0 } } },
+    "u":    { "style": { "underline": true } },
+    "term": { "span": {
       "style": { "color": "#0000ff" },
-      "on_hover": { "Emit": "term_hover" },
-      "on_click": { "Emit": "term_click" },
-      "cursor": "Help"
+      "onHover": { "emit": "term_hover" },
+      "onClick": { "emit": "term_click" },
+      "cursor": "help"
     } },
-    "pause": { "Custom": { "behavior": "pause" } },
-    "mark": { "Custom": { "behavior": "mark" } }
+    "pause": { "span": { "behavior": "pause" } },
+    "mark": { "span": { "behavior": "mark" } }
   }
 }"##;
 
@@ -195,7 +195,7 @@ fn recomposes_when_the_text_or_the_sheet_changes() {
     // The sheet changes (as on hot reload): `b` becomes red.
     let handle = app.world().resource::<RamageAssets>().tags.clone().unwrap();
     let sheet: TagSheet =
-        from_jsonc(r##"{ "tags": { "b": { "Style": { "color": "#ff0000" } } } }"##).unwrap();
+        from_jsonc(r##"{ "tags": { "b": { "style": { "color": "#ff0000" } } } }"##).unwrap();
     app.world_mut()
         .resource_mut::<Assets<TagSheetAsset>>()
         .insert(&handle, TagSheetAsset(sheet))
@@ -419,8 +419,8 @@ fn only_the_primary_button_clicks() {
 #[test]
 fn the_innermost_tag_sets_the_cursor() {
     let mut app = app(r##"{ "tags": {
-            "out": { "Wrapper": { "cursor": "Help" } },
-            "in": { "Wrapper": { "cursor": "Pointer" } }
+            "out": { "span": { "cursor": "help" } },
+            "in": { "span": { "cursor": "pointer" } }
         } }"##);
     let window = app
         .world_mut()
@@ -438,13 +438,13 @@ fn the_innermost_tag_sets_the_cursor() {
 #[test]
 fn custom_tags_can_be_styled_and_interactive() {
     let mut app = app(r##"{ "tags": {
-            "tip": { "Custom": {
+            "tip": { "span": {
                 "behavior": "mark",
                 "style": { "color": "#ff0000", "underline": true },
-                "on_hover": { "Emit": "tip_hover" },
-                "on_click": { "Emit": "tip_click" }
+                "onHover": { "emit": "tip_hover" },
+                "onClick": { "emit": "tip_click" }
             } },
-            "plain": { "Custom": { "behavior": "mark" } }
+            "plain": { "span": { "behavior": "mark" } }
         } }"##);
     let root = spawn(&mut app, "[tip]a[/tip] [plain]b[/plain]");
     let spans = spans(&mut app, root);
@@ -471,7 +471,7 @@ fn custom_tags_can_be_styled_and_interactive() {
 #[test]
 fn invalid_style_values_are_ignored_not_fatal() {
     let mut app = app(r##"{ "tags": {
-            "bad": { "Style": { "color": "red", "font": { "Variant": "heavy" }, "underline": true } }
+            "bad": { "style": { "color": "red", "font": { "variant": "heavy" }, "underline": true } }
         } }"##);
     let root = spawn(&mut app, "[bad]x[/bad]");
     let span = spans(&mut app, root)[0];
@@ -566,10 +566,10 @@ fn without_tags_texts_still_show() {
 
 #[test]
 fn switching_to_a_loaded_sheet_recomposes() {
-    let red: TagSheet = from_jsonc(r##"{ "tags": { "c": { "Style": { "color": "#ff0000" } } } }"##)
+    let red: TagSheet = from_jsonc(r##"{ "tags": { "c": { "style": { "color": "#ff0000" } } } }"##)
         .expect("valid sheet");
     let blue: TagSheet =
-        from_jsonc(r##"{ "tags": { "c": { "Style": { "color": "#0000ff" } } } }"##)
+        from_jsonc(r##"{ "tags": { "c": { "style": { "color": "#0000ff" } } } }"##)
             .expect("valid sheet");
     let mut app = app_with(RamagePlugin::default().tag_sheet(red));
     // A second theme, loaded long before it is used.
@@ -597,12 +597,12 @@ fn switching_to_a_loaded_sheet_recomposes() {
 
 const LINK_SHEET: &str = r##"{
   "tags": {
-    "red":  { "Style": { "color": "#ff0000" } },
-    "link": { "Wrapper": {
+    "red":  { "style": { "color": "#ff0000" } },
+    "link": { "span": {
       "style": { "color": "#0000ff" },
-      "hover_style": { "color": "#00ff00", "background": "#111111" },
-      "visited_style": { "color": "#ff00ff", "underline": true },
-      "on_click": { "Emit": "link_click" }
+      "hoverStyle": { "color": "#00ff00", "background": "#111111" },
+      "visitedStyle": { "color": "#ff00ff", "underline": true },
+      "onClick": { "emit": "link_click" }
     } }
   }
 }"##;
@@ -725,8 +725,8 @@ fn clicked_links_can_be_marked_from_the_event() {
 #[test]
 fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
     let mut app = app(r##"{ "tags": {
-            "icon": { "Inline": { "source": "Icon" } },
-            "term": { "Wrapper": { "on_hover": { "Emit": "term_hover" } } }
+            "icon": { "inline": { "source": "icon" } },
+            "term": { "span": { "onHover": { "emit": "term_hover" } } }
         } }"##);
     let image = Handle::<Image>::default();
     let icons = app

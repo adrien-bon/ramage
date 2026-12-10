@@ -42,7 +42,7 @@ pub struct Reveal {
     pause: f32,
     /// Index, in the timeline, of the next pause to wait for.
     next_pause: usize,
-    /// Index, in the timeline, of the next self-closing custom tag to announce.
+    /// Index, in the timeline, of the next self-closing span tag to announce.
     next_mark: usize,
     content: Option<u64>,
     finished: bool,
@@ -83,7 +83,7 @@ impl Reveal {
     }
 }
 
-/// Emitted on a [`Reveal`] entity when the reveal reaches a self-closing custom tag
+/// Emitted on a [`Reveal`] entity when the reveal reaches a self-closing `span` tag
 /// (`[sound=bell/]`, `[pause=0.5/]`...), to play a sound or a gesture in step with the text.
 /// Each tag is announced once, in order; after [`Reveal::skip`], the remaining ones are
 /// announced at once, before [`RevealFinished`].
@@ -169,7 +169,7 @@ pub(crate) fn advance(
                 reveal.shown = target;
             }
         }
-        // Announce the self-closing custom tags reached (all of them after a skip).
+        // Announce the self-closing span tags reached (all of them after a skip).
         let reached = reveal.shown;
         while let Some(&(unit, point)) = timeline.marks.get(reveal.next_mark)
             && unit as f32 <= reached

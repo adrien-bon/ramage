@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use ramage_core::validate::IssueKind;
 use ramage_core::{
     assets::{FontSet, IconSet, TagSheet, from_jsonc},
     validate::{check_font_set, check_tag_sheet},
@@ -62,7 +63,12 @@ fn load<T: DeserializeOwned>(paths: &AssetPaths, path: &Path, report: &mut Repor
     let source = match std::fs::read_to_string(path) {
         Ok(source) => source,
         Err(error) => {
-            report.error(location, "", format!("cannot read: {error}"));
+            report.error(
+                IssueKind::MissingFile,
+                location,
+                "",
+                format!("cannot read: {error}"),
+            );
             return None;
         }
     };
@@ -70,6 +76,7 @@ fn load<T: DeserializeOwned>(paths: &AssetPaths, path: &Path, report: &mut Repor
         Ok(value) => Some(value),
         Err(error) => {
             report.error(
+                IssueKind::InvalidFile,
                 format!("{location}:{}", error.line),
                 "",
                 format!("invalid JSON: {}", error.message),
@@ -86,7 +93,12 @@ fn load_tags(paths: &AssetPaths, report: &mut Report) -> Option<TagSheet> {
     let mut next = Some(paths.tags.clone());
     while let Some(path) = next.take() {
         if !seen.insert(path.clone()) {
-            report.error(display(&paths.root, &path), "", "`extends` forms a cycle");
+            report.error(
+                IssueKind::InvalidFile,
+                display(&paths.root, &path),
+                "",
+                "`extends` forms a cycle",
+            );
             return None;
         }
         let sheet: TagSheet = load(paths, &path, report)?;
@@ -94,7 +106,12 @@ fn load_tags(paths: &AssetPaths, report: &mut Report) -> Option<TagSheet> {
             match paths.resolve(base) {
                 Ok(base) => next = Some(base),
                 Err(error) => {
-                    report.error(display(&paths.root, &path), "", error);
+                    report.error(
+                        IssueKind::InvalidFile,
+                        display(&paths.root, &path),
+                        "",
+                        error,
+                    );
                     return None;
                 }
             }
@@ -130,7 +147,7 @@ pub fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
                 check_file(
                     paths,
                     &location,
-                    &format!("{alias}.{variant}"),
+                    &format!("{alias}.{}", variant.name()),
                     file,
                     report,
                 );
@@ -160,7 +177,12 @@ pub fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
 fn check_file(paths: &AssetPaths, location: &str, subject: &str, file: &str, report: &mut Report) {
     match paths.resolve(file) {
         Ok(path) if path.is_file() => report.ok(location, subject),
-        Ok(_) => report.error(location, subject, format!("file not found: {file}")),
-        Err(error) => report.error(location, subject, error),
+        Ok(_) => report.error(
+            IssueKind::MissingFile,
+            location,
+            subject,
+            format!("file not found: {file}"),
+        ),
+        Err(error) => report.error(IssueKind::InvalidFile, location, subject, error),
     }
 }

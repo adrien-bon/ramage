@@ -44,22 +44,22 @@ fn broken_fixture_is_reported() {
     assert!(!success, "{output}");
     let expected = [
         // Assets.
-        "ui/fonts.jsonc  body.regular  ERROR  unknown asset source `nowhere` (pass --source nowhere=DIR)",
-        "ui/icons.jsonc  iron  ERROR  file not found: icons/missing.png",
-        "[bad]  ERROR  color `gold` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
+        "ui/fonts.jsonc  body.regular  ERROR  [invalid-file] unknown asset source `nowhere` (pass --source nowhere=DIR)",
+        "ui/icons.jsonc  iron  ERROR  [missing-file] file not found: icons/missing.png",
+        "[bad]  ERROR  [invalid-color] color `gold` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
         // Texts on their own.
-        "locales/fr/ui.ftl:2  road-danger [fr]  ERROR  unknown tag [danger]",
-        "locales/fr/ui.ftl:3  unclosed [fr]  ERROR  [b] is never closed (tag at character 3)",
-        "dialogue/lines.csv:3  line:a [fr]  ERROR  expected a tag or property name, found `/`",
-        "dialogue/lines.csv:4  line:b [en]  ERROR  unknown icon [icon=gold/]",
+        "locales/fr/ui.ftl:2  road-danger [fr]  ERROR  [unknown-tag] unknown tag [danger]",
+        "locales/fr/ui.ftl:3  unclosed [fr]  ERROR  [unclosed-tag] [b] is never closed (tag at character 3)",
+        "dialogue/lines.csv:3  line:a [fr]  ERROR  [syntax] expected a tag or property name, found `/`",
+        "dialogue/lines.csv:4  line:b [en]  ERROR  [unknown-icon] unknown icon [icon=gold/]",
         // Between languages.
-        "road-danger [fr]  ERROR  [term=bandits] missing (present in `en`)",
-        "iron-price [fr]  ERROR  uses $reason, which `en` does not use",
-        "only-english [fr]  WARN   missing in `fr`",
+        "road-danger [fr]  ERROR  [tag-mismatch] [term=bandits] missing (present in `en`)",
+        "iron-price [fr]  ERROR  [variable-mismatch] uses $reason, which `en` does not use",
+        "only-english [fr]  WARN   [missing-translation] missing in `fr`",
         // String tables.
-        "locales/fr/strings.jsonc:2  hp [fr]  ERROR  unknown tag [blink]",
-        "hp [fr]  ERROR  uses $extra, which `en` does not use",
-        "unclosed [en]  WARN   missing in `en`",
+        "locales/fr/strings.jsonc:2  hp [fr]  ERROR  [unknown-tag] unknown tag [blink]",
+        "hp [fr]  ERROR  [variable-mismatch] uses $extra, which `en` does not use",
+        "unclosed [en]  WARN   [missing-translation] missing in `en`",
     ];
     // Compare with the column padding squeezed.
     let squeezed: Vec<String> = output

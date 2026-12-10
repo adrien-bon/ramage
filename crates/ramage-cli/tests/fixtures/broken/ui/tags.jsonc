@@ -1,10 +1,10 @@
 {
   "tags": {
-    "b":    { "Style": { "font": { "Variant": "bold" } } },
-    "gold": { "Style": { "color": "#d4a017" } },
-    "term": { "Wrapper": { "on_hover": { "Emit": "term_hover" } } },
-    "icon": { "Inline": { "source": "Icon" } },
-    "pause": { "Custom": { "behavior": "pause" } },
-    "bad":  { "Style": { "color": "gold" } }
+    "b":    { "style": { "font": { "variant": "bold" } } },
+    "gold": { "style": { "color": "#d4a017" } },
+    "term": { "span": { "onHover": { "emit": "term_hover" } } },
+    "icon": { "inline": { "source": "icon" } },
+    "pause": { "span": { "behavior": "pause" } },
+    "bad":  { "style": { "color": "gold" } }
   }
 }
