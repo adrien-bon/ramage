@@ -37,7 +37,7 @@ fn resolves_and_switches_language() {
             ..default()
         },
         ScenePlugin,
-        RamagePlugin::default(),
+        RamagePlugin::default().tags("ui/tags.jsonc"),
         RamageStringsPlugin::default(),
     ))
     .insert_resource(Locale::new("en"));

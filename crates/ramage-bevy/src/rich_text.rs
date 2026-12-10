@@ -580,7 +580,10 @@ pub(crate) fn compose(
     let resolver_version = resolver.as_ref().map(|r| r.version());
     for (root, rich, font, color, mut state) in &mut roots {
         let is_key = matches!(rich.source(), RichTextSource::Key { .. });
-        let source_changed = state.source.as_ref() != Some(rich.source());
+        // Comparing sources is only needed when the component was written to (or never
+        // composed: it may have been added while the assets were loading).
+        let source_changed = (rich.is_changed() || state.source.is_none())
+            && state.source.as_ref() != Some(rich.source());
         let up_to_date = !source_changed
             && !font.is_changed()
             && !color.is_changed()

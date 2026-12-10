@@ -59,8 +59,11 @@ the workspace share the same version.
     `RemSize`, the assets or the language change; setting the same source again does nothing.
     Removing `RichText` removes its spans. Literal texts take `{name}` arguments too
     (`.arg("name", value)`), escaped like those of localized texts.
-  - `RamagePlugin::tag_sheet` for a tag sheet written in Rust (`TagSheet::with`), and
-    `RamagePlugin::no_tags`.
+  - `RamagePlugin::tag_sheet` for a tag sheet written in Rust (`TagSheet::with`).
+    `RamagePlugin::default()` loads no asset: the tag sheet, fonts and icons are given with
+    `.tags()`, `.fonts()` and `.icons()`, and texts show without them.
+  - Replacing a handle of `RamageAssets` composes every text again, even when the new asset
+    is already loaded (switching themes while the game runs).
   - `TagHovered`, `TagUnhovered` and `TagClicked` on wrapper tags, and custom tags with
     `on_hover` or `on_click`. They deref to a `TagInfo`: the tag's name, value, properties,
     spans and on-screen rectangles; inline images inside a tag count too. Only the primary

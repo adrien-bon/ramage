@@ -21,7 +21,7 @@
 //!     .add_plugins((
 //!         DefaultPlugins,
 //!         YarnSpinnerPlugin::new(),
-//!         RamagePlugin::default(),
+//!         RamagePlugin::default().tags("ui/tags.jsonc"),
 //!         RamageYarnPlugin::default(),
 //!     ))
 //!     .add_systems(

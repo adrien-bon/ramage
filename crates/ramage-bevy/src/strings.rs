@@ -45,7 +45,7 @@ impl AssetLoader for StringTableLoader {
 /// # use ramage_bevy::{prelude::*, strings::RamageStringsPlugin};
 /// App::new().add_plugins((
 ///     DefaultPlugins,
-///     RamagePlugin::default(),
+///     RamagePlugin::default().tags("ui/tags.jsonc"),
 ///     RamageStringsPlugin::new(["locales/{lang}/strings.jsonc"]),
 /// ));
 /// ```

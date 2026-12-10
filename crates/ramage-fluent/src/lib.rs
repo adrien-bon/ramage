@@ -10,7 +10,7 @@
 //! App::new()
 //!     .add_plugins((
 //!         DefaultPlugins,
-//!         RamagePlugin::default(),
+//!         RamagePlugin::default().tags("ui/tags.jsonc"),
 //!         RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
 //!     ))
 //!     .insert_resource(Locale::new("fr").with_fallback("en"))

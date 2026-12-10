@@ -16,7 +16,7 @@ fn app() -> App {
             ..default()
         },
         ScenePlugin,
-        RamagePlugin::default(),
+        RamagePlugin::default().tags("ui/tags.jsonc"),
         RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
     ))
     .insert_resource(Locale::new("en"));

@@ -89,9 +89,12 @@ enum TagSource {
 }
 
 impl Default for RamagePlugin {
+    /// No tag sheet, font set or icon set: give them with [`RamagePlugin::tags`] (or
+    /// [`RamagePlugin::tag_sheet`]), [`RamagePlugin::fonts`] and [`RamagePlugin::icons`].
+    /// Without a tag sheet, texts show their content and every tag is unknown (logged once).
     fn default() -> Self {
         Self {
-            tags: TagSource::Path("ui/tags.jsonc".into()),
+            tags: TagSource::None,
             fonts: None,
             icons: None,
         }
@@ -99,7 +102,8 @@ impl Default for RamagePlugin {
 }
 
 impl RamagePlugin {
-    /// The tag sheet, as an asset path (default `ui/tags.jsonc`), reloaded when it changes.
+    /// The tag sheet, as an asset path (`ui/tags.jsonc` by convention), reloaded when it
+    /// changes.
     pub fn tags(mut self, path: impl Into<String>) -> Self {
         self.tags = TagSource::Path(path.into());
         self
@@ -124,12 +128,6 @@ impl RamagePlugin {
         self
     }
 
-    /// No tag sheet: texts show their content, and every tag is unknown (logged once).
-    pub fn no_tags(mut self) -> Self {
-        self.tags = TagSource::None;
-        self
-    }
-
     /// The font set. Without one, texts use their own [`TextFont`], and bold or italic tags
     /// set the font's weight and style.
     pub fn fonts(mut self, path: impl Into<String>) -> Self {
@@ -146,6 +144,9 @@ impl RamagePlugin {
 
 /// The asset handles ramage composes with. Inserted at startup from the plugin's paths,
 /// unless already present.
+///
+/// Replace a handle to switch assets while the game runs (another theme, for instance): every
+/// text is composed again, whether the new asset is already loaded or not.
 #[derive(Resource, Debug, Clone, Default)]
 pub struct RamageAssets {
     /// The tag sheet.
@@ -154,8 +155,8 @@ pub struct RamageAssets {
     pub fonts: Option<Handle<FontSetAsset>>,
     /// The icon set.
     pub icons: Option<Handle<IconSetAsset>>,
-    /// Bumped every time one of these assets is loaded or modified: every text is then
-    /// composed again.
+    /// Bumped every time one of these assets is loaded, modified or replaced by another
+    /// handle: every text is then composed again.
     pub revision: u64,
 }
 
@@ -234,12 +235,21 @@ fn load_assets(
     commands.remove_resource::<RamagePaths>();
 }
 
-/// Bumps [`RamageAssets::revision`] when one of the assets is (re)loaded.
+/// Asset ids of the handles in [`RamageAssets`], to notice when the game replaces one.
+type AssetIds = (
+    Option<AssetId<TagSheetAsset>>,
+    Option<AssetId<FontSetAsset>>,
+    Option<AssetId<IconSetAsset>>,
+);
+
+/// Bumps [`RamageAssets::revision`] when one of the assets is (re)loaded, or replaced by
+/// another handle.
 fn track_asset_changes(
     assets: Option<ResMut<RamageAssets>>,
     mut tags: MessageReader<AssetEvent<TagSheetAsset>>,
     mut fonts: MessageReader<AssetEvent<FontSetAsset>>,
     mut icons: MessageReader<AssetEvent<IconSetAsset>>,
+    mut seen: Local<Option<AssetIds>>,
 ) {
     fn changed<A: Asset>(
         reader: &mut MessageReader<AssetEvent<A>>,
@@ -261,10 +271,16 @@ fn track_asset_changes(
     let Some(mut assets) = assets else {
         return;
     };
+    let ids = (
+        assets.tags.as_ref().map(Handle::id),
+        assets.fonts.as_ref().map(Handle::id),
+        assets.icons.as_ref().map(Handle::id),
+    );
+    let replaced = seen.replace(ids).is_some_and(|previous| previous != ids);
     let hit = changed(&mut tags, assets.tags.as_ref())
         | changed(&mut fonts, assets.fonts.as_ref())
         | changed(&mut icons, assets.icons.as_ref());
-    if hit {
+    if hit || replaced {
         assets.revision += 1;
     }
 }

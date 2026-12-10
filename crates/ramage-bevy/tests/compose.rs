@@ -555,11 +555,44 @@ fn a_tag_sheet_can_be_written_in_rust() {
 
 #[test]
 fn without_tags_texts_still_show() {
-    let mut app = app_with(RamagePlugin::default().no_tags());
+    // The default plugin loads nothing: no asset to fail on.
+    let mut app = app_with(RamagePlugin::default());
     let root = app.world_mut().spawn(RichText::literal("a [b]b[/b]")).id();
     app.update();
     app.update();
+    assert!(app.world().resource::<RamageAssets>().tags.is_none());
     assert_eq!(texts(&mut app, root), ["a ", "b"]);
+}
+
+#[test]
+fn switching_to_a_loaded_sheet_recomposes() {
+    let red: TagSheet = from_jsonc(r##"{ "tags": { "c": { "Style": { "color": "#ff0000" } } } }"##)
+        .expect("valid sheet");
+    let blue: TagSheet =
+        from_jsonc(r##"{ "tags": { "c": { "Style": { "color": "#0000ff" } } } }"##)
+            .expect("valid sheet");
+    let mut app = app_with(RamagePlugin::default().tag_sheet(red));
+    // A second theme, loaded long before it is used.
+    let blue = app
+        .world_mut()
+        .resource_mut::<Assets<TagSheetAsset>>()
+        .add(TagSheetAsset(blue));
+    let root = app.world_mut().spawn(RichText::literal("[c]x[/c]")).id();
+    app.update();
+    app.update();
+    let color = |app: &mut App| {
+        let span = spans(app, root)[0];
+        app.world().get::<TextColor>(span).unwrap().0
+    };
+    assert_eq!(color(&mut app), Color::srgb_u8(255, 0, 0));
+    app.world_mut().resource_mut::<RamageAssets>().tags = Some(blue);
+    app.update();
+    assert_eq!(color(&mut app), Color::srgb_u8(0, 0, 255));
+    // Nothing more to do: the revision stays put.
+    let revision = app.world().resource::<RamageAssets>().revision;
+    app.update();
+    app.update();
+    assert_eq!(app.world().resource::<RamageAssets>().revision, revision);
 }
 
 const LINK_SHEET: &str = r##"{

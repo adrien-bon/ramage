@@ -42,11 +42,11 @@ Tags may nest and overlap. Positions count grapheme clusters. As in Yarn Spinner
 
 ## Declaring tags
 
-The markup only names tags: what each tag does is declared in JSONC assets, read from Bevy's asset folder by `RamagePlugin`, reloaded when they change on disk (Bevy's `file_watcher` feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder follows the default layout, for instance [`examples/rich-text/assets/`](examples/rich-text/assets).
+The markup only names tags: what each tag does is declared in JSONC assets, read from Bevy's asset folder by `RamagePlugin` from the paths it is given (it loads nothing by default), reloaded when they change on disk (Bevy's `file_watcher` feature) and checked by [`ramage check`](#validation). Each example's `assets/` folder follows the default layout, for instance [`examples/rich-text/assets/`](examples/rich-text/assets).
 
 | File | Declares | Set with | Needed |
 | --- | --- | --- | --- |
-| `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | Yes (default path) |
+| `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | For any tag; without it, texts show their content and every tag is unknown |
 | A base sheet, e.g. `ui/tags_base.jsonc` | Tags shared by several sheets, pulled in with `extends` | `"extends": "…"` in the sheet | No |
 | `ui/icons.jsonc` | Icons by name: `{ "Image": "icons/gold.png" }` or `{ "Atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `Inline` tags with `"source": "Icon"` |
 | `ui/fonts.jsonc` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `"font": { "Variant": … }` / `{ "Alias": … }` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
@@ -105,7 +105,7 @@ About `extends`:
 - the path is an asset path, from the root of the asset folder, not from the sheet's own folder;
 - a tag defined in both sheets is **replaced as a whole** by the extending sheet, with no field-by-field merge: redefining `term` with only a color drops its `on_hover`;
 - tags defined only in the base are kept, and the base may itself extend another sheet; a cycle is an error;
-- editing the base sheet reloads the sheets that extend it. The usual use is one base vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`.
+- editing the base sheet reloads the sheets that extend it. The usual use is one base vocabulary and one sheet per theme, chosen with `RamagePlugin::tags`; to switch themes while the game runs, replace the handle in the `RamageAssets` resource.
 
 Unknown fields are rejected, so a typo (`colour`) fails to load instead of being ignored.
 
@@ -128,7 +128,7 @@ Any editor that reads JSON Schema can use the same files. The color picker on co
 
 A malformed value (a color like `"red"`, a font variant like `{ "Variant": "heavy" }`) does not stop the sheet from loading: `ramage check` reports it, the plugin logs it, and the rest of the tag still applies.
 
-A sheet can also be written in Rust, for tests or small tools, with `RamagePlugin::tag_sheet` (its `extends` is ignored), and `RamagePlugin::no_tags` shows texts without any sheet:
+A sheet can also be written in Rust, for tests or small tools, with `RamagePlugin::tag_sheet` (its `extends` is ignored); `RamagePlugin::default()` alone shows texts without any sheet:
 
 ```rust
 let sheet = TagSheet::default().with(
@@ -238,7 +238,7 @@ Outside events, use `mark_key("link", "ledger")`, `unmark_key` and `clear`. Save
 App::new()
     .add_plugins((
         DefaultPlugins,
-        RamagePlugin::default().icons("ui/icons.jsonc"),
+        RamagePlugin::default().tags("ui/tags.jsonc").icons("ui/icons.jsonc"),
         RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"));
@@ -268,7 +268,7 @@ Without Fluent, the `strings-jsonc` feature of `ramage-bevy` reads plain string 
 App::new().add_plugins((
     DefaultPlugins,
     YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn")),
-    RamagePlugin::default().icons("ui/icons.jsonc"),
+    RamagePlugin::default().tags("ui/tags.jsonc").icons("ui/icons.jsonc"),
     RamageYarnPlugin,
 ));
 ```

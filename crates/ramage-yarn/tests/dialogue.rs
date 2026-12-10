@@ -17,7 +17,7 @@ fn app(language: &str) -> App {
             ..default()
         },
         ScenePlugin,
-        RamagePlugin::default(),
+        RamagePlugin::default().tags("ui/tags.jsonc"),
         YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn"))
             .with_localizations(Localizations {
                 base_localization: "en".into(),
