@@ -1,5 +1,7 @@
 //! Composition and tag events, headless.
 
+use std::time::Duration;
+
 use bevy::{
     asset::AssetPlugin,
     camera::NormalizedRenderTarget,
@@ -12,13 +14,14 @@ use bevy::{
     platform::collections::HashMap,
     prelude::*,
     scene::{ScenePlugin, bsn},
+    time::TimeUpdateStrategy,
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
-    Args, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
-    TagUnhovered,
-    assets::{IconSetAsset, TagSheetAsset},
-    core::assets::{TagDef, TagSheet, TextStyle, from_jsonc},
+    AnimatedIcon, Args, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked,
+    TagHovered, TagUnhovered,
+    assets::{IconAsset, IconSetAsset, TagSheetAsset},
+    core::assets::{IconTint, TagDef, TagSheet, TextStyle, from_jsonc},
     prelude::*,
 };
 
@@ -754,14 +757,7 @@ fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
             "icon": { "inline": { "source": "icon" } },
             "term": { "span": { "onHover": { "emit": "term_hover" } } }
         } }"##);
-    let image = Handle::<Image>::default();
-    let icons = app
-        .world_mut()
-        .resource_mut::<Assets<IconSetAsset>>()
-        .add(IconSetAsset {
-            icons: [("wheat".to_owned(), image)].into_iter().collect(),
-        });
-    app.world_mut().resource_mut::<RamageAssets>().icons = Some(icons);
+    add_icons(&mut app, [("wheat", IconAsset::from_image(default()))]);
     let root = spawn(
         &mut app,
         "[term=wheat]wheat [icon=wheat/][/term] and [term=iron]iron[/term][icon=wheat/]",
@@ -843,15 +839,7 @@ fn an_image_inserted_in_the_middle_keeps_the_order() {
             "icon": { "inline": { "source": "icon" } },
             "b": { "style": { "font": { "variant": "bold" } } }
         } }"##);
-    let icons = app
-        .world_mut()
-        .resource_mut::<Assets<IconSetAsset>>()
-        .add(IconSetAsset {
-            icons: [("wheat".to_owned(), Handle::<Image>::default())]
-                .into_iter()
-                .collect(),
-        });
-    app.world_mut().resource_mut::<RamageAssets>().icons = Some(icons);
+    add_icons(&mut app, [("wheat", IconAsset::from_image(default()))]);
     let root = spawn(&mut app, "a [b]b[/b] c");
     *app.world_mut().get_mut::<RichText>(root).unwrap() =
         RichText::literal("a [icon=wheat/][b]b[/b] c");
@@ -867,4 +855,117 @@ fn an_image_inserted_in_the_middle_keeps_the_order() {
     for span in spans {
         assert_eq!(world.get::<RichSpan>(span).unwrap().root, root);
     }
+}
+
+/// Installs an icon set made in Rust.
+fn add_icons<const N: usize>(app: &mut App, icons: [(&str, IconAsset); N]) {
+    let icons = app
+        .world_mut()
+        .resource_mut::<Assets<IconSetAsset>>()
+        .add(IconSetAsset {
+            icons: icons
+                .into_iter()
+                .map(|(name, icon)| (name.to_owned(), icon))
+                .collect(),
+            ..default()
+        });
+    app.world_mut().resource_mut::<RamageAssets>().icons = Some(icons);
+}
+
+const ICON_SHEET: &str = r##"{
+  "tags": {
+    "icon": { "inline": { "source": "icon" } },
+    "link": { "span": {
+      "style": { "color": "#0000ff" },
+      "hoverStyle": { "color": "#00ff00" },
+      "onClick": { "emit": "link_click" }
+    } }
+  }
+}"##;
+
+fn image_of(app: &App, span: Entity) -> InlineImage {
+    app.world().get::<InlineImage>(span).unwrap().clone()
+}
+
+#[test]
+fn icons_are_tinted_flipped_and_sized() {
+    let mut app = app(ICON_SHEET);
+    add_icons(
+        &mut app,
+        [
+            ("plain", IconAsset::from_image(default())),
+            (
+                "gold",
+                IconAsset {
+                    tint: Some(IconTint::Color(HexColor::Rgba([255, 0, 0, 255]))),
+                    height: Some(ramage_bevy::core::assets::Size::Px(30.0)),
+                    flip_x: true,
+                    ..IconAsset::from_image(default())
+                },
+            ),
+        ],
+    );
+    let root = spawn(&mut app, "[icon=plain/][icon=gold/]");
+    let spans = spans(&mut app, root);
+    let plain = image_of(&app, spans[0]);
+    assert_eq!(plain.color, Color::WHITE);
+    assert!(!plain.flip_x);
+    let gold = image_of(&app, spans[1]);
+    assert_eq!(gold.color, RED);
+    assert_eq!(gold.height, Some(30.0));
+    assert!(gold.flip_x && !gold.flip_y);
+}
+
+#[test]
+fn a_text_tint_follows_the_text_color_and_hover() {
+    let mut app = app(ICON_SHEET);
+    let warn = IconAsset {
+        tint: Some(IconTint::Text),
+        ..IconAsset::from_image(default())
+    };
+    add_icons(&mut app, [("warn", warn)]);
+    let root = spawn(&mut app, "[icon=warn/] [link=x]go [icon=warn/][/link]");
+    let spans = spans(&mut app, root);
+    let (outside, go, inside) = (spans[0], spans[2], spans[3]);
+    // The root's color (white by default), then the link's.
+    assert_eq!(image_of(&app, outside).color, Color::WHITE);
+    assert_eq!(image_of(&app, inside).color, BLUE);
+
+    hover(&mut app, &[go]);
+    assert_eq!(image_of(&app, inside).color, GREEN);
+    hover(&mut app, &[outside]);
+    assert_eq!(image_of(&app, inside).color, BLUE);
+}
+
+#[test]
+fn animated_icons_change_frame() {
+    let mut app = app(ICON_SHEET);
+    // Every frame lasts 0.1 s; the icon shows 5 frames per second.
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        100,
+    )));
+    app.init_asset::<Image>();
+    let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+    let frames = vec![images.add(Image::default()), images.add(Image::default())];
+    let coin = IconAsset {
+        frames: frames.clone(),
+        fps: 5.0,
+        ..default()
+    };
+    add_icons(&mut app, [("coin", coin)]);
+    let root = spawn(&mut app, "[icon=coin/]");
+    let image = spans(&mut app, root)[0];
+    assert!(app.world().get::<AnimatedIcon>(image).is_some());
+    assert_eq!(image_of(&app, image).image, frames[0]);
+    let mut shown = Vec::new();
+    for _ in 0..6 {
+        app.update();
+        shown.push(image_of(&app, image).image);
+    }
+    assert!(shown.contains(&frames[1]), "the second frame shows");
+    assert!(shown.contains(&frames[0]), "the animation loops");
+    // A recomposition without change keeps the entity and its animation.
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("[icon=coin/]");
+    app.update();
+    assert_eq!(spans(&mut app, root)[0], image);
 }

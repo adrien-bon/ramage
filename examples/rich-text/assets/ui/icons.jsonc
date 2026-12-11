@@ -4,6 +4,10 @@
   "icons": {
     "gold":  { "image": "shared://icons/gold.png" },
     "iron":  { "image": "shared://icons/iron.png" },
-    "wheat": { "atlas": { "image": "shared://icons/wheat.png", "tile": [32, 32], "index": 0 } }
+    "wheat": { "atlas": { "image": "shared://icons/wheat.png", "tile": [32, 32], "index": 0 } },
+    // An animation: four 16x16 tiles of an atlas, shown at 8 frames per second.
+    "coin":  { "atlas": { "image": "shared://icons/coin.png", "tile": [16, 16], "frames": [0, 1, 2, 3], "fps": 8 } },
+    // Tinted with the color of the text around it, hover style included.
+    "ingot": { "image": "shared://icons/iron.png", "tint": "text" }
   }
 }

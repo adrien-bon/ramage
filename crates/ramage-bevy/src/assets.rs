@@ -71,8 +71,44 @@ impl FontFaces {
 /// Icons by name, atlas tiles already cut into their own images.
 #[derive(Asset, TypePath, Debug, Clone, Default)]
 pub struct IconSetAsset {
-    /// Icon images by name.
-    pub icons: HashMap<String, Handle<Image>>,
+    /// The icon set as written.
+    pub data: data::IconSet,
+    /// Icons by name.
+    pub icons: HashMap<String, IconAsset>,
+}
+
+/// An icon, ready to be shown: its frames (one for a still icon) and how to show them.
+#[derive(Debug, Clone, Default)]
+pub struct IconAsset {
+    /// The images, in order: one for a still icon, several for an animation.
+    pub frames: Vec<Handle<Image>>,
+    /// Frames per second of an animation (0 for a still icon).
+    pub fps: f32,
+    /// Tint multiplied with the image.
+    pub tint: Option<data::IconTint>,
+    /// Height, instead of the `inline` tag's.
+    pub height: Option<data::Size>,
+    /// Width, instead of the `inline` tag's.
+    pub width: Option<data::Size>,
+    /// Flips the image horizontally.
+    pub flip_x: bool,
+    /// Flips the image vertically.
+    pub flip_y: bool,
+}
+
+impl IconAsset {
+    /// A still, untinted icon showing `image`.
+    pub fn from_image(image: Handle<Image>) -> Self {
+        Self {
+            frames: vec![image],
+            ..default()
+        }
+    }
+
+    /// Whether the icon is animated: several frames and a positive `fps`.
+    pub fn is_animated(&self) -> bool {
+        self.frames.len() > 1 && self.fps > 0.0
+    }
 }
 
 /// Error while loading a ramage asset.
@@ -215,29 +251,56 @@ impl AssetLoader for IconSetLoader {
         let data: data::IconSet = read_jsonc(reader).await?;
         let mut icons = HashMap::default();
         for (name, icon) in &data.icons {
-            let handle = match icon {
-                data::Icon::Image(path) => load_context.load(path.clone()),
-                data::Icon::Atlas { image, tile, index } => {
+            // An icon without a source is reported by validation, and left out. With both
+            // sources (also reported), the image wins.
+            let (frames, fps) = match (&icon.image, &icon.atlas) {
+                (Some(path), _) => (vec![load_context.load(path.clone())], 0.0),
+                (None, Some(grid)) => {
                     let atlas = load_context
                         .load_builder()
-                        .load_value::<Image>(image.clone())
+                        .load_value::<Image>(grid.image.clone())
                         .await
                         .map_err(|error| LoadError::Dependency {
-                            path: image.clone(),
+                            path: grid.image.clone(),
                             message: error.to_string(),
                         })?;
-                    let tile = cut_tile(atlas.get(), *tile, *index).map_err(|message| {
-                        LoadError::Atlas {
-                            icon: name.clone(),
-                            message,
-                        }
-                    })?;
-                    load_context.add_labeled_asset(name.clone(), tile)
+                    let tiles = grid.tiles();
+                    let mut frames = Vec::with_capacity(tiles.len());
+                    for (frame, &index) in tiles.iter().enumerate() {
+                        let tile = cut_tile(atlas.get(), grid, index).map_err(|message| {
+                            LoadError::Atlas {
+                                icon: name.clone(),
+                                message,
+                            }
+                        })?;
+                        // Frames of an animation are labeled `coin/0`, `coin/1`... (`#` would
+                        // end the asset path).
+                        let label = if tiles.len() == 1 {
+                            name.clone()
+                        } else {
+                            format!("{name}/{frame}")
+                        };
+                        frames.push(load_context.add_labeled_asset(label, tile));
+                    }
+                    let fps = grid.fps.filter(|fps| *fps > 0.0).unwrap_or(0.0);
+                    (frames, fps)
                 }
+                (None, None) => continue,
             };
-            icons.insert(name.clone(), handle);
+            icons.insert(
+                name.clone(),
+                IconAsset {
+                    frames,
+                    fps,
+                    tint: icon.tint.clone(),
+                    height: icon.height,
+                    width: icon.width,
+                    flip_x: icon.flip_x,
+                    flip_y: icon.flip_y,
+                },
+            );
         }
-        Ok(IconSetAsset { icons })
+        Ok(IconSetAsset { data, icons })
     }
 
     fn extensions(&self) -> &[&str] {
@@ -245,8 +308,9 @@ impl AssetLoader for IconSetLoader {
     }
 }
 
-/// Copies tile `index` (row by row) of an uncompressed atlas into a new image.
-fn cut_tile(atlas: &Image, (width, height): (u32, u32), index: u32) -> Result<Image, String> {
+/// Copies tile `index` (row by row) of an uncompressed atlas into a new image. The grid
+/// starts at `offset` and has `padding` between tiles, like `TextureAtlasLayout::from_grid`.
+pub(crate) fn cut_tile(atlas: &Image, grid: &data::IconAtlas, index: u32) -> Result<Image, String> {
     let size = atlas.texture_descriptor.size;
     let format = atlas.texture_descriptor.format;
     let pixel = format
@@ -257,12 +321,17 @@ fn cut_tile(atlas: &Image, (width, height): (u32, u32), index: u32) -> Result<Im
         .data
         .as_ref()
         .ok_or("the atlas image has no CPU data")?;
+    let (width, height) = grid.tile;
     if width == 0 || height == 0 {
         return Err("tile size cannot be 0".into());
     }
-    let columns = size.width / width;
+    let (pad_x, pad_y) = grid.padding.unwrap_or_default();
+    let (offset_x, offset_y) = grid.offset.unwrap_or_default();
+    // Tiles that fit in a row: the last one needs no padding after it.
+    let columns = (size.width.saturating_sub(offset_x) + pad_x) / (width + pad_x);
     let (column, row) = (index % columns.max(1), index / columns.max(1));
-    let (x, y) = (column * width, row * height);
+    let x = offset_x + column * (width + pad_x);
+    let y = offset_y + row * (height + pad_y);
     if columns == 0 || y + height > size.height {
         return Err(format!(
             "tile {index} ({width}x{height}) is outside the {}x{} atlas",
@@ -282,4 +351,52 @@ fn cut_tile(atlas: &Image, (width, height): (u32, u32), index: u32) -> Result<Im
     tile.texture_descriptor.mip_level_count = 1;
     tile.data = Some(bytes);
     Ok(tile)
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{
+        asset::RenderAssetUsages,
+        render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    };
+
+    use super::*;
+
+    /// A 1-byte-per-pixel atlas whose pixels hold their own `x + 10 * y`.
+    fn atlas(width: u32, height: u32) -> Image {
+        let data = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x + 10 * y) as u8))
+            .collect();
+        Image::new(
+            Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            data,
+            TextureFormat::R8Unorm,
+            RenderAssetUsages::default(),
+        )
+    }
+
+    #[test]
+    fn tiles_are_cut_with_padding_and_offset() {
+        // Offset (1, 2), tiles 2x2, padding (1, 1): columns at x = 1 and 4, rows at y = 2
+        // and 5, in a 7x7 atlas.
+        let grid = data::IconAtlas {
+            image: "atlas.png".into(),
+            tile: (2, 2),
+            padding: Some((1, 1)),
+            offset: Some((1, 2)),
+            ..default()
+        };
+        let image = atlas(7, 7);
+        let tile = cut_tile(&image, &grid, 3).unwrap();
+        assert_eq!(tile.texture_descriptor.size.width, 2);
+        assert_eq!(tile.data.unwrap(), [54, 55, 64, 65]);
+        let first = cut_tile(&image, &grid, 0).unwrap();
+        assert_eq!(first.data.unwrap(), [21, 22, 31, 32]);
+        assert!(cut_tile(&image, &grid, 4).is_err());
+    }
 }

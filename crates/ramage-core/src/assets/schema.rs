@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema, transform::Transform};
 use serde_json::{Map, Value, json};
 
-use super::{FontSet, FontVariant, HexColor, IconSet, TagSheet};
+use super::{FontSet, FontVariant, HexColor, IconSet, IconTint, TagSheet};
 use crate::strings::StringTable;
 
 impl JsonSchema for HexColor {
@@ -40,6 +40,22 @@ impl JsonSchema for FontVariant {
         json_schema!({
             "description": "A face of a font family.",
             "anyOf": [{ "enum": known }, { "type": "string" }]
+        })
+    }
+}
+
+impl JsonSchema for IconTint {
+    fn schema_name() -> Cow<'static, str> {
+        "IconTint".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "`\"text\"` for the color of the text around the icon, or a color.",
+            "anyOf": [
+                { "const": "text", "description": "The color of the text around the icon." },
+                generator.subschema_for::<HexColor>()
+            ]
         })
     }
 }

@@ -569,30 +569,125 @@ pub struct IconSet {
     pub icons: BTreeMap<String, Icon>,
 }
 
-/// An icon.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// An icon: an image file or a tile of an atlas, with how to show it.
+///
+/// Exactly one source, `image` or `atlas`, is expected; validation reports otherwise.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "camelCase")]
-pub enum Icon {
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Icon {
     /// A whole image file.
-    Image(String),
-    /// A tile of a texture atlas.
-    #[serde(rename_all = "camelCase")]
-    Atlas {
-        /// Image file of the atlas.
-        image: String,
-        /// Tile size in pixels.
-        tile: (u32, u32),
-        /// Tile index, row by row.
-        index: u32,
-    },
+    #[serde(default)]
+    pub image: Option<String>,
+    /// A tile (or an animation of tiles) of a texture atlas.
+    #[serde(default)]
+    pub atlas: Option<IconAtlas>,
+    /// Tint multiplied with the image: a color, or `"text"` for the color of the text around
+    /// the icon (hover and visited styles included). Untinted when unset.
+    #[serde(default)]
+    pub tint: Option<IconTint>,
+    /// Height of the icon, instead of the `inline` tag's.
+    #[serde(default)]
+    pub height: Option<Size>,
+    /// Width of the icon, instead of the `inline` tag's.
+    #[serde(default)]
+    pub width: Option<Size>,
+    /// Flips the image horizontally.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flip_x: bool,
+    /// Flips the image vertically.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub flip_y: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Icon {
-    /// The image file the icon comes from.
+    /// An icon showing a whole image file.
+    pub fn from_image(image: impl Into<String>) -> Self {
+        Self {
+            image: Some(image.into()),
+            ..Self::default()
+        }
+    }
+
+    /// The image file the icon comes from (the atlas file for an atlas icon), whatever its
+    /// form. Empty when the icon has no source.
     pub fn image(&self) -> &str {
-        match self {
-            Icon::Image(image) | Icon::Atlas { image, .. } => image,
+        self.image
+            .as_deref()
+            .or(self.atlas.as_ref().map(|atlas| atlas.image.as_str()))
+            .unwrap_or_default()
+    }
+}
+
+/// A texture atlas: a grid of tiles, read row by row, like Bevy's `TextureAtlasLayout::from_grid`.
+///
+/// Either `index` (one tile) or `frames` with `fps` (an animation) is expected; validation
+/// reports otherwise.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct IconAtlas {
+    /// Image file of the atlas.
+    pub image: String,
+    /// Tile size in pixels.
+    pub tile: (u32, u32),
+    /// Space between tiles in pixels, horizontally and vertically.
+    #[serde(default)]
+    pub padding: Option<(u32, u32)>,
+    /// Space before the first tile in pixels, from the left and from the top.
+    #[serde(default)]
+    pub offset: Option<(u32, u32)>,
+    /// Tile index, row by row.
+    #[serde(default)]
+    pub index: Option<u32>,
+    /// Tile indices of an animation, in order.
+    #[serde(default)]
+    pub frames: Option<Vec<u32>>,
+    /// Frames per second of the animation.
+    #[serde(default)]
+    pub fps: Option<f32>,
+}
+
+impl IconAtlas {
+    /// The tiles shown: the frames of an animation, else the single tile (`index`, 0 when
+    /// unset).
+    pub fn tiles(&self) -> Vec<u32> {
+        match &self.frames {
+            Some(frames) if !frames.is_empty() => frames.clone(),
+            _ => vec![self.index.unwrap_or(0)],
+        }
+    }
+}
+
+/// The tint of an icon: `"text"`, or a color.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum IconTint {
+    /// The color of the text around the icon.
+    Text,
+    /// A color (kept even when malformed, and reported by validation).
+    Color(HexColor),
+}
+
+impl From<String> for IconTint {
+    fn from(text: String) -> Self {
+        if text == "text" {
+            IconTint::Text
+        } else {
+            IconTint::Color(HexColor::from(text))
+        }
+    }
+}
+
+impl From<IconTint> for String {
+    fn from(tint: IconTint) -> Self {
+        match tint {
+            IconTint::Text => "text".to_owned(),
+            IconTint::Color(color) => color.into(),
         }
     }
 }
@@ -658,6 +753,43 @@ mod tests {
         )
         .unwrap();
         assert_eq!(icons.icons["wheat"].image(), "icons/goods.png");
+    }
+
+    #[test]
+    fn icon_forms() {
+        let icons: IconSet = from_jsonc(
+            r##"{ "icons": {
+                "gold":  { "image": "icons/gold.png" },
+                "coin":  { "atlas": { "image": "icons/coin.png", "tile": [16, 16], "padding": [1, 2], "offset": [3, 4], "frames": [0, 1, 2, 3], "fps": 8 } },
+                "warn":  { "image": "icons/warn.png", "tint": "text" },
+                "star":  { "image": "icons/star.png", "tint": "#ffd700", "height": { "em": 1.2 }, "flipX": true },
+                "bad":   { "image": "icons/bad.png", "tint": "gold" }
+            } }"##,
+        )
+        .unwrap();
+        assert_eq!(icons.icons["gold"], Icon::from_image("icons/gold.png"));
+        let coin = icons.icons["coin"].atlas.as_ref().unwrap();
+        assert_eq!(coin.tiles(), [0, 1, 2, 3]);
+        assert_eq!((coin.padding, coin.offset), (Some((1, 2)), Some((3, 4))));
+        assert_eq!(coin.fps, Some(8.0));
+        assert_eq!(icons.icons["coin"].image(), "icons/coin.png");
+        assert_eq!(icons.icons["warn"].tint, Some(IconTint::Text));
+        let star = &icons.icons["star"];
+        assert_eq!(
+            star.tint,
+            Some(IconTint::Color(HexColor::Rgba([0xff, 0xd7, 0, 255])))
+        );
+        assert_eq!(star.height, Some(Size::Em(1.2)));
+        assert!(star.flip_x && !star.flip_y);
+        // A malformed tint is kept, for validation to report.
+        assert_eq!(
+            icons.icons["bad"].tint,
+            Some(IconTint::Color(HexColor::Invalid("gold".into())))
+        );
+        assert!(
+            from_jsonc::<IconSet>(r#"{ "icons": { "x": { "image": "a.png", "flip": true } } }"#)
+                .is_err()
+        );
     }
 
     #[test]

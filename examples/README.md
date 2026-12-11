@@ -35,7 +35,7 @@ Rich text written in the code with `RichText::literal`, no localization. It show
 
 - styles (bold, underline, strikethrough, highlight, colors);
 - relative and nested sizes, and overlapping tags (`[b]bold [gold]bold gold[/b] gold[/gold]`);
-- inline icons, including a tile cut from an atlas, that follow the text size;
+- inline icons, including a tile cut from an atlas, that follow the text size, an animated icon (atlas frames) and an icon tinted with the text color of a hoverable link;
 - `escape` of an untrusted value (a player name containing `[b]`), and literal `\[`, `\\`;
 - two tags whose behavior is written in Rust and registered with
   `register_tag_behavior`: `[pulse]` changes the alpha of the span, `[shake]` moves its glyphs

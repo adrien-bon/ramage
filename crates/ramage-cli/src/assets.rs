@@ -8,7 +8,7 @@ use std::{
 use ramage_core::validate::IssueKind;
 use ramage_core::{
     assets::{FontSet, IconSet, TagSheet, from_jsonc},
-    validate::{check_font_set, check_tag_sheet},
+    validate::{check_font_set, check_icon_set, check_tag_sheet},
 };
 use serde::de::DeserializeOwned;
 
@@ -159,8 +159,13 @@ pub fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
     }
     if let Some(icons) = &assets.icons {
         let location = display(&paths.root, &paths.icons);
+        for (name, issue) in check_icon_set(icons) {
+            report.issue(&location, name, issue);
+        }
         for (name, icon) in &icons.icons {
-            check_file(paths, &location, name, icon.image(), report);
+            if !icon.image().is_empty() {
+                check_file(paths, &location, name, icon.image(), report);
+            }
         }
     }
     if let Some(tags) = &assets.tags {

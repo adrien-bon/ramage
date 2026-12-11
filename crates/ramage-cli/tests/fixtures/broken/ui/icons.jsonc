@@ -1,1 +1,7 @@
-{ "icons": { "iron": { "image": "icons/missing.png" } } }
+{
+  "icons": {
+    "iron": { "image": "icons/missing.png" },
+    "coin": { "atlas": { "image": "icons/missing.png", "tile": [16, 16], "frames": [0, 1] } },
+    "twice": { "image": "icons/missing.png", "atlas": { "image": "icons/missing.png", "tile": [8, 8], "index": 0 } }
+  }
+}

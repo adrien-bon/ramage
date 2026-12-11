@@ -48,12 +48,14 @@ pub use localization::{LanguageFiles, Locale, Resolver, best_language};
 pub use ramage_core as core;
 pub use ramage_core::{ArgValue, Args, TextResolver};
 pub use reveal::{Reveal, RevealFinished, RevealReachedTag};
-pub use rich_text::{PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState};
+pub use rich_text::{
+    AnimatedIcon, PAUSE_BEHAVIOR, RichSpan, RichText, RichTextSource, RichTextState,
+};
 pub use visited::VisitedTags;
 
 use ramage_core::{
     assets::TagSheet,
-    validate::{Severity, check_font_set, check_tag_sheet},
+    validate::{Severity, check_font_set, check_icon_set, check_tag_sheet},
 };
 
 use assets::{
@@ -199,6 +201,7 @@ impl Plugin for RamagePlugin {
                     .chain()
                     .after(UiSystems::PostLayout),
             )
+            .add_systems(Update, rich_text::animate_icons)
             .add_observer(events::on_click)
             .add_observer(rich_text::on_remove);
     }
@@ -325,6 +328,12 @@ fn report_asset_issues(
         .unwrap_or_default()
         .into_iter()
         .map(|issue| ("font set".to_owned(), issue));
+    let icon_issues = resources
+        .icons
+        .map(|icons| check_icon_set(&icons.data))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(icon, issue)| (format!("icon set, `{icon}`"), issue));
     // A `behavior` means Rust code is expected: `pause` is the only one built in.
     let unregistered: Vec<(String, String)> = resources
         .tags
@@ -344,7 +353,7 @@ fn report_asset_issues(
              (App::register_tag_behavior or register_tag_bundle)"
         );
     }
-    for (place, issue) in sheet_issues.chain(font_issues) {
+    for (place, issue) in sheet_issues.chain(font_issues).chain(icon_issues) {
         match issue.severity {
             Severity::Error => error!("ramage-bevy: {place}: {}", issue.message),
             Severity::Warning => warn!("ramage-bevy: {place}: {}", issue.message),

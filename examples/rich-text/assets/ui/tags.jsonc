@@ -5,6 +5,11 @@
     "gold":  { "style": { "color": "#d4a017" } },
     "red":   { "style": { "color": "#c0392b" } },
     "green": { "style": { "color": "#27ae60" } },
-    "mark":  { "style": { "background": "#4a3b1080" } }
+    "mark":  { "style": { "background": "#4a3b1080" } },
+    "link":  { "span": {
+      "style": { "color": "#5dade2", "underline": true },
+      "hoverStyle": { "color": "#f5b041" },
+      "cursor": "pointer"
+    } }
   }
 }

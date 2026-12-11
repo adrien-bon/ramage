@@ -44,6 +44,15 @@ the workspace share the same version.
 
 ### Added
 
+- Richer icons. An icon is a flat object with one source, `image` or `atlas`; an atlas has
+  `padding` and `offset` around its tiles, and shows one tile (`index`) or an animation
+  (`frames` and `fps`, played by the `AnimatedIcon` component). Every icon can have a `tint`
+  (a color, or `"text"` for the color of the text around it, hover and visited styles
+  included), a `height` and `width` that replace the `inline` tag's, and `flipX` / `flipY`.
+  `IconSetAsset` keeps the icon set as written (`data`) and its icons as `IconAsset`s.
+  `validate::check_icon_set` reports icons with no or two sources (`icon-source`), malformed
+  animations (`icon-frames`) and invalid tints (`invalid-color`), in `ramage check` and when
+  the icon set loads. The frames of an animation are labeled `name/0`, `name/1`...
 - `ramage_core::source_location` gives the line, column and byte offset of a parser source
   position.
 - `App::register_tag_bundle`: a tag behavior that inserts a bundle, next to the `bsn!` form

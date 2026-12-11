@@ -6,8 +6,8 @@ use std::fmt;
 use crate::{
     MarkedText, Warning,
     assets::{
-        Behavior, FontRef, FontSet, FontVariant, HexColor, IconSet, InlineSource, TagDef, TagSheet,
-        TextStyle,
+        Behavior, FontRef, FontSet, FontVariant, HexColor, IconSet, IconTint, InlineSource, TagDef,
+        TagSheet, TextStyle,
     },
     parse_with_warnings,
 };
@@ -53,6 +53,11 @@ pub enum IssueKind {
     UnknownFontVariant,
     /// A font alias is not in the font set.
     UnknownFontAlias,
+    /// An icon has no source, or both `image` and `atlas`.
+    IconSource,
+    /// An atlas icon has an empty `frames`, a `fps` that is not positive, `frames` without
+    /// `fps`, or both `index` and `frames`.
+    IconFrames,
     /// A `hoverStyle` or `visitedStyle` sets `font` or `size`, which are ignored.
     IgnoredDynamicStyleProperty,
     /// An `emit` behavior has an empty event name.
@@ -91,6 +96,8 @@ impl IssueKind {
             IssueKind::InvalidColor => "invalid-color",
             IssueKind::UnknownFontVariant => "unknown-font-variant",
             IssueKind::UnknownFontAlias => "unknown-font-alias",
+            IssueKind::IconSource => "icon-source",
+            IssueKind::IconFrames => "icon-frames",
             IssueKind::IgnoredDynamicStyleProperty => "ignored-dynamic-style-property",
             IssueKind::EmptyEventName => "empty-event-name",
             IssueKind::EmptyBehaviorName => "empty-behavior-name",
@@ -366,6 +373,59 @@ pub fn check_font_set(fonts: &FontSet) -> Vec<Issue> {
     issues
 }
 
+/// Checks the icons of an icon set (file existence is up to the caller), by icon name.
+pub fn check_icon_set(icons: &IconSet) -> Vec<(String, Issue)> {
+    let mut issues = Vec::new();
+    for (name, icon) in &icons.icons {
+        let mut issue =
+            |kind, message: String| issues.push((name.clone(), Issue::error(kind, message)));
+        match (&icon.image, &icon.atlas) {
+            (None, None) => issue(
+                IssueKind::IconSource,
+                "the icon has no source: set `image` or `atlas`".into(),
+            ),
+            (Some(_), Some(_)) => issue(
+                IssueKind::IconSource,
+                "the icon has two sources: set `image` or `atlas`, not both".into(),
+            ),
+            _ => {}
+        }
+        if let Some(atlas) = &icon.atlas {
+            match (&atlas.index, &atlas.frames, atlas.fps) {
+                (Some(_), Some(_), _) => issue(
+                    IssueKind::IconFrames,
+                    "the atlas has both `index` and `frames`".into(),
+                ),
+                (_, Some(frames), _) if frames.is_empty() => {
+                    issue(IssueKind::IconFrames, "`frames` is empty".into())
+                }
+                (_, Some(_), None) => issue(
+                    IssueKind::IconFrames,
+                    "`frames` needs `fps`, the frames per second".into(),
+                ),
+                _ => {}
+            }
+            if let Some(fps) = atlas.fps
+                && (fps.is_nan() || fps <= 0.0)
+            {
+                issue(
+                    IssueKind::IconFrames,
+                    format!("`fps` must be positive, not {fps}"),
+                );
+            }
+        }
+        if let Some(IconTint::Color(HexColor::Invalid(color))) = &icon.tint {
+            issue(
+                IssueKind::InvalidColor,
+                format!(
+                    "tint `{color}` is not \"text\" or a #rgb, #rgba, #rrggbb or #rrggbbaa color"
+                ),
+            );
+        }
+    }
+    issues
+}
+
 /// The tags a text uses, to compare translations of the same string.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Signature {
@@ -418,6 +478,38 @@ mod tests {
 
     fn icons() -> IconSet {
         from_jsonc(r#"{ "icons": { "iron": { "image": "icons/iron.png" } } }"#).unwrap()
+    }
+
+    #[test]
+    fn icon_sets() {
+        let icons: IconSet = from_jsonc(
+            r##"{ "icons": {
+                "ok":      { "atlas": { "image": "a.png", "tile": [8, 8], "frames": [0, 1], "fps": 4 } },
+                "none":    { "tint": "text" },
+                "two":     { "image": "a.png", "atlas": { "image": "a.png", "tile": [8, 8], "index": 0 } },
+                "empty":   { "atlas": { "image": "a.png", "tile": [8, 8], "frames": [], "fps": 4 } },
+                "still":   { "atlas": { "image": "a.png", "tile": [8, 8], "frames": [0], "fps": 0 } },
+                "both":    { "atlas": { "image": "a.png", "tile": [8, 8], "index": 1, "frames": [0], "fps": 4 } },
+                "nofps":   { "atlas": { "image": "a.png", "tile": [8, 8], "frames": [0] } },
+                "tint":    { "image": "a.png", "tint": "gold" }
+            } }"##,
+        )
+        .unwrap();
+        let issues: Vec<(String, IssueKind)> = check_icon_set(&icons)
+            .into_iter()
+            .map(|(name, issue)| (name, issue.kind))
+            .collect();
+        let expected = [
+            ("both", IssueKind::IconFrames),
+            ("empty", IssueKind::IconFrames),
+            ("nofps", IssueKind::IconFrames),
+            ("none", IssueKind::IconSource),
+            ("still", IssueKind::IconFrames),
+            ("tint", IssueKind::InvalidColor),
+            ("two", IssueKind::IconSource),
+        ]
+        .map(|(name, kind)| (name.to_owned(), kind));
+        assert_eq!(issues, expected);
     }
 
     fn messages(input: &str) -> Vec<String> {

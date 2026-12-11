@@ -6,12 +6,14 @@ use bevy::{
 };
 use ramage_core::{
     Args, Attribute, MarkedText, Segment,
-    assets::{self as data, Cursor, FontRef, FontVariant, HexColor, Size, TagDef, TagSheet},
+    assets::{
+        self as data, Cursor, FontRef, FontVariant, HexColor, IconTint, Size, TagDef, TagSheet,
+    },
 };
 
 use crate::{
     RamageAssets,
-    assets::{FontSetAsset, IconSetAsset, TagSheetAsset},
+    assets::{FontSetAsset, IconAsset, IconSetAsset, TagSheetAsset},
     behaviors::{TagArgs, TagBehaviors},
     events::{TagInfo, TagUnhovered},
     geometry::BlockQuery,
@@ -289,6 +291,16 @@ impl Look {
         }
     }
 
+    /// Sets the color on an inline image tinted with the text color (`tint: "text"`),
+    /// keeping the frame it shows.
+    fn tint(self, image: &mut EntityCommands) {
+        image.queue_silenced(move |mut entity: EntityWorldMut| {
+            if let Some(mut image) = entity.get_mut::<InlineImage>() {
+                image.color = self.color;
+            }
+        });
+    }
+
     /// Sets the look on a span.
     fn set(self, span: &mut EntityCommands) {
         span.try_insert(TextColor(self.color));
@@ -314,6 +326,8 @@ impl Look {
 #[derive(Debug, Clone)]
 pub(crate) struct DynamicLook {
     entity: Entity,
+    /// An inline image tinted with the text color: only the color applies, as its tint.
+    image: bool,
     /// The look of the root.
     base: Look,
     /// The styles of the active tags, in order, with the zone of each interactive tag.
@@ -360,8 +374,12 @@ pub(crate) fn restyle(
     looks.dedup();
     for index in looks {
         let look = &state.looks[index];
-        look.resolve(&state.zones, &state.hovered)
-            .set(&mut commands.entity(look.entity));
+        let resolved = look.resolve(&state.zones, &state.hovered);
+        if look.image {
+            resolved.tint(&mut commands.entity(look.entity));
+        } else {
+            resolved.set(&mut commands.entity(look.entity));
+        }
     }
 }
 
@@ -779,8 +797,12 @@ pub(crate) enum SpanKind {
         font: TextFont,
         look: Look,
     },
-    /// An inline image.
-    Image(InlineImage),
+    /// An inline image, with the frames of an animated icon.
+    Image {
+        image: InlineImage,
+        frames: Vec<Handle<Image>>,
+        fps: f32,
+    },
 }
 
 impl SpanSpec {
@@ -792,7 +814,7 @@ impl SpanSpec {
         let same_kind = matches!(
             (&self.kind, &new.kind),
             (SpanKind::Text { .. }, SpanKind::Text { .. })
-                | (SpanKind::Image(_), SpanKind::Image(_))
+                | (SpanKind::Image { .. }, SpanKind::Image { .. })
         );
         same_kind
             && self.behaviors.len() == new.behaviors.len()
@@ -819,7 +841,13 @@ impl SpanSpec {
                 look.set(&mut span);
                 span
             }
-            SpanKind::Image(image) => commands.spawn((image.clone(), rich_span)),
+            SpanKind::Image { image, frames, fps } => {
+                let mut span = commands.spawn((image.clone(), rich_span));
+                if let Some(animated) = AnimatedIcon::new(frames, *fps) {
+                    span.insert(animated);
+                }
+                span
+            }
         };
         for (behavior, attribute) in &self.behaviors {
             apply_behavior(&mut span, behaviors, behavior, attribute);
@@ -852,9 +880,35 @@ impl SpanSpec {
                     look.set(span);
                 }
             }
-            (SpanKind::Image(old_image), SpanKind::Image(image)) => {
-                if image != old_image {
-                    span.try_insert(image.clone());
+            (
+                SpanKind::Image {
+                    image: old_image,
+                    frames: old_frames,
+                    fps: old_fps,
+                },
+                SpanKind::Image { image, frames, fps },
+            ) => {
+                let same_animation = frames == old_frames && fps == old_fps;
+                // A tint that follows the text may show a hover color: set it again.
+                if image != old_image || old.dynamic {
+                    let image = image.clone();
+                    let keep_frame = same_animation && frames.len() > 1;
+                    span.queue_silenced(move |mut entity: EntityWorldMut| {
+                        if let Some(mut current) = entity.get_mut::<InlineImage>() {
+                            let shown = current.image.clone();
+                            *current = image;
+                            // A running animation keeps its frame.
+                            if keep_frame {
+                                current.image = shown;
+                            }
+                        }
+                    });
+                }
+                if !same_animation {
+                    match AnimatedIcon::new(frames, *fps) {
+                        Some(animated) => span.try_insert(animated),
+                        None => span.try_remove::<AnimatedIcon>(),
+                    };
                 }
             }
             _ => unreachable!("reusable spans have the same kind"),
@@ -1000,6 +1054,7 @@ fn compose_one(
                     let look = state.looks.len();
                     state.looks.push(DynamicLook {
                         entity: Entity::PLACEHOLDER,
+                        image: false,
                         base: Look::new(base_color),
                         layers: active
                             .iter()
@@ -1049,7 +1104,8 @@ fn compose_one(
                     Some(TagDef::Inline(inline)) => {
                         // The style and zones of the tags around the point.
                         let style = style_for(&around);
-                        let Some(image) = inline_image(inline, attribute, resources.icons, &style)
+                        let Some((image, icon)) =
+                            inline_image(inline, attribute, resources.icons, &style)
                         else {
                             continue;
                         };
@@ -1058,11 +1114,40 @@ fn compose_one(
                         for &zone in &zones {
                             zone_spans[zone].push(index);
                         }
+                        // Tinted with the text color: follows hover and visited styles too.
+                        let dynamic = icon.tint == Some(IconTint::Text)
+                            && zones.iter().any(|&z| {
+                                let zone = &state.zones[z];
+                                zone.hover_style.is_some() || zone.visited_style.is_some()
+                            });
+                        if dynamic {
+                            let look = state.looks.len();
+                            state.looks.push(DynamicLook {
+                                entity: Entity::PLACEHOLDER,
+                                image: true,
+                                base: Look::new(base_color),
+                                layers: around
+                                    .iter()
+                                    .map(|&i| {
+                                        let style = defs[i].and_then(TagDef::style).cloned();
+                                        (style.unwrap_or_default(), zone_of[i])
+                                    })
+                                    .collect(),
+                            });
+                            look_spans.push(index);
+                            for &zone in &zones {
+                                state.zones[zone].looks.push(look);
+                            }
+                        }
                         specs.push(SpanSpec {
-                            kind: SpanKind::Image(image),
+                            kind: SpanKind::Image {
+                                image,
+                                frames: icon.frames.clone(),
+                                fps: icon.fps,
+                            },
                             behaviors: Vec::new(),
                             zones,
-                            dynamic: false,
+                            dynamic,
                         });
                         let timeline = &mut state.timeline;
                         items.push((index, timeline.units, 1));
@@ -1113,35 +1198,102 @@ fn apply_behavior(
     }
 }
 
-fn inline_image(
+/// The image of an inline tag, with the icon it shows.
+fn inline_image<'a>(
     inline: &data::Inline,
     attribute: &Attribute,
-    icons: Option<&IconSetAsset>,
+    icons: Option<&'a IconSetAsset>,
     style: &StyleState,
-) -> Option<InlineImage> {
+) -> Option<(InlineImage, &'a IconAsset)> {
     match inline.source {
         data::InlineSource::Icon => {
             let name = attribute
                 .value()
                 .map(ToString::to_string)
                 .unwrap_or_default();
-            let Some(image) = icons.and_then(|icons| icons.icons.get(&name)) else {
+            let Some(icon) = icons
+                .and_then(|icons| icons.icons.get(&name))
+                .filter(|icon| !icon.frames.is_empty())
+            else {
                 warn_once(&format!(
                     "ramage-bevy: unknown icon [{}={name}/]",
                     attribute.name
                 ));
                 return None;
             };
-            let height = inline.height.map(|h| style.size(h));
-            let width = inline.width.map(|w| style.size(w));
-            Some(InlineImage {
-                image: image.clone(),
+            // The icon's own size, if it has one, replaces the tag's.
+            let (height, width) = if icon.height.is_some() || icon.width.is_some() {
+                (icon.height, icon.width)
+            } else {
+                (inline.height, inline.width)
+            };
+            let height = height.map(|h| style.size(h));
+            let width = width.map(|w| style.size(w));
+            let color = match &icon.tint {
+                None => Color::WHITE,
+                // Invalid colors are reported when the icon set loads.
+                Some(IconTint::Color(hex)) => color(hex).unwrap_or(Color::WHITE),
+                Some(IconTint::Text) => style.look.color,
+            };
+            let image = InlineImage {
+                image: icon.frames[0].clone(),
                 height: height.or(width.is_none().then(|| style.current_px())),
                 width,
-                ..default()
-            })
+                color,
+                flip_x: icon.flip_x,
+                flip_y: icon.flip_y,
+            };
+            Some((image, icon))
         }
         _ => None,
+    }
+}
+
+/// An animated icon: changes the image of its [`InlineImage`] at `fps` frames per second.
+/// Put on the inline images of icons with `frames`; the reveal still counts the image as one
+/// unit.
+#[derive(Component, Debug, Clone, PartialEq)]
+pub struct AnimatedIcon {
+    /// The images, in order.
+    pub frames: Vec<Handle<Image>>,
+    /// Frames per second.
+    pub fps: f32,
+    /// Seconds since the first frame, within one loop.
+    pub elapsed: f32,
+}
+
+impl AnimatedIcon {
+    /// An animation of `frames`, if there are several and `fps` is positive.
+    pub fn new(frames: &[Handle<Image>], fps: f32) -> Option<Self> {
+        (frames.len() > 1 && fps > 0.0).then(|| Self {
+            frames: frames.to_vec(),
+            fps,
+            elapsed: 0.0,
+        })
+    }
+
+    /// The frame shown after `elapsed` seconds.
+    pub fn frame(&self) -> usize {
+        (self.elapsed * self.fps) as usize % self.frames.len().max(1)
+    }
+}
+
+/// Advances animated icons. Only a change of frame writes the [`InlineImage`].
+pub(crate) fn animate_icons(
+    time: Res<Time>,
+    mut icons: Query<(&mut AnimatedIcon, &mut InlineImage)>,
+) {
+    let delta = time.delta_secs();
+    for (mut animated, mut image) in &mut icons {
+        if animated.frames.is_empty() || animated.fps <= 0.0 {
+            continue;
+        }
+        let period = animated.frames.len() as f32 / animated.fps;
+        animated.elapsed = (animated.elapsed + delta) % period;
+        let frame = &animated.frames[animated.frame()];
+        if image.image != *frame {
+            image.image = frame.clone();
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 //! Rich text written in the code (`RichText::literal`), no localization: styles, fonts,
-//! sizes, colors, decorations, inline icons, escaping of untrusted values and tag behaviors.
+//! sizes, colors, decorations, inline icons (animated, tinted), escaping of untrusted values
+//! and tag behaviors.
 //!
 //! ```sh
 //! cargo run -p rich-text
@@ -84,6 +85,12 @@ fn setup(mut commands: Commands) {
             "Inline icons",
             "Iron[icon=iron/], gold[icon=gold/] and wheat[icon=wheat/] (a tile cut from an \
              atlas). Icons follow the text size: [small]small iron[icon=iron/][/small]."
+                .into(),
+        ),
+        (
+            "Animated and tinted icons",
+            "A spinning coin[icon=coin/] (atlas frames at 8 fps), and an icon tinted with the \
+             text color, hover style included: [link]hover me[icon=ingot/][/link]."
                 .into(),
         ),
         (

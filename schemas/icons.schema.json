@@ -17,68 +17,371 @@
     "icons"
   ],
   "definitions": {
+    "HexColor": {
+      "description": "A color, written `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`.",
+      "type": "string",
+      "format": "color",
+      "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+      "patternErrorMessage": "Expected a color: #rgb, #rgba, #rrggbb or #rrggbbaa."
+    },
     "Icon": {
-      "description": "An icon.",
-      "oneOf": [
-        {
-          "description": "A whole image file.",
+      "description": "An icon: an image file or a tile of an atlas, with how to show it.\n\nExactly one source, `image` or `atlas`, is expected; validation reports otherwise.",
+      "type": "object",
+      "properties": {
+        "atlas": {
+          "description": "A tile (or an animation of tiles) of a texture atlas.",
           "type": "object",
           "properties": {
+            "fps": {
+              "description": "Frames per second of the animation.",
+              "type": "number",
+              "format": "float"
+            },
+            "frames": {
+              "description": "Tile indices of an animation, in order.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
             "image": {
+              "description": "Image file of the atlas.",
               "type": "string"
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "image"
-          ]
-        },
-        {
-          "description": "A tile of a texture atlas.",
-          "type": "object",
-          "properties": {
-            "atlas": {
-              "type": "object",
-              "properties": {
-                "image": {
-                  "description": "Image file of the atlas.",
-                  "type": "string"
-                },
-                "index": {
-                  "description": "Tile index, row by row.",
+            },
+            "index": {
+              "description": "Tile index, row by row.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "offset": {
+              "description": "Space before the first tile in pixels, from the left and from the top.",
+              "type": "array",
+              "items": [
+                {
                   "type": "integer",
                   "format": "uint32",
                   "minimum": 0
                 },
-                "tile": {
-                  "description": "Tile size in pixels.",
-                  "type": "array",
-                  "items": [
-                    {
-                      "type": "integer",
-                      "format": "uint32",
-                      "minimum": 0
-                    },
-                    {
-                      "type": "integer",
-                      "format": "uint32",
-                      "minimum": 0
-                    }
-                  ],
-                  "maxItems": 2,
-                  "minItems": 2
+                {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
                 }
-              },
-              "required": [
-                "image",
-                "tile",
-                "index"
-              ]
+              ],
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "padding": {
+              "description": "Space between tiles in pixels, horizontally and vertically.",
+              "type": "array",
+              "items": [
+                {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "tile": {
+              "description": "Tile size in pixels.",
+              "type": "array",
+              "items": [
+                {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              ],
+              "maxItems": 2,
+              "minItems": 2
             }
           },
           "additionalProperties": false,
           "required": [
-            "atlas"
+            "image",
+            "tile"
+          ]
+        },
+        "flipX": {
+          "description": "Flips the image horizontally.",
+          "type": "boolean"
+        },
+        "flipY": {
+          "description": "Flips the image vertically.",
+          "type": "boolean"
+        },
+        "height": {
+          "description": "Height of the icon, instead of the `inline` tag's.",
+          "oneOf": [
+            {
+              "description": "Logical pixels.",
+              "type": "object",
+              "properties": {
+                "px": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "px"
+              ]
+            },
+            {
+              "description": "Relative to the current font size.",
+              "type": "object",
+              "properties": {
+                "em": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "em"
+              ]
+            },
+            {
+              "description": "Relative to the root font size.",
+              "type": "object",
+              "properties": {
+                "rem": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "rem"
+              ]
+            }
+          ]
+        },
+        "image": {
+          "description": "A whole image file.",
+          "type": "string"
+        },
+        "tint": {
+          "description": "Tint multiplied with the image: a color, or `\"text\"` for the color of the text around\nthe icon (hover and visited styles included). Untinted when unset.",
+          "anyOf": [
+            {
+              "description": "The color of the text around the icon.",
+              "const": "text"
+            },
+            {
+              "$ref": "#/definitions/HexColor"
+            }
+          ]
+        },
+        "width": {
+          "description": "Width of the icon, instead of the `inline` tag's.",
+          "oneOf": [
+            {
+              "description": "Logical pixels.",
+              "type": "object",
+              "properties": {
+                "px": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "px"
+              ]
+            },
+            {
+              "description": "Relative to the current font size.",
+              "type": "object",
+              "properties": {
+                "em": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "em"
+              ]
+            },
+            {
+              "description": "Relative to the root font size.",
+              "type": "object",
+              "properties": {
+                "rem": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "rem"
+              ]
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "IconAtlas": {
+      "description": "A texture atlas: a grid of tiles, read row by row, like Bevy's `TextureAtlasLayout::from_grid`.\n\nEither `index` (one tile) or `frames` with `fps` (an animation) is expected; validation\nreports otherwise.",
+      "type": "object",
+      "properties": {
+        "fps": {
+          "description": "Frames per second of the animation.",
+          "type": "number",
+          "format": "float"
+        },
+        "frames": {
+          "description": "Tile indices of an animation, in order.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "image": {
+          "description": "Image file of the atlas.",
+          "type": "string"
+        },
+        "index": {
+          "description": "Tile index, row by row.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "offset": {
+          "description": "Space before the first tile in pixels, from the left and from the top.",
+          "type": "array",
+          "items": [
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          ],
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "padding": {
+          "description": "Space between tiles in pixels, horizontally and vertically.",
+          "type": "array",
+          "items": [
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          ],
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "tile": {
+          "description": "Tile size in pixels.",
+          "type": "array",
+          "items": [
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          ],
+          "maxItems": 2,
+          "minItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "image",
+        "tile"
+      ]
+    },
+    "IconTint": {
+      "description": "`\"text\"` for the color of the text around the icon, or a color.",
+      "anyOf": [
+        {
+          "description": "The color of the text around the icon.",
+          "const": "text"
+        },
+        {
+          "$ref": "#/definitions/HexColor"
+        }
+      ]
+    },
+    "Size": {
+      "description": "A size.",
+      "oneOf": [
+        {
+          "description": "Logical pixels.",
+          "type": "object",
+          "properties": {
+            "px": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "px"
+          ]
+        },
+        {
+          "description": "Relative to the current font size.",
+          "type": "object",
+          "properties": {
+            "em": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "em"
+          ]
+        },
+        {
+          "description": "Relative to the root font size.",
+          "type": "object",
+          "properties": {
+            "rem": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "rem"
           ]
         }
       ]

@@ -46,6 +46,8 @@ fn broken_fixture_is_reported() {
         // Assets.
         "ui/fonts.jsonc  body.regular  ERROR  [invalid-file] unknown asset source `nowhere` (pass --source nowhere=DIR)",
         "ui/icons.jsonc  iron  ERROR  [missing-file] file not found: icons/missing.png",
+        "ui/icons.jsonc  coin  ERROR  [icon-frames] `frames` needs `fps`, the frames per second",
+        "ui/icons.jsonc  twice  ERROR  [icon-source] the icon has two sources: set `image` or `atlas`, not both",
         "[bad]  ERROR  [invalid-color] color `gold` is not a #rgb, #rgba, #rrggbb or #rrggbbaa color",
         // Texts on their own.
         "locales/fr/ui.ftl:2  road-danger [fr]  ERROR  [unknown-tag] unknown tag [danger]",

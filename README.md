@@ -48,7 +48,7 @@ The markup only names tags: what each tag does is declared in JSONC assets, read
 | --- | --- | --- | --- |
 | `ui/tags.jsonc` | The tag sheet: what each tag name does | `RamagePlugin::tags`, `ramage check --tags` | For any tag; without it, texts show their content and every tag is unknown |
 | A base sheet, e.g. `ui/tags_base.jsonc` | Tags shared by several sheets, pulled in with `extends` | `"extends": "…"` in the sheet | No |
-| `ui/icons.jsonc` | Icons by name: `{ "image": "icons/gold.png" }` or `{ "atlas": { "image": …, "tile": [32, 32], "index": 0 } }` | `RamagePlugin::icons`, `--icons` | For `inline` tags with `"source": "icon"` |
+| `ui/icons.jsonc` | Icons by name: `{ "image": "icons/gold.png" }` or `{ "atlas": { "image": …, "tile": [32, 32], "index": 0 } }`, with an optional `tint`, size and flip | `RamagePlugin::icons`, `--icons` | For `inline` tags with `"source": "icon"` |
 | `ui/fonts.jsonc` | Font families by alias, the `default` alias, per-language `overrides`, `fallback` files | `RamagePlugin::fonts`, `--fonts` | For `"font": { "variant": … }` / `{ "alias": … }` styles; without it, bold and italic set the weight and style of the text's own `TextFont` |
 | Rust code | Behaviors of `span` tags, reactions to `emit` | `App::register_tag_behavior`, observers on `TagHovered`, `TagUnhovered`, `TagClicked` | For `span` tags with a `behavior`, `onHover` or `onClick` |
 
@@ -94,10 +94,21 @@ A tag sheet maps tag names to one of three kinds, written `{ "kind": { fields } 
 {
   "icons": {
     "gold":  { "image": "icons/gold.png" },
-    "wheat": { "atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } }
+    "wheat": { "atlas": { "image": "icons/goods.png", "tile": [32, 32], "index": 7 } },
+    "coin":  { "atlas": { "image": "icons/coin.png", "tile": [16, 16], "frames": [0, 1, 2, 3], "fps": 8 } },
+    "warn":  { "image": "icons/warn.png", "tint": "text" },
+    "star":  { "image": "icons/star.png", "tint": "#ffd700", "height": { "em": 1.2 }, "flipX": true }
   }
 }
 ```
+
+An icon has exactly one source: `image`, a whole file, or `atlas`, a grid of tiles read row by row (`tile` is the tile size; `padding` the space between tiles and `offset` the space before the first one, both `[x, y]` in pixels). An atlas icon shows one tile (`index`) or an animation (`frames`, the tile indices in order, with `fps`, frames per second). Every icon can also have:
+
+- `tint`: a color multiplied with the image, or `"text"` for the color of the text around the icon, which follows hover and visited styles;
+- `height` and `width`: a size that replaces the one of the `inline` tag;
+- `flipX` and `flipY`: mirror the image.
+
+An animated icon carries an `AnimatedIcon` component; the reveal counts it as one character, like any icon.
 
 About `extends`:
 
