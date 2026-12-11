@@ -192,3 +192,26 @@ fn skipping_announces_the_remaining_tags_first() {
     app.update();
     assert_eq!(log(&mut app), ["sound", "sound", "finished"]);
 }
+
+#[test]
+fn recomposing_without_new_content_does_not_disturb_a_reveal() {
+    let mut app = app();
+    let text = app
+        .world_mut()
+        .spawn((
+            RichText::literal("a long line of text"),
+            Reveal::per_second(10.0),
+        ))
+        .id();
+    app.update();
+    app.update();
+    app.update();
+    let before = shown(&app, text);
+    assert!(before > 0);
+    // A recomposition that changes no content (the base style changes).
+    app.world_mut().get_mut::<TextColor>(text).unwrap().0 = Color::BLACK;
+    app.update();
+    let reveal = app.world().get::<Reveal>(text).unwrap();
+    assert!(!reveal.is_finished());
+    assert!(reveal.shown() > before);
+}

@@ -169,8 +169,8 @@ pub struct RichTextState {
     language: Option<String>,
     /// [`Resolver::version`] a key text was resolved with.
     resolver: Option<(u64, u64)>,
-    /// Spans (and inline images) spawned for the text.
-    spans: Vec<Entity>,
+    /// Spans (and inline images) spawned for the text, with what they show.
+    spans: Vec<(Entity, SpanSpec)>,
     /// Interactive zones (span tags that react to the pointer), by index.
     pub(crate) zones: Vec<Zone>,
     /// Zones under a pointer.
@@ -553,8 +553,8 @@ type RootQuery = (
     &'static mut RichTextState,
 );
 
-/// Rebuilds the spans of every [`RichText`] that changed, or of all of them when an asset
-/// changed.
+/// Composes again every [`RichText`] that changed, or all of them when an asset changed.
+/// Unchanged spans keep their entity.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn compose(
     mut commands: Commands,
@@ -612,9 +612,6 @@ pub(crate) fn compose(
         }
         let old_zones = std::mem::take(&mut state.zones);
         let old_hovered = std::mem::take(&mut state.hovered);
-        for span in state.spans.drain(..) {
-            commands.entity(span).despawn();
-        }
         let marked = match rich.source() {
             RichTextSource::Literal { text, args } if args.is_empty() => parse(text),
             RichTextSource::Literal { text, args } => {
@@ -649,7 +646,7 @@ pub(crate) fn compose(
         hovered.sort_unstable();
         hovered.dedup();
         state.hovered = hovered;
-        // The spans were spawned with their plain look: hovered and visited zones get theirs.
+        // The spans have their plain look: hovered and visited zones get theirs.
         let dynamic: Vec<usize> = (0..state.zones.len())
             .filter(|&z| state.zones[z].visited || state.hovered.contains(&z))
             .collect();
@@ -720,7 +717,7 @@ pub(crate) fn on_remove(
     for &zone in &old.hovered {
         unhover(&mut commands, root, &old.zones[zone], &parents, &blocks);
     }
-    for span in old.spans {
+    for (span, _) in old.spans {
         commands.entity(span).try_despawn();
     }
 }
@@ -757,6 +754,150 @@ fn parse(text: &str) -> MarkedText {
             ramage_core::parse_lenient(text)
         }
     }
+}
+
+/// A span as composition describes it, before it is spawned: compared with the previous
+/// composition so that unchanged spans keep their entity.
+#[derive(Debug, Clone)]
+pub(crate) struct SpanSpec {
+    kind: SpanKind,
+    /// Behaviors applied to the span, in order: behavior name and the tag that applies it.
+    behaviors: Vec<(String, Attribute)>,
+    /// Interactive zones covering the span.
+    zones: Vec<usize>,
+    /// Whether its look depends on hovered or visited zones (set again on reuse, since the
+    /// entity may still show a hover look).
+    dynamic: bool,
+}
+
+/// What a span shows.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SpanKind {
+    /// A text span.
+    Text {
+        text: String,
+        font: TextFont,
+        look: Look,
+    },
+    /// An inline image.
+    Image(InlineImage),
+}
+
+impl SpanSpec {
+    /// Whether an entity spawned for `self` can show `new`: same kind and same behaviors. A
+    /// behavior is a scene patch that cannot be undone, so a span whose behaviors change is
+    /// spawned again. Behaviors are compared by name and tag properties: a tag that only moves
+    /// in the text (a counter before it grows) keeps its span.
+    fn reusable_as(&self, new: &SpanSpec) -> bool {
+        let same_kind = matches!(
+            (&self.kind, &new.kind),
+            (SpanKind::Text { .. }, SpanKind::Text { .. })
+                | (SpanKind::Image(_), SpanKind::Image(_))
+        );
+        same_kind
+            && self.behaviors.len() == new.behaviors.len()
+            && self.behaviors.iter().zip(&new.behaviors).all(|(a, b)| {
+                a.0 == b.0 && a.1.name == b.1.name && a.1.properties == b.1.properties
+            })
+    }
+
+    /// Spawns the span (not parented yet).
+    fn spawn(
+        &self,
+        commands: &mut Commands,
+        root: Entity,
+        behaviors: Option<&TagBehaviors>,
+    ) -> Entity {
+        let rich_span = RichSpan {
+            root,
+            zones: self.zones.clone(),
+        };
+        let mut span = match &self.kind {
+            SpanKind::Text { text, font, look } => {
+                let mut span =
+                    commands.spawn((TextSpan::new(text.clone()), font.clone(), rich_span));
+                look.set(&mut span);
+                span
+            }
+            SpanKind::Image(image) => commands.spawn((image.clone(), rich_span)),
+        };
+        for (behavior, attribute) in &self.behaviors {
+            apply_behavior(&mut span, behaviors, behavior, attribute);
+        }
+        span.id()
+    }
+
+    /// Updates an entity spawned for `old` to show `self`, writing only what changed.
+    fn update(&self, old: &SpanSpec, span: &mut EntityCommands, root: Entity) {
+        span.try_insert(RichSpan {
+            root,
+            zones: self.zones.clone(),
+        });
+        match (&old.kind, &self.kind) {
+            (
+                SpanKind::Text {
+                    text: old_text,
+                    font: old_font,
+                    look: old_look,
+                },
+                SpanKind::Text { text, font, look },
+            ) => {
+                if text != old_text {
+                    span.try_insert(TextSpan::new(text.clone()));
+                }
+                if font != old_font {
+                    span.try_insert(font.clone());
+                }
+                if look != old_look || old.dynamic {
+                    look.set(span);
+                }
+            }
+            (SpanKind::Image(old_image), SpanKind::Image(image)) => {
+                if image != old_image {
+                    span.try_insert(image.clone());
+                }
+            }
+            _ => unreachable!("reusable spans have the same kind"),
+        }
+    }
+}
+
+/// Brings the spans of `root` from `old` to `new`, aligned by index: a span that can be reused
+/// keeps its entity, others are spawned again at the same place among the children.
+fn apply_specs(
+    commands: &mut Commands,
+    root: Entity,
+    old: Vec<(Entity, SpanSpec)>,
+    new: Vec<SpanSpec>,
+    behaviors: Option<&TagBehaviors>,
+) -> Vec<(Entity, SpanSpec)> {
+    let mut old = old.into_iter();
+    let mut spans = Vec::with_capacity(new.len());
+    for (index, spec) in new.into_iter().enumerate() {
+        let entity = match old.next() {
+            Some((entity, previous)) if previous.reusable_as(&spec) => {
+                spec.update(&previous, &mut commands.entity(entity), root);
+                entity
+            }
+            Some((entity, _)) => {
+                commands.entity(entity).despawn();
+                let span = spec.spawn(commands, root, behaviors);
+                // The order of the children is the order of the text sections.
+                commands.entity(root).insert_children(index, &[span]);
+                span
+            }
+            None => {
+                let span = spec.spawn(commands, root, behaviors);
+                commands.entity(span).insert(ChildOf(root));
+                span
+            }
+        };
+        spans.push((entity, spec));
+    }
+    for (entity, _) in old {
+        commands.entity(entity).despawn();
+    }
+    spans
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -834,6 +975,12 @@ fn compose_one(
         style
     };
 
+    // First describe the spans; entities come once they are applied. Until then, zones, looks
+    // and the timeline refer to spans by index.
+    let mut specs: Vec<SpanSpec> = Vec::new();
+    let mut zone_spans: Vec<Vec<usize>> = vec![Vec::new(); state.zones.len()];
+    let mut look_spans: Vec<usize> = Vec::new();
+    let mut items: Vec<(usize, usize, usize)> = Vec::new();
     for segment in marked.segments() {
         match segment {
             Segment::Text {
@@ -844,42 +991,15 @@ fn compose_one(
             } => {
                 let style = style_for(&active);
                 let zones: Vec<usize> = active.iter().filter_map(|&i| zone_of[i]).collect();
-                let mut span = commands.spawn((
-                    TextSpan::new(text),
-                    style.text_font(),
-                    TextColor(style.look.color),
-                    RichSpan {
-                        root,
-                        zones: zones.clone(),
-                    },
-                    ChildOf(root),
-                ));
-                if style.look.underline {
-                    span.insert(Underline);
-                }
-                if style.look.strikethrough {
-                    span.insert(Strikethrough);
-                }
-                if let Some(background) = style.look.background {
-                    span.insert(TextBackgroundColor(background));
-                }
-                for &index in &active {
-                    if let Some(behavior) = defs[index].and_then(TagDef::behavior)
-                        && behavior != PAUSE_BEHAVIOR
-                    {
-                        apply_behavior(&mut span, behaviors, behavior, &attributes[index]);
-                    }
-                }
-                let entity = span.id();
-                state.spans.push(entity);
                 let dynamic = zones.iter().any(|&z| {
                     let zone = &state.zones[z];
                     zone.hover_style.is_some() || zone.visited_style.is_some()
                 });
+                let index = specs.len();
                 if dynamic {
-                    let index = state.looks.len();
+                    let look = state.looks.len();
                     state.looks.push(DynamicLook {
-                        entity,
+                        entity: Entity::PLACEHOLDER,
                         base: Look::new(base_color),
                         layers: active
                             .iter()
@@ -889,17 +1009,34 @@ fn compose_one(
                             })
                             .collect(),
                     });
+                    look_spans.push(index);
                     for &zone in &zones {
-                        state.zones[zone].looks.push(index);
+                        state.zones[zone].looks.push(look);
                     }
                 }
-                for zone in zones {
-                    state.zones[zone].spans.push(entity);
+                for &zone in &zones {
+                    zone_spans[zone].push(index);
                 }
+                let behaviors = active
+                    .iter()
+                    .filter_map(|&i| {
+                        let behavior = defs[i].and_then(TagDef::behavior)?;
+                        (behavior != PAUSE_BEHAVIOR)
+                            .then(|| (behavior.to_owned(), attributes[i].clone()))
+                    })
+                    .collect();
+                specs.push(SpanSpec {
+                    kind: SpanKind::Text {
+                        text: text.to_owned(),
+                        font: style.text_font(),
+                        look: style.look,
+                    },
+                    behaviors,
+                    zones,
+                    dynamic,
+                });
                 let timeline = &mut state.timeline;
-                timeline
-                    .items
-                    .push((entity, timeline.units, graphemes.len()));
+                items.push((index, timeline.units, graphemes.len()));
                 timeline.units += graphemes.len();
             }
             Segment::Point {
@@ -917,22 +1054,18 @@ fn compose_one(
                             continue;
                         };
                         let zones: Vec<usize> = around.iter().filter_map(|&i| zone_of[i]).collect();
-                        let entity = commands
-                            .spawn((
-                                image,
-                                RichSpan {
-                                    root,
-                                    zones: zones.clone(),
-                                },
-                                ChildOf(root),
-                            ))
-                            .id();
-                        state.spans.push(entity);
-                        for zone in zones {
-                            state.zones[zone].spans.push(entity);
+                        let index = specs.len();
+                        for &zone in &zones {
+                            zone_spans[zone].push(index);
                         }
+                        specs.push(SpanSpec {
+                            kind: SpanKind::Image(image),
+                            behaviors: Vec::new(),
+                            zones,
+                            dynamic: false,
+                        });
                         let timeline = &mut state.timeline;
-                        timeline.items.push((entity, timeline.units, 1));
+                        items.push((index, timeline.units, 1));
                         timeline.units += 1;
                     }
                     Some(TagDef::Span(span)) => {
@@ -950,6 +1083,20 @@ fn compose_one(
             }
         }
     }
+
+    let old = std::mem::take(&mut state.spans);
+    state.spans = apply_specs(commands, root, old, specs, behaviors);
+    let entity = |index: usize| state.spans[index].0;
+    for (zone, spans) in state.zones.iter_mut().zip(zone_spans) {
+        zone.spans = spans.into_iter().map(entity).collect();
+    }
+    for (look, index) in state.looks.iter_mut().zip(look_spans) {
+        look.entity = entity(index);
+    }
+    state.timeline.items = items
+        .into_iter()
+        .map(|(index, start, len)| (entity(index), start, len))
+        .collect();
 }
 
 fn apply_behavior(

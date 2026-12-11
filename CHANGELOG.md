@@ -36,6 +36,11 @@ the workspace share the same version.
   and `strings.jsonc` only. ramage's own loads are typed and accept any file name.
 - The prelude no longer re-exports `bsn`; it adds `Args`, `ArgValue`, `RamageAssets`,
   `RichTextSource`, `TagInfo`, `TagSheet`, `TagDef`, `SpanTag`, `TextStyle` and `HexColor`.
+- Recomposing a text keeps the entities of unchanged spans. Spans are aligned by position: a
+  span of the same kind (text or image) with the same behaviors keeps its entity, and only
+  its changed components are written; the others are spawned again in place. A counter
+  updated every frame no longer respawns the text, the components set by behaviors stay, and
+  the `TagInfo::spans` already sent stay valid.
 
 ### Added
 

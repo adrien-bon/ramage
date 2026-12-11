@@ -15,7 +15,7 @@ use bevy::{
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
-    RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
+    Args, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked, TagHovered,
     TagUnhovered,
     assets::{IconSetAsset, TagSheetAsset},
     core::assets::{TagDef, TagSheet, TextStyle, from_jsonc},
@@ -199,10 +199,9 @@ fn recomposes_when_the_text_or_the_sheet_changes() {
     app.update();
     let second = spans(&mut app, root);
     assert_eq!(second.len(), 2);
-    assert!(
-        app.world().get_entity(first[0]).is_err(),
-        "old span despawned"
-    );
+    // The first span shows the new text: its entity is kept.
+    assert_eq!(second[0], first[0]);
+    assert_eq!(text_of(&app, second[0]), "a ");
 
     // The sheet changes (as on hot reload): `b` becomes red.
     let handle = app.world().resource::<RamageAssets>().tags.clone().unwrap();
@@ -216,7 +215,7 @@ fn recomposes_when_the_text_or_the_sheet_changes() {
     app.update();
     app.update();
     let third = spans(&mut app, root);
-    assert_ne!(third, second);
+    assert_eq!(third, second);
     assert_eq!(
         app.world().get::<TextColor>(third[1]).unwrap().0,
         Color::srgb_u8(255, 0, 0)
@@ -667,6 +666,22 @@ fn recomposing_keeps_the_hover_style() {
 }
 
 #[test]
+fn a_kept_span_loses_the_hover_style_of_a_zone_that_is_gone() {
+    let mut app = app(LINK_SHEET);
+    let root = spawn(&mut app, "1 [link=x]b[/link]");
+    let span = spans(&mut app, root)[1];
+    hover(&mut app, &[span]);
+    assert_eq!(color(&app, span), GREEN);
+    // Another link with the same plain look: the span is kept, and the hovered zone is gone.
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("1 [link=y]b[/link]");
+    app.insert_resource(HoverMap::default());
+    app.update();
+    assert_eq!(spans(&mut app, root)[1], span);
+    assert_eq!(color(&app, span), BLUE);
+    assert!(app.world().get::<TextBackgroundColor>(span).is_none());
+}
+
+#[test]
 fn visited_style_follows_visited_tags() {
     let mut app = app(LINK_SHEET);
     let root = spawn(&mut app, "[link=x]a[/link] [link=y]b[/link]");
@@ -760,4 +775,96 @@ fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
 
     assert_eq!(hover(&mut app, &[icon_inside]), [Kind::Hover]);
     assert_eq!(hover(&mut app, &[icon_after]), [Kind::Unhover]);
+}
+
+/// Spawns a literal with a `{n}` argument.
+fn spawn_with(app: &mut App, text: &str, n: i32) -> Entity {
+    let rich = RichText::literal_with(text, Args::new().with("n", n));
+    let root = app.world_mut().spawn(rich).id();
+    app.update();
+    root
+}
+
+fn set_n(app: &mut App, root: Entity, n: i32) {
+    let mut rich = app.world_mut().get_mut::<RichText>(root).unwrap();
+    rich.args_mut().unwrap().set("n", n);
+    app.update();
+}
+
+#[test]
+fn changing_an_argument_keeps_the_spans_and_their_behaviors() {
+    let mut app = app(SHEET);
+    let root = spawn_with(
+        &mut app,
+        "Crates: {n} [mark level=2]here[/mark] [b]end[/b]",
+        9,
+    );
+    let before = spans(&mut app, root);
+    assert_eq!(before.len(), 4);
+    set_n(&mut app, root, 10);
+    let after = spans(&mut app, root);
+    assert_eq!(after, before);
+    assert_eq!(text_of(&app, after[0]), "Crates: 10 ");
+    // The behavior's component is still there: the span was not spawned again.
+    assert_eq!(app.world().get::<Marked>(after[1]).unwrap().level, 2.0);
+}
+
+#[test]
+fn a_span_whose_behavior_changes_is_spawned_again_in_place() {
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "one two three");
+    let before = spans(&mut app, root);
+    assert_eq!(before.len(), 1);
+
+    *app.world_mut().get_mut::<RichText>(root).unwrap() =
+        RichText::literal("one [mark]two[/mark] three");
+    app.update();
+    let marked = spans(&mut app, root);
+    assert_eq!(texts(&mut app, root), ["one ", "two", " three"]);
+    // Same kind, no behavior on either side: kept.
+    assert_eq!(marked[0], before[0]);
+    assert!(app.world().get::<Marked>(marked[1]).is_some());
+
+    // The tag goes: the middle span loses its behavior, so it is spawned again, in place.
+    *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("one [b]two[/b] three");
+    app.update();
+    let plain = spans(&mut app, root);
+    assert_eq!(texts(&mut app, root), ["one ", "two", " three"]);
+    assert_eq!(plain[0], marked[0]);
+    assert_ne!(plain[1], marked[1]);
+    assert!(app.world().get_entity(marked[1]).is_err());
+    assert!(app.world().get::<Marked>(plain[1]).is_none());
+    assert_eq!(plain[2], marked[2]);
+}
+
+#[test]
+fn an_image_inserted_in_the_middle_keeps_the_order() {
+    let mut app = app(r##"{ "tags": {
+            "icon": { "inline": { "source": "icon" } },
+            "b": { "style": { "font": { "variant": "bold" } } }
+        } }"##);
+    let icons = app
+        .world_mut()
+        .resource_mut::<Assets<IconSetAsset>>()
+        .add(IconSetAsset {
+            icons: [("wheat".to_owned(), Handle::<Image>::default())]
+                .into_iter()
+                .collect(),
+        });
+    app.world_mut().resource_mut::<RamageAssets>().icons = Some(icons);
+    let root = spawn(&mut app, "a [b]b[/b] c");
+    *app.world_mut().get_mut::<RichText>(root).unwrap() =
+        RichText::literal("a [icon=wheat/][b]b[/b] c");
+    app.update();
+    let spans = spans(&mut app, root);
+    assert_eq!(spans.len(), 4);
+    let world = app.world();
+    assert_eq!(world.get::<TextSpan>(spans[0]).unwrap().0, "a ");
+    assert!(world.get::<InlineImage>(spans[1]).is_some());
+    assert_eq!(world.get::<TextSpan>(spans[2]).unwrap().0, "b");
+    assert_eq!(world.get::<TextSpan>(spans[3]).unwrap().0, " c");
+    // Every span still belongs to the text.
+    for span in spans {
+        assert_eq!(world.get::<RichSpan>(span).unwrap().root, root);
+    }
 }
