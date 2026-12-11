@@ -440,6 +440,14 @@ pub enum Size {
     Em(f32),
     /// Relative to the root font size.
     Rem(f32),
+    /// Percentage of the viewport width: `{ "vw": 2 }`.
+    Vw(f32),
+    /// Percentage of the viewport height: `{ "vh": 3 }`.
+    Vh(f32),
+    /// Percentage of the smaller of the viewport width and height: `{ "vmin": 2 }`.
+    Vmin(f32),
+    /// Percentage of the larger of the viewport width and height: `{ "vmax": 2 }`.
+    Vmax(f32),
 }
 
 /// What a tag does when the pointer interacts with it.

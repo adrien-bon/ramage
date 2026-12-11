@@ -3,6 +3,7 @@
 use bevy::{
     prelude::*,
     text::{FontSource, RemSize},
+    ui::ComputedUiRenderTargetInfo,
 };
 use ramage_core::{
     Args, Attribute, MarkedText, Segment,
@@ -188,6 +189,8 @@ pub struct RichTextState {
     /// Bumped when the content of the text changes (not on a mere recomposition after a
     /// language, style or asset change): a running reveal starts over.
     pub(crate) content: u64,
+    /// Whether an inline image is sized from the viewport: composed again when it changes.
+    viewport_icons: bool,
     /// The source this text was last composed from: setting the same source again (an
     /// unchanged argument, for instance) composes nothing.
     source: Option<RichTextSource>,
@@ -403,9 +406,16 @@ impl RichSpan {
 struct StyleState<'a> {
     font: TextFont,
     look: Look,
-    size_px: Option<f32>,
-    base_px: f32,
-    rem_px: f32,
+    /// The current font size, as Bevy evaluates it: viewport and rem sizes stay symbolic, so
+    /// resizing the window needs no recomposition.
+    size: FontSize,
+    /// Whether a tag set the size.
+    sized: bool,
+    rem: f32,
+    /// Logical size of the viewport of the text's UI camera, for sizes in pixels (icons).
+    viewport: Vec2,
+    /// Whether a size in pixels was computed from the viewport.
+    viewport_used: std::cell::Cell<bool>,
     alias: Option<String>,
     bold: bool,
     italic: bool,
@@ -421,18 +431,16 @@ impl<'a> StyleState<'a> {
         fonts: Option<&'a FontSetAsset>,
         font_language: Option<&'a str>,
         rem: f32,
+        viewport: Vec2,
     ) -> Self {
-        let base_px = match base.font_size {
-            FontSize::Px(px) => px,
-            FontSize::Rem(r) => r * rem,
-            _ => rem,
-        };
         Self {
             font: base.clone(),
             look: Look::new(color),
-            size_px: None,
-            base_px,
-            rem_px: rem,
+            size: base.font_size,
+            sized: false,
+            rem,
+            viewport,
+            viewport_used: Default::default(),
             alias: fonts.map(|f| f.data.default.clone()),
             bold: false,
             italic: false,
@@ -441,16 +449,46 @@ impl<'a> StyleState<'a> {
         }
     }
 
-    fn current_px(&self) -> f32 {
-        self.size_px.unwrap_or(self.base_px)
+    /// A size of the tag sheet as a Bevy font size: `em` scales the current size in its own
+    /// unit, the other units replace it.
+    fn font_size(&self, size: Size) -> FontSize {
+        match size {
+            Size::Px(px) => FontSize::Px(px),
+            Size::Em(em) => match self.size {
+                FontSize::Px(a) => FontSize::Px(a * em),
+                FontSize::Vw(a) => FontSize::Vw(a * em),
+                FontSize::Vh(a) => FontSize::Vh(a * em),
+                FontSize::VMin(a) => FontSize::VMin(a * em),
+                FontSize::VMax(a) => FontSize::VMax(a * em),
+                FontSize::Rem(a) => FontSize::Rem(a * em),
+            },
+            Size::Rem(rem) => FontSize::Rem(rem),
+            Size::Vw(v) => FontSize::Vw(v),
+            Size::Vh(v) => FontSize::Vh(v),
+            Size::Vmin(v) => FontSize::VMin(v),
+            Size::Vmax(v) => FontSize::VMax(v),
+        }
     }
 
-    fn size(&self, size: Size) -> f32 {
-        match size {
-            Size::Px(px) => px,
-            Size::Em(em) => em * self.current_px(),
-            Size::Rem(rem) => rem * self.rem_px,
+    /// A font size in logical pixels.
+    fn px_of(&self, size: FontSize) -> f32 {
+        if matches!(
+            size,
+            FontSize::Vw(_) | FontSize::Vh(_) | FontSize::VMin(_) | FontSize::VMax(_)
+        ) {
+            self.viewport_used.set(true);
         }
+        size.eval(self.viewport, RemSize(self.rem))
+    }
+
+    /// The current font size in logical pixels.
+    fn current_px(&self) -> f32 {
+        self.px_of(self.size)
+    }
+
+    /// A size of the tag sheet in logical pixels (for inline images).
+    fn size(&self, size: Size) -> f32 {
+        self.px_of(self.font_size(size))
     }
 
     fn apply(&mut self, style: &data::TextStyle) {
@@ -468,7 +506,8 @@ impl<'a> StyleState<'a> {
         }
         self.look.apply(style);
         if let Some(size) = style.size {
-            self.size_px = Some(self.size(size));
+            self.size = self.font_size(size);
+            self.sized = true;
         }
     }
 
@@ -476,8 +515,8 @@ impl<'a> StyleState<'a> {
     /// weight and style set.
     fn text_font(&self) -> TextFont {
         let mut font = self.font.clone();
-        if let Some(px) = self.size_px {
-            font.font_size = FontSize::Px(px);
+        if self.sized {
+            font.font_size = self.size;
         }
         let faces = self
             .fonts
@@ -569,6 +608,7 @@ type RootQuery = (
     Ref<'static, TextFont>,
     Ref<'static, TextColor>,
     &'static mut RichTextState,
+    Option<Ref<'static, ComputedUiRenderTargetInfo>>,
 );
 
 /// Composes again every [`RichText`] that changed, or all of them when an asset changed.
@@ -612,7 +652,7 @@ pub(crate) fn compose(
         .fonts
         .and_then(|f| best_language(language, f.data.overrides.keys().map(String::as_str)));
     let resolver_version = resolver.as_ref().map(|r| r.version());
-    for (root, rich, font, color, mut state) in &mut roots {
+    for (root, rich, font, color, mut state, target) in &mut roots {
         let is_key = matches!(rich.source(), RichTextSource::Key { .. });
         // Comparing sources is only needed when the component was written to (or never
         // composed: it may have been added while the assets were loading).
@@ -622,6 +662,8 @@ pub(crate) fn compose(
             && !font.is_changed()
             && !color.is_changed()
             && !rem_changed
+            // Icons sized from the viewport follow it; texts, measured by Bevy, need nothing.
+            && !(state.viewport_icons && target.as_ref().is_some_and(|t| t.is_changed()))
             && state.revision == Some(assets.revision)
             && state.language.as_deref() == Some(language)
             && (!is_key || state.resolver == resolver_version);
@@ -649,6 +691,7 @@ pub(crate) fn compose(
             behaviors.as_deref(),
             visited.as_deref(),
             rem,
+            target.map_or(Vec2::ZERO, |t| t.logical_size()),
             &mut state,
         );
         // A hovered zone still in the new text stays hovered, without events: a text updated
@@ -965,6 +1008,7 @@ fn compose_one(
     behaviors: Option<&TagBehaviors>,
     visited: Option<&VisitedTags>,
     rem: f32,
+    viewport: Vec2,
     state: &mut RichTextState,
 ) {
     let attributes = marked.attributes();
@@ -985,6 +1029,7 @@ fn compose_one(
     state.points.clear();
     state.looks.clear();
     state.timeline = Timeline::default();
+    state.viewport_icons = false;
     let mut zone_of = vec![None; attributes.len()];
     for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
         // Span tags that react to the pointer make interactive zones.
@@ -1020,6 +1065,7 @@ fn compose_one(
             resources.fonts,
             resources.font_language,
             rem,
+            viewport,
         );
         for &index in active {
             if let Some(s) = defs[index].and_then(TagDef::style) {
@@ -1109,6 +1155,7 @@ fn compose_one(
                         else {
                             continue;
                         };
+                        state.viewport_icons |= style.viewport_used.get();
                         let zones: Vec<usize> = around.iter().filter_map(|&i| zone_of[i]).collect();
                         let index = specs.len();
                         for &zone in &zones {

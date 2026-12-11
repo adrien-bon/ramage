@@ -44,6 +44,12 @@ the workspace share the same version.
 
 ### Added
 
+- Sizes relative to the viewport: `{ "vw": 2 }`, `{ "vh": 3 }`, `{ "vmin": 2 }` and
+  `{ "vmax": 2 }` (`Size::Vw`, `Vh`, `Vmin`, `Vmax`). Sizes stay symbolic: `em` scales the
+  current size in its own unit (a base in `FontSize::Vw` stays in `vw`), so Bevy evaluates them
+  and resizing the window needs no recomposition. Icons sized from the viewport are computed
+  again when the viewport of the text's UI camera changes. A base `TextFont` in a viewport unit
+  is no longer silently treated as `1 rem`, and `rem` sizes stay `FontSize::Rem`.
 - Richer icons. An icon is a flat object with one source, `image` or `atlas`; an atlas has
   `padding` and `offset` around its tiles, and shows one tile (`index`) or an animation
   (`frames` and `fps`, played by the `AnimatedIcon` component). Every icon can have a `tint`

@@ -56,9 +56,11 @@ A tag sheet maps tag names to one of three kinds, written `{ "kind": { fields } 
 
 | Kind | Effect | Fields |
 | --- | --- | --- |
-| `style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "variant": "bold" }`, `"italic"`, `"boldItalic"`, `"regular"`, or `{ "alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "px": 16 }`, `{ "em": 1.2 }`, `{ "rem": 2 }`), `underline`, `strikethrough`, `background` |
+| `style` | Changes how the covered text looks; nested styles stack, unset fields are inherited | `font` (`{ "variant": "bold" }`, `"italic"`, `"boldItalic"`, `"regular"`, or `{ "alias": "body" }`), `color` (`"#rgb[a]"`, `"#rrggbb[aa]"`), `size` (`{ "px": 16 }`, `{ "em": 1.2 }`, `{ "rem": 2 }`, or a percentage of the viewport: `{ "vw": 2 }`, `{ "vh": 3 }`, `{ "vmin": 2 }`, `{ "vmax": 2 }`), `underline`, `strikethrough`, `background` |
 | `span` | Everything else, all fields optional: a style, interaction, a behavior written in Rust. Self-closing (`[pause=0.5/]`, `[sound=chime/]`), it marks a point that a progressive reveal announces | `style`, `hoverStyle` / `visitedStyle` (styles), `onHover` / `onClick` (`{ "emit": "name" }`), `cursor` (`"default"`, `"pointer"`, `"text"`, `"help"`, `"notAllowed"`), `behavior` (a name registered in Rust; `pause` is built in) |
 | `inline` | Replaced by inline content, used self-closing (`[icon=gold/]`) | `"source": "icon"` (the icon named by the tag's value), `height`, `width` (the aspect ratio is kept when one is unset) |
+
+Sizes stay in their unit: `em` scales the current size (`{ "em": 0.5 }` over a text in `FontSize::Vw(2.0)` gives `FontSize::Vw(1.0)`), and the other units replace it. Bevy evaluates them, so a text sized from the viewport follows the window without being composed again. Icons need pixels: theirs are computed from the viewport of the text's UI camera, and computed again when it changes.
 
 ```jsonc
 // ui/tags_base.jsonc: the base vocabulary.

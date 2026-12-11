@@ -169,6 +169,62 @@
               "required": [
                 "rem"
               ]
+            },
+            {
+              "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vw": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vw"
+              ]
+            },
+            {
+              "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+              "type": "object",
+              "properties": {
+                "vh": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vh"
+              ]
+            },
+            {
+              "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmin": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmin"
+              ]
+            },
+            {
+              "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmax": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmax"
+              ]
             }
           ]
         },
@@ -223,6 +279,62 @@
               "additionalProperties": false,
               "required": [
                 "rem"
+              ]
+            },
+            {
+              "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vw": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vw"
+              ]
+            },
+            {
+              "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+              "type": "object",
+              "properties": {
+                "vh": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vh"
+              ]
+            },
+            {
+              "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmin": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmin"
+              ]
+            },
+            {
+              "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmax": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmax"
               ]
             }
           ]
@@ -286,6 +398,62 @@
           "additionalProperties": false,
           "required": [
             "rem"
+          ]
+        },
+        {
+          "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+          "type": "object",
+          "properties": {
+            "vw": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "vw"
+          ]
+        },
+        {
+          "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+          "type": "object",
+          "properties": {
+            "vh": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "vh"
+          ]
+        },
+        {
+          "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+          "type": "object",
+          "properties": {
+            "vmin": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "vmin"
+          ]
+        },
+        {
+          "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+          "type": "object",
+          "properties": {
+            "vmax": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "vmax"
           ]
         }
       ]
@@ -420,6 +588,62 @@
                   "additionalProperties": false,
                   "required": [
                     "rem"
+                  ]
+                },
+                {
+                  "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vw": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vw"
+                  ]
+                },
+                {
+                  "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vh": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vh"
+                  ]
+                },
+                {
+                  "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vmin": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vmin"
+                  ]
+                },
+                {
+                  "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vmax": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vmax"
                   ]
                 }
               ]
@@ -572,6 +796,62 @@
                   "additionalProperties": false,
                   "required": [
                     "rem"
+                  ]
+                },
+                {
+                  "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vw": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vw"
+                  ]
+                },
+                {
+                  "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vh": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vh"
+                  ]
+                },
+                {
+                  "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vmin": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vmin"
+                  ]
+                },
+                {
+                  "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+                  "type": "object",
+                  "properties": {
+                    "vmax": {
+                      "type": "number",
+                      "format": "float"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "vmax"
                   ]
                 }
               ]
@@ -726,6 +1006,62 @@
               "additionalProperties": false,
               "required": [
                 "rem"
+              ]
+            },
+            {
+              "description": "Percentage of the viewport width: `{ \"vw\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vw": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vw"
+              ]
+            },
+            {
+              "description": "Percentage of the viewport height: `{ \"vh\": 3 }`.",
+              "type": "object",
+              "properties": {
+                "vh": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vh"
+              ]
+            },
+            {
+              "description": "Percentage of the smaller of the viewport width and height: `{ \"vmin\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmin": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmin"
+              ]
+            },
+            {
+              "description": "Percentage of the larger of the viewport width and height: `{ \"vmax\": 2 }`.",
+              "type": "object",
+              "properties": {
+                "vmax": {
+                  "type": "number",
+                  "format": "float"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "vmax"
               ]
             }
           ]

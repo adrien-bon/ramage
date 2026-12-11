@@ -15,6 +15,7 @@ use bevy::{
     prelude::*,
     scene::{ScenePlugin, bsn},
     time::TimeUpdateStrategy,
+    ui::ComputedUiRenderTargetInfo,
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
 };
 use ramage_bevy::{
@@ -968,4 +969,77 @@ fn animated_icons_change_frame() {
     *app.world_mut().get_mut::<RichText>(root).unwrap() = RichText::literal("[icon=coin/]");
     app.update();
     assert_eq!(spans(&mut app, root)[0], image);
+}
+
+const VIEWPORT_SHEET: &str = r##"{
+  "tags": {
+    "small": { "style": { "size": { "em": 0.5 } } },
+    "tall":  { "style": { "size": { "vh": 3 } } },
+    "icon":  { "inline": { "source": "icon", "height": { "em": 1 } } }
+  }
+}"##;
+
+/// What the UI computes for a text's camera, set by reflection (its fields are private).
+fn render_target(width: u32, height: u32) -> ComputedUiRenderTargetInfo {
+    use bevy::reflect::structs::Struct;
+    let mut info = ComputedUiRenderTargetInfo::default();
+    *info
+        .field_mut("physical_size")
+        .unwrap()
+        .try_downcast_mut::<UVec2>()
+        .unwrap() = UVec2::new(width, height);
+    info
+}
+
+fn font_size(app: &App, span: Entity) -> FontSize {
+    app.world().get::<TextFont>(span).unwrap().font_size
+}
+
+#[test]
+fn viewport_sizes_stay_relative() {
+    let mut app = app(VIEWPORT_SHEET);
+    let root = app
+        .world_mut()
+        .spawn((
+            RichText::literal("a [small]b[/small] [tall]c[/tall]"),
+            TextFont {
+                font_size: FontSize::Vw(2.0),
+                ..default()
+            },
+        ))
+        .id();
+    app.update();
+    let spans = spans(&mut app, root);
+    assert_eq!(font_size(&app, spans[0]), FontSize::Vw(2.0));
+    assert_eq!(font_size(&app, spans[1]), FontSize::Vw(1.0));
+    assert_eq!(font_size(&app, spans[3]), FontSize::Vh(3.0));
+}
+
+#[test]
+fn icons_are_sized_from_the_viewport() {
+    let mut app = app(VIEWPORT_SHEET);
+    add_icons(&mut app, [("coin", IconAsset::from_image(default()))]);
+    let root = app
+        .world_mut()
+        .spawn((
+            RichText::literal("[icon=coin/]"),
+            TextFont {
+                font_size: FontSize::Vw(2.0),
+                ..default()
+            },
+            render_target(1000, 500),
+        ))
+        .id();
+    app.update();
+    let image = spans(&mut app, root)[0];
+    // 2 % of 1000 logical pixels.
+    assert_eq!(image_of(&app, image).height, Some(20.0));
+
+    // The window grows: the icon follows.
+    app.world_mut()
+        .entity_mut(root)
+        .insert(render_target(2000, 500));
+    app.update();
+    let image = spans(&mut app, root)[0];
+    assert_eq!(image_of(&app, image).height, Some(40.0));
 }
