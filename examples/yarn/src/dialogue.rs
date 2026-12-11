@@ -556,7 +556,7 @@ mod tests {
         assert_eq!(name(&app), "Marchand");
         assert_eq!(
             line(&app),
-            "Le prix du fer ne cesse de monter depuis la guerre."
+            "Le prix du  fer ne cesse de monter depuis la guerre."
         );
         // The term and the icon are attributes of the line.
         let line_entity = app.world().resource::<DialogueView>().line;
@@ -569,7 +569,7 @@ mod tests {
             .iter()
             .map(|a| a.name.clone())
             .collect();
-        assert_eq!(tags, ["term", "icon"]);
+        assert_eq!(tags, ["icon", "term"]);
 
         // First press: shows the whole line; second: continues to the options.
         press(&mut app, KeyCode::Space);
@@ -605,7 +605,7 @@ mod tests {
         let mut app = app("en");
         run_until(&mut app, |app| !line(app).is_empty());
         assert_eq!(name(&app), "Merchant");
-        assert_eq!(line(&app), "The iron price keeps rising since the war.");
+        assert_eq!(line(&app), "The  iron price keeps rising since the war.");
         press(&mut app, KeyCode::Space);
         press(&mut app, KeyCode::Space);
         run_until(&mut app, |app| options(app).len() == 2);

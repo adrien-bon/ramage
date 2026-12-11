@@ -3,7 +3,7 @@
 Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in JSONC assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
 
 ```text
-The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold][/b].
+The [icon=iron/] [term=iron_price]iron[/term] price rises by [b][gold]+18%[/gold][/b].
 ```
 
 ## The name
@@ -17,7 +17,7 @@ The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold]
 
 | Crate | Role | Bevy |
 | --- | --- | --- |
-| [`ramage-core`](crates/ramage-core) | Markup parser (same output as Yarn Spinner's), marked text, `TextResolver`, asset formats, validation | No |
+| [`ramage-core`](crates/ramage-core) | Markup parser (Yarn Spinner's syntax), marked text, `TextResolver`, asset formats, validation | No |
 | [`ramage-bevy`](crates/ramage-bevy) | Bevy plugin: asset loaders, `RichText` component, composition, events | Yes |
 | [`ramage-fluent`](crates/ramage-fluent) | Fluent localization (`TextResolver` on `fluent-bundle`) | Yes |
 | [`ramage-yarn`](crates/ramage-yarn) | Yarn Spinner integration: line conversion, dialogue language | Yes |

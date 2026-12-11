@@ -218,13 +218,13 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
                         TextFont::from_font_size(28.0),
                     ));
                     column.spawn(paragraph(
-                        "The [tip=iron]iron[/tip] price keeps rising[icon=iron/]: the army buys \
+                        "The [icon=iron/] [tip=iron]iron[/tip] price keeps rising: the army buys \
                          everything, and the [tip=roads]northern roads[/tip] are not safe \
                          anymore.",
                     ));
                     column.spawn(paragraph(
                         "The [tip=guild][b]smiths' guild[/b][/tip] blames the war. Check the \
-                         [hl=market]market board[/hl] and your [hl=purse]purse[/hl][icon=gold/] \
+                         [hl=market]market board[/hl] and your [icon=gold/] [hl=purse]purse[/hl] \
                          before you buy.",
                     ));
                     column.spawn((
@@ -255,13 +255,13 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
                     panel(
                         column,
                         "market",
-                        "[b]Market board[/b]\nIron[icon=iron/] [red]+18%[/red]\nWheat\
-                         [icon=wheat/] [green]-3%[/green]",
+                        "[b]Market board[/b]\n[icon=iron/] Iron [red]+18%[/red]\n[icon=wheat/] Wheat \
+                         [green]-3%[/green]",
                     );
                     panel(
                         column,
                         "purse",
-                        "[b]Purse[/b]\n[gold]42[/gold][icon=gold/] gold\n[small]Guild dues: \
+                        "[b]Purse[/b]\n[icon=gold/] [gold]42[/gold] gold\n[small]Guild dues: \
                          [red]-5[/red] a week[/small]",
                     );
                 });

@@ -57,7 +57,7 @@ fn tooltip_text(term: &str) -> Option<&'static str> {
     Some(match term {
         "iron_price" => "[b]Iron[/b]: used by smiths and armies. Its price follows the war.",
         "road_danger" => "[b]Roads[/b]: bandits make every trip [red]riskier[/red].",
-        "wheat" => "[b]Wheat[/b][icon=wheat/]: bread for the town, sold by the crate.",
+        "wheat" => "[icon=wheat/] [b]Wheat[/b]: bread for the town, sold by the crate.",
         _ => return None,
     })
 }
@@ -101,12 +101,12 @@ fn setup(mut commands: Commands) {
                         TextFont::from_font_size(28.0),
                     ));
                     column.spawn(paragraph(
-                        "The [term=iron_price]iron[/term] price keeps rising[icon=iron/]: \
+                        "The [icon=iron/] [term=iron_price]iron[/term] price keeps rising: \
                          the army buys everything, and the [term=road_danger]roads[/term] \
                          are not safe anymore.",
                     ));
                     column.spawn(paragraph(
-                        "A term can hold an icon: [term=wheat]wheat [icon=wheat/][/term] \
+                        "A term can hold an icon: [term=wheat][icon=wheat/] wheat[/term] \
                          (hover the icon too). A long term wraps over two lines and keeps \
                          one tooltip: [term=road_danger]the roads leading north to the \
                          mountain mines[/term].",

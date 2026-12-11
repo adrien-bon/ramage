@@ -1,6 +1,6 @@
 title: Merchant
 ---
-Merchant: The [term=iron_price]iron[/term] price keeps rising[icon=iron/] since the war. #line:merchant1
+Merchant: The [icon=iron trimwhitespace=false/] [term=iron_price]iron[/term] price keeps rising since the war. #line:merchant1
 -> How much? #line:merchant_ask
     Merchant: [b][gold]+18%[/gold][/b], and it will not stop.[pause=0.5/] Not soon. #line:merchant2
 -> I will come back. #line:merchant_leave

@@ -1,7 +1,9 @@
 //! Markup parser, a port of Yarn Spinner's `LineParser` (yarnspinner_runtime 0.10).
 //!
-//! Same input, same output: the `ramage-compat-tests` crate checks it against Yarn
-//! Spinner itself. Deliberate differences, all on inputs Yarn gets wrong:
+//! Same syntax, same output, except the deliberate differences below: the
+//! `ramage-compat-tests` crate checks it against Yarn Spinner itself.
+//! - text is kept as written: Yarn removes the whitespace after a self-closing tag that
+//!   follows whitespace (and honors a `trimwhitespace` property), ramage does not;
 //! - `\\` is an escape for `\` (Yarn's compiler handles it before the markup parser);
 //! - float fractions keep their leading zeros (`1.05` is not read as `1.5`);
 //! - an integer too large for `u32` is an error, not a panic;
@@ -15,8 +17,6 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{Attribute, MarkedText, Properties, Value};
 
-/// Property that asks to remove (or keep, with `false`) the whitespace after a tag.
-pub const TRIM_WHITESPACE_PROPERTY: &str = "trimwhitespace";
 /// Tag whose contents are kept verbatim: `[nomarkup][b][/nomarkup]` shows `[b]`.
 pub const NOMARKUP_TAG: &str = "nomarkup";
 /// Property of a `nomarkup` attribute holding its raw contents.
@@ -52,14 +52,6 @@ pub enum ParseErrorKind {
     /// A closing tag has no matching opening tag.
     #[error("closing tag [/{0}] has no matching opening tag")]
     UnmatchedClose(String),
-    /// `trimwhitespace` is not a boolean.
-    #[error("property `trimwhitespace` of [{name}] must be true or false, not a {found}")]
-    TrimWhitespaceNotBool {
-        /// Tag name.
-        name: String,
-        /// Type of the value found.
-        found: &'static str,
-    },
     /// A `[nomarkup]` tag is never closed.
     #[error("[{0}] is never closed")]
     UnterminatedNoMarkup(String),
@@ -178,8 +170,6 @@ impl Parser {
     fn run(mut self) -> Result<(MarkedText, Vec<Warning>), ParseError> {
         let mut text = String::new();
         let mut markers = Vec::new();
-        // Last input character processed, escaped brackets excepted (as in Yarn).
-        let mut last_character: Option<char> = None;
 
         while let Some(character) = self.next() {
             match character {
@@ -211,31 +201,10 @@ impl Parser {
                             .insert(CONTENTS_PROPERTY.to_owned(), Value::String(contents));
                     }
 
-                    // A tag preceded by whitespace removes the whitespace that follows it:
-                    // by default for self-closing tags, on request (`trimwhitespace=true`)
-                    // for the others. Like Yarn, the start of the text does not count as
-                    // whitespace.
-                    let preceded_by_whitespace = last_character.is_some_and(char::is_whitespace);
-                    let mut trim = false;
-                    if preceded_by_whitespace {
-                        trim = marker.tag_type == TagType::SelfClosing && !is_nomarkup;
-                        if let Some(value) = marker.properties.get(TRIM_WHITESPACE_PROPERTY) {
-                            trim = value.as_bool().ok_or_else(|| {
-                                error(ParseErrorKind::TrimWhitespaceNotBool {
-                                    name: marker.name.clone().unwrap_or_default(),
-                                    found: value.type_name(),
-                                })
-                            })?;
-                        }
-                    }
-                    if trim && self.peek().is_some_and(char::is_whitespace) {
-                        self.cursor += 1;
-                    }
                     markers.push(marker);
                 }
                 _ => text.push(character),
             }
-            last_character = Some(character);
         }
 
         let (attributes, warnings) = build_attributes(markers)?;

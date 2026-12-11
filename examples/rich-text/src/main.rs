@@ -83,14 +83,14 @@ fn setup(mut commands: Commands) {
         ),
         (
             "Inline icons",
-            "Iron[icon=iron/], gold[icon=gold/] and wheat[icon=wheat/] (a tile cut from an \
-             atlas). Icons follow the text size: [small]small iron[icon=iron/][/small]."
+            "[icon=iron/] Iron, [icon=gold/] Gold and [icon=wheat/] Wheat (a tile cut from an \
+             atlas). Icons follow the text size: [small]small [icon=iron/] iron[/small]."
                 .into(),
         ),
         (
             "Animated and tinted icons",
-            "A spinning coin[icon=coin/] (atlas frames at 8 fps), and an icon tinted with the \
-             text color, hover style included: [link]hover me[icon=ingot/][/link]."
+            "A spinning [icon=coin/] Coin (atlas frames at 8 fps), and an icon tinted with the \
+             text color, hover style included: [link][icon=ingot/] hover me[/link]."
                 .into(),
         ),
         (

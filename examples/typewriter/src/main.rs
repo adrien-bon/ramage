@@ -41,9 +41,9 @@ fn main() {
         .run();
 }
 
-const STORY: &str = "Well…[pause=0.8/] the [term=iron_price]iron[/term] price rises[icon=iron/] \
+const STORY: &str = "Well…[pause=0.8/] the [icon=iron/] [term=iron_price]iron[/term] price rises \
      again. [pause=0.4/]The army buys [u]every ingot[/u] it can find, and the \
-     [mark]northern roads[/mark] are closed.[pause=0.6/] Wheat[icon=wheat/] is next, \
+     [mark]northern roads[/mark] are closed.[pause=0.6/] [icon=wheat/] Wheat is next, \
      they say. [pause=1.0/][b][gold]Buy now.[/gold][/b]";
 
 #[derive(Component)]

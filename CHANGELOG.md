@@ -10,6 +10,11 @@ the workspace share the same version.
 
 ### Changed
 
+- The parser keeps the text as written: a self-closing tag that follows whitespace no longer
+  removes the whitespace after it, as Yarn Spinner does. `trimwhitespace` is an ordinary
+  property; `TRIM_WHITESPACE_PROPERTY` and `ParseErrorKind::TrimWhitespaceNotBool` are
+  removed. Yarn Spinner dialogue is unchanged, since Yarn parses it. The examples put each
+  icon before the term it stands for: `[icon=wheat/] wheat`.
 - The JSONC asset files are written in camelCase: kinds (`style`, `span`, `inline`), fields
   (`hoverStyle`, `visitedStyle`, `onHover`, `onClick`, `boldItalic`) and values
   (`{ "variant": "bold" }`, `{ "em": 1.2 }`, `{ "emit": "…" }`, `"cursor": "pointer"`,
@@ -77,8 +82,8 @@ the workspace share the same version.
   - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) ported from Yarn Spinner's
     markup parser: opening, closing and self-closing tags, main values (`[term=iron_price]`),
     typed properties (integer, float, bool, string), close-all tag `[/]`, `[nomarkup]`,
-    `\[`, `\]` and `\\` escapes, and Yarn's whitespace trimming after self-closing tags
-    (`trimwhitespace`). Input is NFC-normalized and positions count grapheme clusters.
+    and `\[`, `\]` and `\\` escapes. Input is NFC-normalized and positions count grapheme
+    clusters.
   - `MarkedText`: plain text plus possibly overlapping attribute ranges, and
     `MarkedText::segments` to cut it at every attribute boundary. A self-closing tag lists the
     ranges around it by where its tags are written (`Attribute::encloses`, using

@@ -29,15 +29,12 @@ const CASES: &[&str] = &[
     "[b]a[b]b[/b]c[/b]",
     "[b][i]all[/] done",
     "[a]1[b]2[c]3[/b]4[/]5",
-    // Self-closing tags and whitespace trimming.
+    // Self-closing tags (where Yarn removes no whitespace).
     "Iron[icon=iron/] rises",
-    "rises [icon=iron/] by",
-    "a [x/]  b",
     "rises[icon=iron/] by",
     "[icon=iron/] rises",
     "a [x/][y/] b",
     "rises [icon=iron trimwhitespace=false/] by",
-    "a [b trimwhitespace=true] x[/b]",
     "a[b trimwhitespace=true] x[/b]",
     "a [/] b",
     "pause[pause=0.5/] here",
@@ -53,7 +50,7 @@ const CASES: &[&str] = &[
     "e\u{301}[b]x[/b]",
     "Thumbs 👍🏽 then [b]bold[/b] and é.",
     // A `Name:` prefix (Yarn's character attribute is ignored in the comparison).
-    "Merchant: The [term=iron_price]iron[/term] rises [icon=iron/] since the war.",
+    "Merchant: The [term=iron_price]iron[/term] rises[icon=iron/] since the war.",
     // Unclosed tags are dropped by both.
     "a [b]bold [i]x[/i]",
     "[b]x",
@@ -67,14 +64,21 @@ const CASES: &[&str] = &[
     r#"[b x="\n"/]"#,
     "[term=iron-price]x[/term]",
     "[p=-1/]x",
-    "a [x trimwhitespace=1/] b",
     "[nomarkup]x",
     "[[",
 ];
 
+/// Why lines with whitespace after a self-closing tag differ.
+const TRIMMING: &str = "ramage keeps the text as written; Yarn removes the whitespace after a \
+     self-closing tag that follows whitespace, and honors `trimwhitespace`";
+
 /// Lines where ramage deliberately differs from Yarn Spinner, with the reason. The test
 /// fails if one of them starts to agree: the list must then be updated.
 const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
+    ("rises [icon=iron/] by", TRIMMING),
+    ("a [x/]  b", TRIMMING),
+    ("a [b trimwhitespace=true] x[/b]", TRIMMING),
+    ("a [x trimwhitespace=1/] b", TRIMMING),
     (
         "[p=1.05/]x",
         "Yarn reads the fraction as an integer and loses its leading zeros (1.5)",

@@ -40,7 +40,7 @@ Square brackets, compatible with Yarn Spinner (curly braces belong to Fluent):
 | Escapes | `\[`, `\]`, `\\` | Literal characters |
 | Raw text | `[nomarkup][b][/nomarkup]` | Shown verbatim |
 
-Tags may nest and overlap. Positions count grapheme clusters. As in Yarn Spinner, a self-closing tag preceded by whitespace swallows one whitespace character after it (`rises [icon=iron/] by` reads "rises 🪙by"); write `[icon=iron trimwhitespace=false/]` or `rises[icon=iron/] by` to keep it. Names and bare values only contain letters, digits and `_`: quote anything else (`[term="iron-price"]`).
+Tags may nest and overlap. Positions count grapheme clusters. Text is kept as written: whitespace around a tag stays, so `[icon=iron/] iron` shows a space between the icon and the word, and `[icon=iron/]iron` does not. (Yarn Spinner dialogue follows Yarn's own rule, applied by Yarn: a self-closing tag that follows whitespace removes the whitespace after it, unless it has `trimwhitespace=false`.) Names and bare values only contain letters, digits and `_`: quote anything else (`[term="iron-price"]`).
 
 The parser gives every tag its position in the source text (`Attribute::source_position`, in characters of the NFC-normalized input); `ramage_core::source_location` turns it into a line, a column and a byte offset, to point at a tag in an error message or an editor.
 
@@ -355,7 +355,7 @@ App::new()
 - Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String arguments are escaped, so a player named `[b]Ada[/b]` is shown as written.
 
 ```ftl
-iron-price = The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+{ $pct }%[/gold][/b].
+iron-price = The [icon=iron/] [term=iron_price]iron[/term] price rises by [b][gold]+{ $pct }%[/gold][/b].
 tooltip-iron_price = [b]Iron[/b]: used by smiths and armies.
 ```
 

@@ -1,9 +1,10 @@
 //! Bevy-free core of [`ramage-bevy`](https://crates.io/crates/ramage-bevy).
 //!
 //! - [`parse`] turns a string with BBCode-like markup into a [`MarkedText`]: the plain text
-//!   plus a list of possibly overlapping [`Attribute`] ranges. The syntax and the output are
-//!   the ones of the [Yarn Spinner](https://yarnspinner.dev) markup parser, so dialogue lines
-//!   parsed by Yarn and interface strings parsed here are interchangeable.
+//!   plus a list of possibly overlapping [`Attribute`] ranges. The syntax is the one of the
+//!   [Yarn Spinner](https://yarnspinner.dev) markup parser, and so is the output, with a few
+//!   deliberate differences: notably, the text is kept as written, where Yarn removes the
+//!   whitespace after a self-closing tag that follows whitespace.
 //! - [`MarkedText::segments`] cuts the text at attribute boundaries, ready to be turned into
 //!   styled text spans.
 //! - [`interpolate`] fills `{name}` placeholders with arguments, for string tables and
@@ -44,8 +45,8 @@ pub use escape::escape;
 pub use interpolate::{interpolate, placeholders};
 pub use marked::{Attribute, MarkedText};
 pub use parse::{
-    CONTENTS_PROPERTY, NOMARKUP_TAG, ParseError, ParseErrorKind, TRIM_WHITESPACE_PROPERTY, Warning,
-    parse, parse_lenient, parse_with_warnings,
+    CONTENTS_PROPERTY, NOMARKUP_TAG, ParseError, ParseErrorKind, Warning, parse, parse_lenient,
+    parse_with_warnings,
 };
 pub use position::{SourcePosition, source_location};
 pub use resolver::{ArgValue, Args, NullResolver, TextResolver};

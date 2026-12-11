@@ -1,5 +1,5 @@
 language,id,text,file,node,line_number,lock,comment
-fr,line:merchant1,Marchand : Le prix du [term=iron_price]fer[/term] ne cesse de monter[icon=iron/] depuis la guerre.,merchant.yarn,Merchant,3,947dd85a,
+fr,line:merchant1,Marchand : Le prix du [icon=iron trimwhitespace=false/] [term=iron_price]fer[/term] ne cesse de monter depuis la guerre.,merchant.yarn,Merchant,3,233b2dca,
 fr,line:merchant_ask,Combien ?,merchant.yarn,Merchant,4,06a1ee61,
 fr,line:merchant2,"Marchand : [b][gold]+18 %[/gold][/b], et ça ne va pas s'arrêter.[pause=0.5/] Pas de sitôt.",merchant.yarn,Merchant,5,9d6b86a1,
 fr,line:merchant_leave,Je repasserai.,merchant.yarn,Merchant,6,afdb253f,

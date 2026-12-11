@@ -138,36 +138,18 @@ fn self_closing() {
 }
 
 #[test]
-fn whitespace_trimming_after_self_closing_tags() {
-    // Preceded by whitespace: the whitespace after the tag is removed.
-    assert_eq!(ok("rises [icon=iron/] by").text(), "rises by");
-    assert_eq!(spans(&ok("rises [icon=iron/] by")), [("icon", 6, 0)]);
-    // Only one whitespace character.
-    assert_eq!(ok("a [x/]  b").text(), "a  b");
-    // Not preceded by whitespace: nothing removed.
-    assert_eq!(ok("rises[icon=iron/] by").text(), "rises by");
-    // The start of the text does not count as whitespace (as in Yarn).
+fn whitespace_around_self_closing_tags_is_kept() {
+    // Unlike Yarn, a self-closing tag after whitespace does not remove the whitespace after it.
+    let marked = ok("rises [icon=iron/] by");
+    assert_eq!(marked.text(), "rises  by");
+    assert_eq!(spans(&marked), [("icon", 6, 0)]);
     assert_eq!(ok("[icon=iron/] rises").text(), " rises");
-    // A tag right after another tag is not preceded by whitespace.
-    assert_eq!(ok("a [x/][y/] b").text(), "a  b");
-    // Opt out, and opt in for other tags.
+    assert_eq!(ok("a [x/]  b").text(), "a   b");
+    // `trimwhitespace` is an ordinary property, of any type.
+    assert_eq!(ok("a [b trimwhitespace=true] x[/b]").text(), "a  x");
     assert_eq!(
-        ok("rises [icon=iron trimwhitespace=false/] by").text(),
-        "rises  by"
-    );
-    assert_eq!(ok("a [b trimwhitespace=true] x[/b]").text(), "a x");
-    assert_eq!(ok("a[b trimwhitespace=true] x[/b]").text(), "a x");
-    assert!(matches!(
-        err("a [x trimwhitespace=1/] b"),
-        ParseErrorKind::TrimWhitespaceNotBool {
-            found: "integer",
-            ..
-        }
-    ));
-    // `trimwhitespace` is kept as a property.
-    assert_eq!(
-        ok("a [x trimwhitespace=false/] b").attributes()[0].property("trimwhitespace"),
-        Some(&Value::Bool(false))
+        ok("a [x trimwhitespace=1/] b").attributes()[0].property("trimwhitespace"),
+        Some(&Value::Integer(1))
     );
 }
 
