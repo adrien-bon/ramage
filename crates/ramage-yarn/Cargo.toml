@@ -4,6 +4,7 @@ description = "Yarn Spinner line conversion and dialogue language for ramage ric
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 keywords = ["bevy", "yarn-spinner", "dialogue", "rich-text", "gamedev"]
 categories = ["game-development"]
 

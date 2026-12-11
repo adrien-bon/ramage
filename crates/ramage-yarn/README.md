@@ -1,8 +1,25 @@
 # ramage-yarn
 
-[Yarn Spinner](https://yarnspinner.dev) integration for [ramage](../../README.md), on `bevy_yarnspinner`. Yarn Spinner runs and translates the dialogue; this crate holds the glue that follows ramage's internals:
+[Yarn Spinner](https://yarnspinner.dev) integration for [ramage](https://github.com/adrien-bon/ramage), on [`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner). Yarn Spinner runs and translates the dialogue; this crate holds the glue that follows ramage's internals:
 
-- `convert_line` turns a Yarn line into the speaker's name and a `MarkedText`, shown with `RichText::attributed`: dialogue lines use the same tag sheet, fonts, icons and tag events as the rest of the interface. Yarn's own markers (`character`, `nomarkup`, `select`...) are dropped.
+- `convert_line` turns a Yarn line into the speaker's name and a `MarkedText`, shown with `RichText::attributed`: dialogue lines use the same tag sheet, fonts, icons and tag events as the rest of the interface, so one tooltip observer covers both. Yarn's own markers (`character`, `nomarkup`, `select`...) are dropped.
 - `RamageYarnPlugin` keeps the language of every dialogue runner in step with ramage's `Locale`, from the next line on.
 
-The dialogue box itself (layout, colors, keys) belongs to each game. The `yarn` [example](../../examples/README.md) has one in [`examples/yarn/src/dialogue.rs`](../../examples/yarn/src/dialogue.rs): the speaker's name, the line revealed progressively, options as clickable rich texts. Copy it and adapt it.
+```rust
+App::new().add_plugins((
+    DefaultPlugins,
+    YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn")),
+    RamagePlugin::default().tags("ui/tags.jsonc").icons("ui/icons.jsonc"),
+    RamageYarnPlugin,
+))
+.add_observer(|present: On<PresentLine>, mut commands: Commands, line: Single<Entity, With<DialogueLine>>| {
+    let (_speaker, marked) = convert_line(&present.line);
+    commands.entity(*line).insert(RichText::attributed(marked));
+});
+```
+
+- Write the dialogue in `.yarn` files with the same tags as the interface.
+- Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin` with `Localizations`. `ramage check` also checks them.
+- The dialogue box itself (layout, colors, keys) belongs to each game. The [`yarn` example](https://github.com/adrien-bon/ramage/tree/main/examples/yarn) has one in [`examples/yarn/src/dialogue.rs`](https://github.com/adrien-bon/ramage/blob/main/examples/yarn/src/dialogue.rs): the speaker's name in its own box, the line revealed progressively with `Reveal` (declare `"pause": { "span": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`), options as clickable rich texts. `Space`, `Enter` or a click shows the whole line, then continues. Copy it and adapt it.
+
+The rest of the markup, tags and events is described in the [`ramage-bevy` guide](https://github.com/adrien-bon/ramage/blob/main/crates/ramage-bevy/README.md).

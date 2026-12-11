@@ -4,6 +4,7 @@ description = "Fluent localization for ramage rich text."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 keywords = ["bevy", "fluent", "localization", "i18n", "rich-text"]
 categories = ["game-development", "internationalization"]
 

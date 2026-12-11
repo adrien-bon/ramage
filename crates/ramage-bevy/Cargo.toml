@@ -4,6 +4,7 @@ description = "Data-driven rich text for Bevy UI: hoverable terms, inline icons,
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 keywords = ["bevy", "rich-text", "ui", "gamedev", "localization"]
 categories = ["game-development", "gui"]
 
@@ -30,6 +31,8 @@ unic-langid.workspace = true
 
 [dev-dependencies]
 bevy = { workspace = true, default-features = true }
+# For the Fluent example of the guide (README.md, compiled as the crate documentation).
+ramage-fluent = { path = "../ramage-fluent" }
 
 [lints]
 workspace = true

@@ -1,33 +1,4 @@
-//! Data-driven rich text for Bevy UI.
-//!
-//! Add [`RamagePlugin`], then spawn [`RichText`] entities. What tags do (style, tooltip,
-//! inline icon, custom behavior) is described by a tag sheet, fonts and icons by two other JSONC
-//! files; all three are assets, reloaded when they change on disk (with Bevy's
-//! `file_watcher` feature).
-//!
-//! ```no_run
-//! use bevy::prelude::*;
-//! use ramage_bevy::prelude::*;
-//!
-//! fn main() {
-//!     App::new()
-//!         .add_plugins((
-//!             DefaultPlugins,
-//!             RamagePlugin::default()
-//!                 .tags("ui/tags.jsonc")
-//!                 .fonts("ui/fonts.jsonc")
-//!                 .icons("ui/icons.jsonc"),
-//!         ))
-//!         .add_systems(Startup, setup)
-//!         .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
-//!         .run();
-//! }
-//!
-//! fn setup(mut commands: Commands) {
-//!     commands.spawn(Camera2d);
-//!     commands.spawn(RichText::literal("The [term=iron_price]iron[/term] price rises"));
-//! }
-//! ```
+#![doc = include_str!("../README.md")]
 
 pub mod assets;
 pub mod behaviors;

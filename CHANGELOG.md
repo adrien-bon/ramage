@@ -190,3 +190,13 @@ the workspace share the same version.
   steps locally), pinned toolchain, README and MIT / Apache-2.0 licenses.
 - JSON Schemas of the asset files in `schemas/` (rewritten by `just schemas`, checked by a
   test), mapped to the asset files in `.vscode/settings.json`.
+
+### Documentation
+
+- The guide moves from the root README to the `ramage-bevy` README, which is also the crate
+  documentation on docs.rs: its Rust examples are compiled as doctests. It gains sections on
+  behaviors (both registration forms, negative numbers), assets and loaders (types,
+  extensions, theme switch), nested interactive tags, `source_location`, installing
+  `ramage-cli` and the issue codes. The root README keeps the presentation and points to it.
+- The crates declare the repository, `https://github.com/adrien-bon/ramage`, and their READMEs
+  link to it with absolute URLs.

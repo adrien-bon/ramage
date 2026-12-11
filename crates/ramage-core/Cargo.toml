@@ -4,6 +4,7 @@ description = "Bevy-free core of ramage: Yarn Spinner compatible rich text marku
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 keywords = ["rich-text", "markup", "yarn-spinner", "gamedev", "bevy"]
 categories = ["game-development", "parser-implementations", "text-processing"]
 

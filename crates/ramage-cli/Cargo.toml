@@ -4,6 +4,7 @@ description = "Validation tool for ramage assets and localized strings (Fluent f
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 keywords = ["rich-text", "localization", "validation", "yarn-spinner", "fluent"]
 categories = ["command-line-utilities", "game-development"]
 
