@@ -22,4 +22,4 @@ commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
 Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String
 arguments are escaped first, so a player named `[b]Ada[/b]` is shown as written.
 
-See the `fluent` and `fluent-yarn` [examples](../../examples/README.md).
+See the `fluent` and `yarn` [examples](../../examples/README.md).

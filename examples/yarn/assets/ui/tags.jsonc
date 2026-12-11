@@ -3,8 +3,8 @@
   "tags": {
     "b":     { "style": { "font": { "variant": "bold" } } },
     "small": { "style": { "size": { "em": 0.8 } } },
-    "u":     { "style": { "underline": true } },
     "gold":  { "style": { "color": "#d4a017" } },
+    "green": { "style": { "color": "#27ae60" } },
     "red":   { "style": { "color": "#c0392b" } },
     "term": { "span": {
       "style": { "color": "#7fb3ff", "underline": true },

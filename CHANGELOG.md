@@ -132,12 +132,11 @@ the workspace share the same version.
   (`locales/{lang}/ui.ftl` by default), for the active locale and its fallbacks and installs a `FluentResolver` (on `fluent-bundle`: plurals,
   selectors, message attributes as `id.attribute` keys, no Unicode isolation marks). The
   resolver is rebuilt when the locale or a file changes.
-- `ramage-yarn`, a Yarn Spinner dialogue view for `bevy_yarnspinner` 0.10:
-  `convert_line` (Yarn line → speaker name + `MarkedText`, Yarn's own markers dropped) and
-  `RamageYarnPlugin`: a dialogue box with the speaker's name, the line revealed
-  progressively, `Space` / `Enter` / click to show all then continue, options as clickable
-  rich texts (also number keys), styled by `DialogueStyle`. Terms in dialogue lines emit the
-  usual tag events; the speaker's name is plain text. The dialogue language follows ramage's `Locale`.
+- `ramage-yarn`, a Yarn Spinner integration for `bevy_yarnspinner` 0.10:
+  `convert_line` (Yarn line → speaker name + `MarkedText`, Yarn's own markers dropped), so
+  that terms in dialogue lines emit the usual tag events, and `RamageYarnPlugin`, which keeps
+  the language of every dialogue runner in step with ramage's `Locale`. The dialogue box is
+  left to each game: the `yarn` example has one to copy.
 - `ramage-cli`, providing the `ramage check` command for CI: checks the tag sheet,
   fonts, icons and the files they reference, Fluent messages (select variants included), JSONC
   string tables and Yarn Spinner string tables, then compares translations (missing keys, different behavior
@@ -153,8 +152,10 @@ the workspace share the same version.
   sizes, overlapping tags, icons, escaping, custom `pulse` and `shake` tags), `interactive`
   (tooltips, links, cursors, tag event log), `typewriter` (`Reveal`), `nested-tooltips`
   (custom tags driving `bevy_nested_tooltips`), `string-tables` (JSONC string tables with a
-  fallback language), `fluent`, `yarn`, and `fluent-yarn` (a Fluent interface and a Yarn
-  dialogue sharing one language and one tooltip).
+  fallback language), `fluent`, and `yarn` (a Fluent interface and a Yarn dialogue
+  sharing one language and one tooltip; its dialogue box, in `src/dialogue.rs`, shows the
+  speaker's name, reveals the line progressively, and offers options as clickable rich texts
+  and number keys, to be copied and adapted).
 - Each example has its own `assets/` folder, with only what it uses: tag sheet, icon set,
   and depending on the example Fluent files or JSONC string tables in English and French, or
   a Yarn Spinner dialogue and its string tables. The DejaVu fonts (with their license) and

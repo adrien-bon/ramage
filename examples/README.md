@@ -25,8 +25,7 @@ follow, without recompiling.
 | [`nested-tooltips`](#nested-tooltips) | Literal markup | Tooltips from `bevy_nested_tooltips` |
 | [`string-tables`](#string-tables) | JSONC string tables | Localization without Fluent |
 | [`fluent`](#fluent) | Fluent | Localized rich text, plurals |
-| [`yarn`](#yarn) | Yarn Spinner | Dialogue view |
-| [`fluent-yarn`](#fluent-yarn) | Fluent and Yarn Spinner | Both together, as in a game |
+| [`yarn`](#yarn) | Fluent and Yarn Spinner | Both together, as in a game; a dialogue box to copy |
 
 ## Plain markup
 
@@ -125,29 +124,22 @@ arguments.
 
 ### `yarn`
 
-`ramage-yarn` with `bevy_yarnspinner`: the dialogue `yarn/assets/dialogue/merchant.yarn` and its
-French string table. The dialogue box shows the speaker, the line revealed progressively
-(markup, icons and pauses included), and the options as clickable rich texts. Terms in the
-lines trigger the usual tag events, so the example adds tooltips above them.
+Fluent and Yarn Spinner together, as in a game: a market board from Fluent
+(`yarn/assets/locales/{lang}/ui.ftl`) and a merchant dialogue from Yarn
+(`yarn/assets/dialogue/merchant.yarn` and its French string table) share one tag sheet, one
+`Locale` and one tooltip. The tooltip of a term is the Fluent message `tooltip-<term>`, whether
+the term is on the board or in a dialogue line. It opens under the term in the upper half of
+the screen, above it in the lower half.
 
-| Key | Action |
-|---|---|
-| `Space`, `Enter` or click | Show the whole line, then continue |
-| `1`, `2`, … or click | Choose an option |
-| `L` | English / French |
-| `R` | Start over |
-
-### `fluent-yarn`
-
-Both resolvers together, as in a game: a market board from Fluent and a merchant dialogue from
-Yarn share one tag sheet, one `Locale` and one tooltip. The tooltip of a term is the Fluent
-message `tooltip-<term>`, whether the term is on the board or in a dialogue line. It opens
-under the term in the upper half of the screen, above it in the lower half.
+`ramage-yarn` converts the lines and keeps the dialogue language in step with the `Locale`.
+The dialogue box, in [`yarn/src/dialogue.rs`](yarn/src/dialogue.rs), is made to be copied
+into a game and adapted: it shows the speaker, the line revealed progressively (markup, icons
+and pauses included), and the options as clickable rich texts.
 
 | Key | Action |
 |---|---|
 | `L` | English / French, for the board and the dialogue at once |
-| `Space`, `Enter` or click | Continue the dialogue |
-| `1`, `2` | Choose an option |
+| `Space`, `Enter` or click | Show the whole line, then continue |
+| `1`, `2`, … or click | Choose an option |
 | `R` | Talk to the merchant again |
 | `↑` / `↓` | Crates of wheat (plurals) |

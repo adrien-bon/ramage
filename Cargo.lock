@@ -3006,17 +3006,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fluent-yarn"
-version = "0.0.0"
-dependencies = [
- "bevy",
- "bevy_yarnspinner",
- "ramage-bevy",
- "ramage-fluent",
- "ramage-yarn",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7418,6 +7407,7 @@ dependencies = [
  "bevy",
  "bevy_yarnspinner",
  "ramage-bevy",
+ "ramage-fluent",
  "ramage-yarn",
 ]
 

@@ -9,6 +9,7 @@ publish = false
 bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
 bevy_yarnspinner.workspace = true
 ramage-bevy = { path = "../../crates/ramage-bevy" }
+ramage-fluent = { path = "../../crates/ramage-fluent" }
 ramage-yarn = { path = "../../crates/ramage-yarn" }
 
 [lints]

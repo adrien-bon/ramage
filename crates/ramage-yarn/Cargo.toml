@@ -1,6 +1,6 @@
 [package]
 name = "ramage-yarn"
-description = "Yarn Spinner dialogue view for ramage rich text."
+description = "Yarn Spinner line conversion and dialogue language for ramage rich text."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,14 +8,7 @@ keywords = ["bevy", "yarn-spinner", "dialogue", "rich-text", "gamedev"]
 categories = ["game-development"]
 
 [dependencies]
-bevy = { workspace = true, features = [
-    "bevy_log",
-    "bevy_picking",
-    "bevy_text",
-    "bevy_ui",
-    "bevy_window",
-    "ui_picking",
-] }
+bevy = { workspace = true, features = ["bevy_log"] }
 bevy_yarnspinner.workspace = true
 ramage-bevy = { path = "../ramage-bevy", version = "0.1.0" }
 

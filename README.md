@@ -20,7 +20,7 @@ The [term=iron_price]iron[/term] price rises[icon=iron/] by [b][gold]+18%[/gold]
 | [`ramage-core`](crates/ramage-core) | Markup parser (same output as Yarn Spinner's), marked text, `TextResolver`, asset formats, validation | No |
 | [`ramage-bevy`](crates/ramage-bevy) | Bevy plugin: asset loaders, `RichText` component, composition, events | Yes |
 | [`ramage-fluent`](crates/ramage-fluent) | Fluent localization (`TextResolver` on `fluent-bundle`) | Yes |
-| [`ramage-yarn`](crates/ramage-yarn) | Yarn Spinner dialogue view | Yes |
+| [`ramage-yarn`](crates/ramage-yarn) | Yarn Spinner integration: line conversion, dialogue language | Yes |
 | [`ramage-cli`](crates/ramage-cli) | `ramage check`: validates assets and localized strings in CI | No |
 | [`ramage-compat-tests`](crates/ramage-compat-tests) | Checks the parser against Yarn Spinner (not published) | No |
 
@@ -261,7 +261,7 @@ Without Fluent, the `strings-jsonc` feature of `ramage-bevy` reads plain string 
 
 ## Yarn Spinner
 
-[`ramage-yarn`](crates/ramage-yarn) is a dialogue view for [`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner). Yarn Spinner runs and translates the dialogue, ramage displays it.
+[`ramage-yarn`](crates/ramage-yarn) connects [`bevy_yarnspinner`](https://crates.io/crates/bevy_yarnspinner) to ramage. Yarn Spinner runs and translates the dialogue; `convert_line` turns each Yarn line into rich text, and `RamageYarnPlugin` keeps the dialogue language in step with ramage's `Locale`.
 
 ```rust
 App::new().add_plugins((
@@ -269,14 +269,18 @@ App::new().add_plugins((
     YarnSpinnerPlugin::with_yarn_source(YarnFileSource::file("dialogue/merchant.yarn")),
     RamagePlugin::default().tags("ui/tags.jsonc").icons("ui/icons.jsonc"),
     RamageYarnPlugin,
-));
+))
+.add_observer(|present: On<PresentLine>, mut commands: Commands, line: Single<Entity, With<DialogueLine>>| {
+    let (_speaker, marked) = convert_line(&present.line);
+    commands.entity(*line).insert(RichText::attributed(marked));
+});
 ```
 
 - Write the dialogue in `.yarn` files with the same tags as the interface: lines use the same tag sheet, fonts and icons, and trigger the same tag events, so one tooltip observer covers both.
 - Translations are Yarn string tables (`dialogue/*.csv`), declared on `YarnSpinnerPlugin` with `Localizations`; the dialogue language follows ramage's `Locale`, from the next line on.
-- The view shows the speaker's name in its own box and reveals each line progressively; declare `"pause": { "span": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter` or a click shows the whole line, then continues; options are clickable, or chosen with the number keys.
+- The dialogue box belongs to each game: the `yarn` example has one in [`examples/yarn/src/dialogue.rs`](examples/yarn/src/dialogue.rs), to copy and adapt. It shows the speaker's name in its own box and reveals each line progressively with `Reveal`; declare `"pause": { "span": { "behavior": "pause" } }` in the tag sheet for `[pause=0.5/]`. `Space`, `Enter` or a click shows the whole line, then continues; options are clickable, or chosen with the number keys.
 
-See the `yarn` and `fluent-yarn` examples. `ramage check` also checks the string tables under `dialogue/`.
+See the `yarn` example. `ramage check` also checks the string tables under `dialogue/`.
 
 ## Examples
 
@@ -290,8 +294,7 @@ Each example is a standalone binary in [`examples/`](examples), run with `cargo 
 | `nested-tooltips` | `span` tags with Rust behaviors driving [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): nested, lockable tooltips and highlights |
 | `string-tables` | JSONC string tables (`strings-jsonc` feature), language switch and fallback |
 | `fluent` | Fluent messages: arguments, plurals, attributes, localized tooltips |
-| `yarn` | Yarn Spinner dialogue view: speaker, reveal, options, terms in lines |
-| `fluent-yarn` | Both: a Fluent interface and a Yarn dialogue sharing one language and one tooltip |
+| `yarn` | A Fluent interface and a Yarn dialogue sharing one language and one tooltip, with a dialogue box to copy: speaker, reveal, options |
 
 ## Validation
 

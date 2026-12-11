@@ -1,9 +1,0 @@
-// The icon images are shared by every example: `shared://` is the asset source registered
-// in `main.rs`, the `examples/shared/` folder.
-{
-  "icons": {
-    "gold":  { "image": "shared://icons/gold.png" },
-    "iron":  { "image": "shared://icons/iron.png" },
-    "wheat": { "atlas": { "image": "shared://icons/wheat.png", "tile": [32, 32], "index": 0 } }
-  }
-}
