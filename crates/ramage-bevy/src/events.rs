@@ -1,6 +1,8 @@
 //! Events emitted by interactive tags, and the systems that produce them.
 
 use bevy::{
+    camera::NormalizedRenderTarget,
+    ecs::entity::ContainsEntity,
     picking::{
         events::PointerClick,
         hover::HoverMap,
@@ -8,7 +10,7 @@ use bevy::{
     },
     platform::collections::HashMap,
     prelude::*,
-    window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
+    window::{CursorIcon, SystemCursorIcon},
 };
 use ramage_core::{Properties, assets::Cursor};
 
@@ -33,13 +35,18 @@ pub struct TagInfo {
     pub properties: Properties,
     /// Spans and inline images covered by the tag.
     pub spans: Vec<Entity>,
-    /// Their rectangles on screen, in logical window coordinates, one per visual line. Empty
-    /// if the text was not laid out yet.
+    /// Their rectangles on screen, one per visual line, in logical coordinates of the render
+    /// target of the text's UI camera (the window, for the usual primary camera). Empty if the
+    /// text was not laid out yet.
     pub rects: Vec<Rect>,
+    /// The UI camera the text is rendered by, when known: put `UiTargetCamera(camera)` on a
+    /// tooltip so that it shows on the same camera as the text.
+    pub camera: Option<Entity>,
 }
 
 impl TagInfo {
-    /// The rectangle enclosing all of [`TagInfo::rects`], to anchor a tooltip.
+    /// The rectangle enclosing all of [`TagInfo::rects`], to anchor a tooltip. In the same
+    /// coordinates: those of the render target of [`TagInfo::camera`].
     pub fn anchor(&self) -> Option<Rect> {
         self.rects.iter().copied().reduce(|a, b| a.union(b))
     }
@@ -47,6 +54,7 @@ impl TagInfo {
     /// The information of a zone, under the event name `name`.
     pub(crate) fn new(
         name: &str,
+        root: Entity,
         zone: &Zone,
         parents: &Query<&ChildOf>,
         blocks: &BlockQuery,
@@ -63,6 +71,7 @@ impl TagInfo {
                 .iter()
                 .flat_map(|span| span_rects(*span, parents, blocks))
                 .collect(),
+            camera: blocks.camera(root),
         }
     }
 }
@@ -104,7 +113,8 @@ pub struct TagHovered {
     pub entity: Entity,
     /// The tag.
     pub info: TagInfo,
-    /// Pointer position, in logical window coordinates.
+    /// Pointer position, in logical coordinates of the pointer's render target (the window,
+    /// usually).
     pub pointer: Vec2,
 }
 
@@ -132,7 +142,8 @@ pub struct TagClicked {
     pub entity: Entity,
     /// The tag.
     pub info: TagInfo,
-    /// Pointer position, in logical window coordinates.
+    /// Pointer position, in logical coordinates of the pointer's render target (the window,
+    /// usually).
     pub pointer: Vec2,
 }
 
@@ -158,10 +169,10 @@ fn zones_at<'a>(
     Some((span.root, &span.zones))
 }
 
-/// The cursor ramage set on the window, to restore the previous one afterwards.
+/// The cursor each window had before ramage set one, to restore it afterwards.
 #[derive(Default)]
 pub(crate) struct CursorOverride {
-    previous: Option<CursorIcon>,
+    previous: HashMap<Entity, CursorIcon>,
 }
 
 /// Computes the hovered zones of every text from the hover map, and emits hover / unhover
@@ -176,36 +187,49 @@ pub(crate) fn track_hover(
     mut roots: Query<(Entity, &mut RichTextState)>,
     blocks: BlockQuery,
     parents: Query<&ChildOf>,
-    window: Query<(Entity, Option<&CursorIcon>), With<PrimaryWindow>>,
+    windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     mut cursor: Local<CursorOverride>,
 ) {
-    let positions: HashMap<PointerId, Vec2> = pointers
+    // Where each pointer is, and the window it is over (none for a pointer on an image or a
+    // texture: it sets no cursor).
+    let locations: HashMap<PointerId, (Vec2, Option<Entity>)> = pointers
         .iter()
-        .filter_map(|(id, location)| Some((*id, location.location()?.position)))
+        .filter_map(|(id, location)| {
+            let location = location.location()?;
+            let window = match &location.target {
+                NormalizedRenderTarget::Window(window) => Some(window.entity()),
+                _ => None,
+            };
+            Some((*id, (location.position, window)))
+        })
         .collect();
     let mut now: HashMap<Entity, (Vec<usize>, Option<Vec2>)> = HashMap::default();
+    // Per window, the zones its pointers are over, by text.
+    let mut over: HashMap<Entity, Vec<(Entity, &[usize])>> = HashMap::default();
     if let Some(hover_map) = &hover_map {
         for (pointer, hits) in hover_map.iter() {
-            let position = positions.get(pointer).copied();
+            let (position, window) = match locations.get(pointer) {
+                Some(&(position, window)) => (Some(position), window),
+                None => (None, None),
+            };
             for entity in hits.keys() {
                 if let Some((root, zones)) = zones_at(*entity, position, &spans, &probe, &blocks) {
                     let entry = now.entry(root).or_default();
                     entry.0.extend_from_slice(zones);
                     entry.1 = entry.1.or(position);
+                    if let Some(window) = window {
+                        over.entry(window).or_default().push((root, zones));
+                    }
                 }
             }
         }
     }
 
-    let mut wanted_cursor = None;
     for (root, mut state) in &mut roots {
         let (mut zones, pointer) = now.remove(&root).unwrap_or_default();
         zones.sort_unstable();
         zones.dedup();
         if zones == state.hovered {
-            if let Some(c) = innermost_cursor(&zones, &state.zones) {
-                wanted_cursor = Some(c);
-            }
             continue;
         }
         let state = &mut *state;
@@ -216,7 +240,7 @@ pub(crate) fn track_hover(
             if let Some(name) = &zone.on_hover {
                 commands.trigger(TagUnhovered {
                     entity: root,
-                    info: TagInfo::new(name, zone, &parents, &blocks),
+                    info: TagInfo::new(name, root, zone, &parents, &blocks),
                 });
             }
         }
@@ -226,13 +250,10 @@ pub(crate) fn track_hover(
             if let (Some(name), Some(pointer)) = (&zone.on_hover, pointer) {
                 commands.trigger(TagHovered {
                     entity: root,
-                    info: TagInfo::new(name, zone, &parents, &blocks),
+                    info: TagInfo::new(name, root, zone, &parents, &blocks),
                     pointer,
                 });
             }
-        }
-        if let Some(c) = innermost_cursor(&zones, &state.zones) {
-            wanted_cursor = Some(c);
         }
         let changed: Vec<usize> = state
             .hovered
@@ -245,23 +266,41 @@ pub(crate) fn track_hover(
         restyle(&mut commands, state, changed);
     }
 
-    // The cursor: set while over a zone that asks for one, restored when leaving it.
-    let Ok((window, current)) = window.single() else {
-        return;
-    };
-    match wanted_cursor {
-        Some(wanted) => {
-            let icon = CursorIcon::from(system_cursor(wanted));
-            if current != Some(&icon) {
-                if cursor.previous.is_none() {
-                    cursor.previous = Some(current.cloned().unwrap_or_default());
-                }
-                commands.entity(window).insert(icon);
+    // The cursor of each window: set while one of its pointers is over a zone that asks for
+    // one, restored when leaving it.
+    let mut wanted: HashMap<Entity, Cursor> = HashMap::default();
+    for (window, hits) in over {
+        for (root, zones) in hits {
+            let Ok((_, state)) = roots.get(root) else {
+                continue;
+            };
+            let mut zones = zones.to_vec();
+            zones.sort_unstable();
+            if let Some(c) = innermost_cursor(&zones, &state.zones) {
+                wanted.insert(window, c);
             }
         }
-        None => {
-            if let Some(previous) = cursor.previous.take() {
-                commands.entity(window).insert(previous);
+    }
+    // A closed window is forgotten.
+    cursor
+        .previous
+        .retain(|window, _| windows.contains(*window));
+    for (window, current) in &windows {
+        match wanted.get(&window) {
+            Some(&wanted) => {
+                let icon = CursorIcon::from(system_cursor(wanted));
+                if current != Some(&icon) {
+                    cursor
+                        .previous
+                        .entry(window)
+                        .or_insert_with(|| current.cloned().unwrap_or_default());
+                    commands.entity(window).insert(icon);
+                }
+            }
+            None => {
+                if let Some(previous) = cursor.previous.remove(&window) {
+                    commands.entity(window).insert(previous);
+                }
             }
         }
     }
@@ -317,7 +356,7 @@ pub(crate) fn on_click(
         if let Some(name) = &zone.on_click {
             commands.trigger(TagClicked {
                 entity: root,
-                info: TagInfo::new(name, zone, &parents, &blocks),
+                info: TagInfo::new(name, root, zone, &parents, &blocks),
                 pointer: position,
             });
         }

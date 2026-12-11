@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use bevy::{
     asset::AssetPlugin,
-    camera::NormalizedRenderTarget,
+    camera::{ImageRenderTarget, NormalizedRenderTarget},
     picking::{
         backend::HitData,
         events::{Pointer, PointerClick},
@@ -15,8 +15,8 @@ use bevy::{
     prelude::*,
     scene::{ScenePlugin, bsn},
     time::TimeUpdateStrategy,
-    ui::ComputedUiRenderTargetInfo,
-    window::{CursorIcon, PrimaryWindow, SystemCursorIcon},
+    ui::{ComputedUiRenderTargetInfo, ComputedUiTargetCamera},
+    window::{CursorIcon, PrimaryWindow, SystemCursorIcon, WindowRef},
 };
 use ramage_bevy::{
     AnimatedIcon, Args, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked,
@@ -441,6 +441,7 @@ fn the_innermost_tag_sets_the_cursor() {
         .world_mut()
         .spawn((Window::default(), PrimaryWindow))
         .id();
+    point_at(&mut app, PointerId::Mouse, window_target(window));
     let root = spawn(&mut app, "[out]a [in]b[/in][/out]");
     let span = spans(&mut app, root)[1];
     hover(&mut app, &[span]);
@@ -1043,3 +1044,125 @@ fn icons_are_sized_from_the_viewport() {
     let image = spans(&mut app, root)[0];
     assert_eq!(image_of(&app, image).height, Some(40.0));
 }
+
+fn window_target(window: Entity) -> NormalizedRenderTarget {
+    NormalizedRenderTarget::Window(WindowRef::Entity(window).normalize(None).unwrap())
+}
+
+/// Puts a pointer (spawned if needed) over `target`.
+fn point_at(app: &mut App, id: PointerId, target: NormalizedRenderTarget) {
+    let location = PointerLocation::new(Location {
+        target,
+        position: Vec2::new(10.0, 20.0),
+    });
+    let world = app.world_mut();
+    let existing = world
+        .query::<(Entity, &PointerId)>()
+        .iter(world)
+        .find(|(_, p)| **p == id)
+        .map(|(e, _)| e);
+    match existing {
+        Some(pointer) => {
+            world.entity_mut(pointer).insert(location);
+        }
+        None => {
+            world.spawn((id, location));
+        }
+    }
+}
+
+/// Hovers `entities` with `pointer` only.
+fn hover_with(app: &mut App, pointer: PointerId, entities: &[Entity]) {
+    let hits = entities
+        .iter()
+        .map(|e| (*e, HitData::new(Entity::PLACEHOLDER, 0.0, None, None)))
+        .collect();
+    let mut map = HashMap::default();
+    map.insert(pointer, hits);
+    app.insert_resource(HoverMap(map));
+    app.update();
+}
+
+const CURSOR_SHEET: &str = r##"{ "tags": { "in": { "span": { "cursor": "pointer" } } } }"##;
+
+#[test]
+fn each_window_gets_the_cursor_of_its_own_pointers() {
+    let mut app = app(CURSOR_SHEET);
+    let main = app
+        .world_mut()
+        .spawn((Window::default(), PrimaryWindow))
+        .id();
+    let second = app.world_mut().spawn(Window::default()).id();
+    point_at(&mut app, PointerId::Mouse, window_target(main));
+    let touch = PointerId::Touch(1);
+    point_at(&mut app, touch, window_target(second));
+    let root = spawn(&mut app, "a [in]b[/in]");
+    let span = spans(&mut app, root)[1];
+
+    hover_with(&mut app, touch, &[span]);
+    let pointer = CursorIcon::from(SystemCursorIcon::Pointer);
+    assert_eq!(app.world().get::<CursorIcon>(second), Some(&pointer));
+    assert_eq!(app.world().get::<CursorIcon>(main), None);
+
+    // Leaving restores the second window's cursor.
+    hover_with(&mut app, touch, &[]);
+    assert_eq!(
+        app.world().get::<CursorIcon>(second),
+        Some(&CursorIcon::default())
+    );
+    assert_eq!(app.world().get::<CursorIcon>(main), None);
+
+    // A window closed while overridden is forgotten.
+    hover_with(&mut app, touch, &[span]);
+    app.world_mut().despawn(second);
+    hover_with(&mut app, touch, &[]);
+    assert_eq!(app.world().get::<CursorIcon>(main), None);
+}
+
+#[test]
+fn a_pointer_on_a_texture_sets_no_cursor() {
+    let mut app = app(CURSOR_SHEET);
+    let window = app
+        .world_mut()
+        .spawn((Window::default(), PrimaryWindow))
+        .id();
+    let target = NormalizedRenderTarget::Image(ImageRenderTarget {
+        handle: Handle::default(),
+        scale_factor: 1.0,
+    });
+    point_at(&mut app, PointerId::Mouse, target);
+    let root = spawn(&mut app, "a [in]b[/in]");
+    let span = spans(&mut app, root)[1];
+    hover(&mut app, &[span]);
+    assert_eq!(app.world().get::<CursorIcon>(window), None);
+}
+
+#[test]
+fn tag_events_name_the_camera_of_the_text() {
+    use bevy::reflect::structs::Struct;
+    let mut app = app(SHEET);
+    let camera = app.world_mut().spawn_empty().id();
+    // What the UI computes from `UiTargetCamera(camera)`, set by reflection (private field).
+    let mut computed = ComputedUiTargetCamera::default();
+    *computed
+        .field_mut("camera")
+        .unwrap()
+        .try_downcast_mut::<Option<Entity>>()
+        .unwrap() = Some(camera);
+    app.init_resource::<Cameras>().add_observer(
+        |event: On<TagHovered>, mut cameras: ResMut<Cameras>| {
+            cameras.0.push(event.camera);
+        },
+    );
+    let root = app
+        .world_mut()
+        .spawn((RichText::literal("[term=x]a[/term]"), computed))
+        .id();
+    app.update();
+    let span = spans(&mut app, root)[0];
+    hover(&mut app, &[span]);
+    assert_eq!(app.world().resource::<Cameras>().0, [Some(camera)]);
+}
+
+#[derive(Resource, Default)]
+struct Cameras(Vec<Option<Entity>>);

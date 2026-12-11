@@ -4,7 +4,7 @@ use bevy::{
     ecs::system::SystemParam,
     prelude::*,
     text::{ComputedTextBlock, TextLayoutInfo},
-    ui::UiGlobalTransform,
+    ui::{ComputedUiTargetCamera, UiGlobalTransform},
 };
 
 /// Layout data of text blocks.
@@ -20,11 +20,17 @@ pub(crate) struct BlockQuery<'w, 's> {
             &'static UiGlobalTransform,
         ),
     >,
+    cameras: Query<'w, 's, &'static ComputedUiTargetCamera>,
 }
 
 impl BlockQuery<'_, '_> {
-    /// Converts a rectangle local to a text block's content box into logical window
-    /// coordinates.
+    /// The UI camera of a text, once the UI has computed it.
+    pub(crate) fn camera(&self, root: Entity) -> Option<Entity> {
+        self.cameras.get(root).ok()?.get()
+    }
+
+    /// Converts a rectangle local to a text block's content box into logical coordinates of
+    /// the render target of the text's UI camera (the window, usually).
     fn to_window(node: &ComputedNode, transform: &UiGlobalTransform, rect: Rect) -> Rect {
         let offset = node.content_box().min;
         let scale = node.inverse_scale_factor;
@@ -33,7 +39,8 @@ impl BlockQuery<'_, '_> {
         Rect::from_corners(a, b)
     }
 
-    /// Inline images of a block whose rectangle contains `point` (logical window coordinates).
+    /// Inline images of a block whose rectangle contains `point` (logical coordinates of the
+    /// render target).
     pub(crate) fn inline_at(&self, root: Entity, point: Vec2) -> Option<Entity> {
         let (_, info, node, transform) = self.blocks.get(root).ok()?;
         info.inline_boxes
@@ -43,8 +50,8 @@ impl BlockQuery<'_, '_> {
     }
 }
 
-/// Rectangles, in logical window coordinates, of a span (one per visual line) or of an inline
-/// image. Empty until the text has been laid out.
+/// Rectangles of a span (one per visual line) or of an inline image, in logical coordinates of
+/// the render target of the text's UI camera. Empty until the text has been laid out.
 pub(crate) fn span_rects(
     entity: Entity,
     parents: &Query<&ChildOf>,

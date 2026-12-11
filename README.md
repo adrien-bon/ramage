@@ -183,7 +183,8 @@ They all deref to a `TagInfo`:
 | `name` | The name given by `{ "emit": "…" }`: `term_hover` |
 | `tag`, `value`, `properties` | The tag as written: `term`, `iron_price` for `[term=iron_price]`, every property |
 | `spans` | The text spans the tag covers |
-| `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union |
+| `rects`, `anchor()` | The covered text on screen, one rectangle per line, and their union, in logical coordinates of the render target of the text's UI camera (the window, for the usual primary camera) |
+| `camera` | The UI camera of the text, once the UI has computed it |
 
 ramage draws no tooltip itself: observe the events and show your own node, holding a `RichText` so that tooltips are rich text too, at `anchor()`:
 
@@ -213,6 +214,8 @@ fn hide_tooltip(event: On<TagUnhovered>, mut tooltip: Single<&mut Visibility, Wi
     }
 }
 ```
+
+With several UI cameras, put the tooltip on the camera of the text, so that `anchor()` is in its coordinates: insert `UiTargetCamera(camera)` on the tooltip node when `event.camera` is `Some(camera)`. The cursor set by `cursor` follows each window's own pointers: with several windows, only the window under the pointer changes. A UI rendered into a texture gets hover and click events from a virtual pointer whose target is that image, as in Bevy's `render_ui_to_texture` example; such a pointer sets no cursor.
 
 The same observer serves every `RichText`, Yarn Spinner dialogue lines included. See the `interactive` and `fluent` examples. To use a tooltip crate instead, declare `span` tags with a `behavior` and register the behaviors in Rust: the `nested-tooltips` example drives [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips) this way.
 

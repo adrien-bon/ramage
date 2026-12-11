@@ -41,9 +41,15 @@ the workspace share the same version.
   its changed components are written; the others are spawned again in place. A counter
   updated every frame no longer respawns the text, the components set by behaviors stay, and
   the `TagInfo::spans` already sent stay valid.
+- The `cursor` of a tag is set per window, from the pointers over that window: with several
+  windows, only the one under the pointer changes, and each window gets its own cursor back.
+  A pointer whose target is not a window (UI rendered into a texture) sets no cursor.
 
 ### Added
 
+- `TagInfo::camera`: the UI camera of the text, to put a tooltip on the same camera
+  (`UiTargetCamera`). `TagInfo::rects` and `anchor()` are documented in logical coordinates of
+  the render target of that camera, which they already were.
 - Sizes relative to the viewport: `{ "vw": 2 }`, `{ "vh": 3 }`, `{ "vmin": 2 }` and
   `{ "vmax": 2 }` (`Size::Vw`, `Vh`, `Vmin`, `Vmax`). Sizes stay symbolic: `em` scales the
   current size in its own unit (a base in `FontSize::Vw` stays in `vw`), so Bevy evaluates them

@@ -753,7 +753,7 @@ fn unhover(
     if let Some(name) = &zone.on_hover {
         commands.trigger(TagUnhovered {
             entity: root,
-            info: TagInfo::new(name, zone, parents, blocks),
+            info: TagInfo::new(name, root, zone, parents, blocks),
         });
     }
 }
