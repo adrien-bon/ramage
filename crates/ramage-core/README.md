@@ -7,6 +7,8 @@ The Bevy-free core of [ramage](https://github.com/adrien-bon/ramage): it parses 
 - `TextResolver` is the single point of contact with localization crates.
 - With the `assets` feature: the JSONC formats (`TagSheet`, `FontSet`, `IconSet`), their validation, and simple string tables.
 
+The full markup syntax, and the few points where it deliberately differs from Yarn Spinner's, are described in the [crate documentation](https://docs.rs/ramage-core/latest/ramage_core/#markup).
+
 ```rust
 let marked = ramage_core::parse("The [b]iron[/b] price rises").unwrap();
 assert_eq!(marked.text(), "The iron price rises");

@@ -34,7 +34,8 @@ The guide is the documentation of [`ramage-bevy`](crates/ramage-bevy/README.md),
 - [Texts](crates/ramage-bevy/README.md#texts): `RichText`, arguments, progressive reveal;
 - [Behaviors](crates/ramage-bevy/README.md#behaviors): tags whose effect is written in Rust;
 - [Hover, clicks and tooltips](crates/ramage-bevy/README.md#hover-clicks-and-tooltips), hover and visited styles;
-- [Fluent](crates/ramage-bevy/README.md#fluent) and [Yarn Spinner](crates/ramage-yarn/README.md);
+- [Fluent](crates/ramage-bevy/README.md#fluent), [another localization engine](crates/ramage-bevy/README.md#writing-a-localization-adapter) and [Yarn Spinner](crates/ramage-yarn/README.md);
+- [Scheduling and performance](crates/ramage-bevy/README.md#scheduling-and-performance): system sets, and what composes a text again;
 - [Validation](crates/ramage-bevy/README.md#validation) with `ramage check`.
 
 ## Examples

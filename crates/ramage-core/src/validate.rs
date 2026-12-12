@@ -176,6 +176,18 @@ pub struct TextReport {
 ///
 /// Errors: syntax errors, unclosed tags, unknown tags, inline tags that are not
 /// self-closing, unknown icons. Warnings: style tags that cover nothing.
+///
+/// ```
+/// use ramage_core::{assets::{TagSheet, from_jsonc}, validate::{IssueKind, check_text}};
+///
+/// let tags: TagSheet = from_jsonc(r#"{ "tags": { "b": { "style": { "underline": true } } } }"#)
+///     .unwrap();
+/// let report = check_text("[b]iron[/b] and [gold]wheat[/gold]", &tags, None);
+/// assert!(report.marked.is_some());
+/// let kinds: Vec<IssueKind> = report.issues.iter().map(|issue| issue.kind).collect();
+/// assert_eq!(kinds, [IssueKind::UnknownTag]);
+/// assert_eq!(report.issues[0].to_string(), "error[unknown-tag]: unknown tag [gold]");
+/// ```
 #[must_use]
 pub fn check_text(input: &str, tags: &TagSheet, icons: Option<&IconSet>) -> TextReport {
     let (marked, warnings) = match parse_with_warnings(input) {
@@ -255,6 +267,16 @@ pub fn check_text(input: &str, tags: &TagSheet, icons: Option<&IconSet>) -> Text
 
 /// Checks a tag sheet (already merged with the sheet it extends) against the font set.
 /// Each issue comes with the name of the tag concerned.
+///
+/// ```
+/// use ramage_core::{assets::{TagSheet, from_jsonc}, validate::{IssueKind, check_tag_sheet}};
+///
+/// let tags: TagSheet = from_jsonc(r#"{ "tags": { "gold": { "style": { "color": "gold" } } } }"#)
+///     .unwrap();
+/// let issues = check_tag_sheet(&tags, None);
+/// assert_eq!(issues[0].0, "gold");
+/// assert_eq!(issues[0].1.kind, IssueKind::InvalidColor);
+/// ```
 pub fn check_tag_sheet(tags: &TagSheet, fonts: Option<&FontSet>) -> Vec<(String, Issue)> {
     let mut issues = Vec::new();
     for (name, def) in &tags.tags {

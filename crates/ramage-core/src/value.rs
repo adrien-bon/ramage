@@ -12,6 +12,17 @@ pub type Properties = BTreeMap<String, Value>;
 /// `false` booleans, anything else (bare word or quoted) a string. There are no negative
 /// numbers, as in Yarn Spinner: `[shake amp=-3]` is a syntax error. Quote the value
 /// (`amp="-3"`, a string) and convert it where it is used.
+///
+/// ```
+/// use ramage_core::{Value, parse};
+///
+/// let marked = parse(r#"[shake amp=3 speed=2.5 loop=true axis="x y"]!![/shake]"#).unwrap();
+/// let shake = &marked.attributes()[0];
+/// assert_eq!(shake.property("amp"), Some(&Value::Integer(3)));
+/// assert_eq!(shake.property("speed").and_then(Value::as_f32), Some(2.5));
+/// assert_eq!(shake.property("loop").and_then(Value::as_bool), Some(true));
+/// assert_eq!(shake.property("axis").and_then(Value::as_str), Some("x y"));
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Value {

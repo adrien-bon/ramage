@@ -76,6 +76,12 @@ the workspace share the same version.
 
 ### Added
 
+- Documentation: the full markup syntax, and its differences with Yarn Spinner, in the
+  `ramage-core` crate docs; guide sections on writing a localization adapter and on
+  scheduling and performance (what composes a text again); examples on `interpolate`,
+  `placeholders`, `MarkedText::segments`, `Value`, `TableResolver`, `check_text`,
+  `check_tag_sheet`, `FluentResolver::new`, `RichTextState` and `AnimatedIcon`; the API items
+  cited by the READMEs link to their documentation.
 - docs.rs builds every crate with all its features, and marks the items that need one
   (`assets`, `schema`, `strings-jsonc`...).
 - `TagBehaviors` implements `Debug` (the names of the registered behaviors).

@@ -24,6 +24,51 @@
 //! let bold = &marked.attributes()[0];
 //! assert_eq!((bold.name.as_str(), bold.position, bold.length), ("b", 4, 4));
 //! ```
+//!
+//! # Markup
+//!
+//! Tags are written in square brackets, as in Yarn Spinner (curly braces are left to
+//! localization engines such as Fluent):
+//!
+//! | Form | Example | Gives |
+//! | --- | --- | --- |
+//! | Open / close | `[b]bold[/b]` | An attribute `b` covering `bold` |
+//! | Main value | `[term=iron_price]iron[/term]` | The value, stored under the tag name: [`Attribute::value`] |
+//! | Properties | `[shake amp=3 speed=2.5]…[/shake]` | Typed [`Value`]s: [`Attribute::property`] |
+//! | Self-closing | `[icon=gold/]` | An attribute of length 0, a point of the text ([`Attribute::is_point`]) |
+//! | Close all | `[/]` | Closes every open tag |
+//! | Escapes | `\[`, `\]`, `\\` | The characters themselves |
+//! | Raw text | `[nomarkup][b][/nomarkup]` | `[b]` shown as written; the attribute keeps it in [`CONTENTS_PROPERTY`] |
+//!
+//! - **Names** of tags and properties, and bare values, are made of letters, digits and `_`
+//!   (Unicode letters included). Quote anything else: `[term="iron-price"]`. Inside quotes,
+//!   `\"` and `\\` are the only escapes.
+//! - **Values** are integers (`3`), floats (`2.5`), `true` / `false`, or strings (bare words or
+//!   quoted). There are no negative numbers, as in Yarn Spinner: `[shake amp=-3]` is an error;
+//!   write `amp="-3"` and convert it where it is used.
+//! - **Whitespace** is allowed inside a tag (`[ b ]`, `[shake amp = 3]`). Around a tag, the text
+//!   is kept as written: `[icon=iron/] iron` has a space between the icon and the word.
+//! - **Nesting**: tags may nest and overlap (`[b]a [i]b[/b] c[/i]`). A closing tag closes the
+//!   most recent open tag of its name. A tag never closed produces no attribute:
+//!   [`parse_with_warnings`] reports it as a [`Warning`].
+//! - **Positions** ([`Attribute::position`], [`Attribute::length`]) count grapheme clusters
+//!   of the plain text, what a reader sees as one character: `👍🏽` counts for one. The input is
+//!   normalized to NFC first. [`Attribute::source_position`] points at the tag in the input;
+//!   [`source_location`] turns it into a line and a column.
+//! - **Errors**: a malformed tag, a closing tag without an opening one, or an unclosed
+//!   `[nomarkup]` is a [`ParseError`]. [`parse_lenient`] never fails: it shows the input as
+//!   plain text instead, so that a broken string stays readable in production.
+//!
+//! The parser is a port of Yarn Spinner's, and the `ramage-compat-tests` crate checks it
+//! against Yarn Spinner itself. It differs on purpose in a few points:
+//!
+//! - the text is kept as written: Yarn removes the whitespace after a self-closing tag that
+//!   follows whitespace (unless it has `trimwhitespace=false`);
+//! - `\\` is an escape for `\` (Yarn's compiler handles it before its markup parser);
+//! - float fractions keep their leading zeros (`1.05` is not read as `1.5`);
+//! - an integer too large for `u32` is an error, not a panic;
+//! - `[nomarkup]` contents with non-ASCII characters are cut at the right place;
+//! - there is no implicit `character` attribute: that is a dialogue concern, handled by Yarn.
 
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc(

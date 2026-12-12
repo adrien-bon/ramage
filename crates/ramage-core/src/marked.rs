@@ -162,6 +162,27 @@ impl MarkedText {
     }
 
     /// Cuts the text at every attribute boundary. See [`Segment`].
+    ///
+    /// ```
+    /// use ramage_core::{Segment, parse};
+    ///
+    /// // Overlapping tags: `b` covers `iron price`, `i` covers `price rises`.
+    /// let marked = parse("[b]iron [i]price[/b] rises[/i][icon=up/]").unwrap();
+    /// let runs: Vec<(&str, Vec<usize>)> = marked
+    ///     .segments()
+    ///     .into_iter()
+    ///     .filter_map(|segment| match segment {
+    ///         Segment::Text { text, active, .. } => Some((text, active)),
+    ///         Segment::Point { .. } => None,
+    ///     })
+    ///     .collect();
+    /// // Attribute 0 is `b`, 1 is `i` (in the order of their opening tags).
+    /// assert_eq!(runs, [("iron ", vec![0]), ("price", vec![0, 1]), (" rises", vec![1])]);
+    /// assert!(matches!(
+    ///     marked.segments().last(),
+    ///     Some(Segment::Point { position: 16, attribute: 2, .. })
+    /// ));
+    /// ```
     #[must_use]
     pub fn segments(&self) -> Vec<Segment<'_>> {
         segments::segments(self)

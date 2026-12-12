@@ -32,6 +32,18 @@ impl StringTable {
 }
 
 /// A [`TextResolver`] over string tables: the active language first, then its fallbacks.
+///
+/// ```
+/// use ramage_core::{Args, TextResolver, assets::from_jsonc, strings::{StringTable, TableResolver}};
+///
+/// let fr: StringTable = from_jsonc(r#"{ "price": "Le [b]fer[/b] monte de {pct} %" }"#).unwrap();
+/// let en: StringTable = from_jsonc(r#"{ "price": "Iron rises", "bye": "Bye" }"#).unwrap();
+/// let resolver = TableResolver::new("fr", vec![fr, en]);
+/// let args = Args::new().with("pct", 18);
+/// assert_eq!(resolver.resolve("price", &args).unwrap(), "Le [b]fer[/b] monte de 18 %");
+/// // Missing in French: the fallback answers.
+/// assert_eq!(resolver.resolve("bye", &args).unwrap(), "Bye");
+/// ```
 #[derive(Debug, Clone, Default)]
 pub struct TableResolver {
     language: String,

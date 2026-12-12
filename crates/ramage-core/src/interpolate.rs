@@ -6,6 +6,19 @@ use crate::Args;
 
 /// Replaces every `{name}` placeholder of `template` by the argument `name`. Placeholders
 /// without an argument, and braces that do not form a placeholder, are left as is.
+///
+/// Values are inserted as they are: escape the arguments first ([`Args::escaped`]) when the
+/// result will be parsed as markup.
+///
+/// ```
+/// use ramage_core::{Args, interpolate};
+///
+/// let args = Args::new().with("pct", 18).with("good", "iron");
+/// assert_eq!(
+///     interpolate("The {good} price rises by [b]+{pct}%[/b] {unknown}", &args),
+///     "The iron price rises by [b]+18%[/b] {unknown}"
+/// );
+/// ```
 #[must_use]
 pub fn interpolate(template: &str, args: &Args) -> String {
     let mut out = String::with_capacity(template.len());
@@ -35,7 +48,16 @@ pub fn interpolate(template: &str, args: &Args) -> String {
     out
 }
 
-/// The placeholders of a template: `pct` for `+{pct}%`.
+/// The placeholders of a template: `pct` for `+{pct}%`. Names are letters, digits, `_` and
+/// `-`; braces around anything else are not a placeholder.
+///
+/// ```
+/// use ramage_core::placeholders;
+///
+/// let names: Vec<String> = placeholders("{good}: +{pct}% { not one }").into_iter().collect();
+/// assert_eq!(names, ["good", "pct"]);
+/// ```
+#[must_use]
 pub fn placeholders(template: &str) -> BTreeSet<String> {
     template
         .match_indices('{')

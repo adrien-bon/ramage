@@ -172,7 +172,23 @@ impl From<RichTextSource> for RichText {
     }
 }
 
-/// Composition state of a [`RichText`], managed by ramage.
+/// Composition state of a [`RichText`], managed by ramage: required by [`RichText`], read it to
+/// know what was composed.
+///
+/// ```
+/// # use bevy::prelude::*;
+/// # use ramage_bevy::RichTextState;
+/// fn log_points(texts: Query<(Entity, &RichTextState), Changed<RichTextState>>) {
+///     for (entity, state) in &texts {
+///         if state.is_composed() {
+///             // `[pause=0.5/]`, `[sound=bell/]`...: the self-closing span tags, in order.
+///             for point in state.points() {
+///                 info!("{entity}: [{}] at {}", point.name, point.position);
+///             }
+///         }
+///     }
+/// }
+/// ```
 #[derive(Component, Debug, Default)]
 pub struct RichTextState {
     /// [`RamageAssets::revision`] this text was composed with, if composed.
@@ -1375,6 +1391,19 @@ fn inline_image<'a>(
 /// An animated icon: changes the image of its [`InlineImage`] at `fps` frames per second.
 /// Put on the inline images of icons with `frames`; the reveal still counts the image as one
 /// unit.
+///
+/// ramage adds it for the icons of the icon set, from `"frames"` and `"fps"`. Change `fps` to
+/// speed an animation up, or query it to pause or synchronize animations:
+///
+/// ```
+/// # use bevy::prelude::*;
+/// # use ramage_bevy::AnimatedIcon;
+/// fn pause_animations(mut icons: Query<&mut AnimatedIcon>) {
+///     for mut icon in &mut icons {
+///         icon.fps = 0.0;
+///     }
+/// }
+/// ```
 #[derive(Component, Reflect, Debug, Clone, PartialEq)]
 #[reflect(Component, Debug, Clone, PartialEq)]
 pub struct AnimatedIcon {

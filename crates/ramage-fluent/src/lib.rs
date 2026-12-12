@@ -104,7 +104,24 @@ impl std::fmt::Debug for FluentResolver {
 
 impl FluentResolver {
     /// A resolver for `languages` (active language first), each with its resources. Messages
-    /// defined twice in one language keep their first definition.
+    /// defined twice in one language keep their first definition. [`RamageFluentPlugin`]
+    /// builds one from the `.ftl` files of the [`Locale`]; build one directly to test messages.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// use fluent_bundle::FluentResource;
+    /// use ramage_bevy::{Args, TextResolver};
+    /// use ramage_fluent::FluentResolver;
+    ///
+    /// let ftl = |source: &str| Arc::new(FluentResource::try_new(source.to_owned()).unwrap());
+    /// let resolver = FluentResolver::new([
+    ///     ("fr", vec![ftl("stock = Il reste [b]{ $n }[/b] caisses.")]),
+    ///     ("en", vec![ftl("stock = [b]{ $n }[/b] crates left.\nbye = Bye")]),
+    /// ]);
+    /// let args = Args::new().with("n", 3);
+    /// assert_eq!(resolver.resolve("stock", &args).unwrap(), "Il reste [b]3[/b] caisses.");
+    /// assert_eq!(resolver.resolve("bye", &args).unwrap(), "Bye");
+    /// ```
     pub fn new<'a>(
         languages: impl IntoIterator<Item = (&'a str, Vec<Arc<FluentResource>>)>,
     ) -> Self {
