@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
+  <title id="t">ramage: a bird singing on a leafy branch, between square brackets</title>
+  <!-- Brackets: the markup. -->
+  <g fill="none" stroke="#d0912a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 32H32V224H72"/>
+    <path d="M184 32H224V224H184"/>
+  </g>
+  <!-- Branch and leaves: the ornament. -->
+  <path d="M36 186C80 180 110 156 150 162C176 166 196 174 222 154L222 162C196 182 176 174 150 170C110 164 80 188 36 194Z" fill="#2f8f6b" stroke="none"/>
+  <g fill="#2f8f6b" stroke="none">
+    <path d="M66 184C58 162 66 150 80 144C86 162 80 176 66 184Z"/>
+    <path d="M104 172C122 178 128 192 124 206C106 204 98 190 104 172Z"/>
+    <path d="M154 167C172 178 174 192 168 206C152 198 146 182 154 167Z"/>
+    <path d="M196 173C188 158 192 144 204 136C212 150 210 164 196 173Z"/>
+  </g>
+  <!-- Bird: the song. -->
+  <path d="M70 132L102 108C108 80 124 64 146 64C160 64 169 71 172 81L188 78L174 92L186 99L171 102C167 138 146 160 120 162C104 160 94 150 90 138Z" fill="#3b82c4" stroke="none"/>
+  <path d="M104 112C122 104 140 110 148 120C138 138 118 144 102 134Z" fill="#9cc7ea" stroke="none"/>
+  <circle cx="152" cy="83" r="5" fill="#fff" stroke="none"/>
+</svg>
