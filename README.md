@@ -1,5 +1,12 @@
 # ![ramage](branding/logo.svg)
 
+[![Crates.io](https://img.shields.io/crates/v/ramage-bevy)](https://crates.io/crates/ramage-bevy)
+[![docs](https://docs.rs/ramage-bevy/badge.svg)](https://docs.rs/ramage-bevy/)
+[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/adrien-bon/ramage#license)
+[![Crates.io](https://img.shields.io/crates/d/ramage-bevy)](https://crates.io/crates/ramage-bevy)
+[![Following released Bevy versions](https://img.shields.io/badge/Bevy%20tracking-released%20version-lightblue)](https://bevyengine.org/learn/quick-start/plugin-development/#main-branch-tracking)
+[![ci](https://github.com/adrien-bon/ramage/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrien-bon/ramage/actions/workflows/ci.yml)
+
 Data-driven rich text for [Bevy](https://bevyengine.org) UI: hoverable and clickable terms, inline icons, fonts and styles declared in JSONC assets, localization through [Fluent](https://projectfluent.org), and [Yarn Spinner](https://yarnspinner.dev) dialogue rendered with the same markup.
 
 ```text
