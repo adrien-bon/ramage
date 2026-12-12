@@ -1,7 +1,8 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![doc(
-    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo.svg"
+    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo_icon.svg",
+    html_favicon_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo_icon.png"
 )]
 
 pub mod assets;
