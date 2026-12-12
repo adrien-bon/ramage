@@ -163,8 +163,11 @@ impl TagSheet {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-// A sheet holds a few dozen tags, loaded once: boxing `Span` would only make it harder to write.
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a sheet holds a few dozen tags, loaded once: boxing `Span` would only make it \
+              harder to write"
+)]
 pub enum TagDef {
     /// Changes how the covered text looks; styles stack.
     Style(TextStyle),

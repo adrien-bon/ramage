@@ -33,7 +33,8 @@ use crate::rich_text::RichTextState;
 /// ));
 /// # }
 /// ```
-#[derive(Component, Debug, Clone)]
+#[derive(Component, Reflect, Debug, Clone)]
+#[reflect(Component, Debug, Clone)]
 #[require(RevealLayout)]
 pub struct Reveal {
     /// Units revealed per second.

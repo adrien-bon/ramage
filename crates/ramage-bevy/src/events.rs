@@ -2,7 +2,7 @@
 
 use bevy::{
     camera::NormalizedRenderTarget,
-    ecs::entity::ContainsEntity,
+    ecs::{entity::ContainsEntity, system::SystemParam},
     picking::{
         events::PointerClick,
         hover::HoverMap,
@@ -144,24 +144,39 @@ pub struct TagClicked {
 
 deref_to_info!(TagHovered, TagUnhovered, TagClicked);
 
-/// Zones of `entity`, an entity hit by a pointer: a span, or a text root (then the pointer may
-/// be over one of its inline images, which picking does not report on their own).
-fn zones_at<'a>(
-    entity: Entity,
-    position: Option<Vec2>,
-    spans: &'a Query<&RichSpan>,
-    roots: &Query<(), With<RichTextState>>,
-    blocks: &BlockQuery,
-) -> Option<(Entity, &'a [usize])> {
-    let span = match spans.get(entity) {
-        Ok(span) => span,
-        Err(_) if roots.contains(entity) => {
-            let image = blocks.inline_at(entity, position?)?;
-            spans.get(image).ok()?
-        }
-        Err(_) => return None,
-    };
-    Some((span.root, &span.zones))
+/// Finds the zones under a pointer from what picking hit.
+#[derive(SystemParam)]
+pub(crate) struct ZoneLookup<'w, 's> {
+    spans: Query<'w, 's, &'static RichSpan>,
+    roots: Query<'w, 's, (), With<RichTextState>>,
+}
+
+impl ZoneLookup<'_, '_> {
+    /// Zones of `entity`, an entity hit by a pointer: a span, or a text root (then the pointer
+    /// may be over one of its inline images, which picking does not report on their own).
+    fn zones_at(
+        &self,
+        entity: Entity,
+        position: Option<Vec2>,
+        blocks: &BlockQuery,
+    ) -> Option<(Entity, &[usize])> {
+        let span = match self.spans.get(entity) {
+            Ok(span) => span,
+            Err(_) if self.roots.contains(entity) => {
+                let image = blocks.inline_at(entity, position?)?;
+                self.spans.get(image).ok()?
+            }
+            Err(_) => return None,
+        };
+        Some((span.root, &span.zones))
+    }
+}
+
+/// What picking says about the pointers.
+#[derive(SystemParam)]
+pub(crate) struct Pointers<'w, 's> {
+    hover_map: Option<Res<'w, HoverMap>>,
+    locations: Query<'w, 's, (&'static PointerId, &'static PointerLocation)>,
 }
 
 /// The cursor each window had before ramage set one, to restore it afterwards.
@@ -172,13 +187,10 @@ pub(crate) struct CursorOverride {
 
 /// Computes the hovered zones of every text from the hover map, and emits hover / unhover
 /// events; sets the window cursor.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn track_hover(
     mut commands: Commands,
-    hover_map: Option<Res<HoverMap>>,
-    pointers: Query<(&PointerId, &PointerLocation)>,
-    spans: Query<&RichSpan>,
-    probe: Query<(), With<RichTextState>>,
+    pointers: Pointers,
+    lookup: ZoneLookup,
     mut roots: Query<(Entity, &mut RichTextState)>,
     geometry: Geometry,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
@@ -187,6 +199,7 @@ pub(crate) fn track_hover(
     // Where each pointer is, and the window it is over (none for a pointer on an image or a
     // texture: it sets no cursor).
     let locations: HashMap<PointerId, (Vec2, Option<Entity>)> = pointers
+        .locations
         .iter()
         .filter_map(|(id, location)| {
             let location = location.location()?;
@@ -200,16 +213,14 @@ pub(crate) fn track_hover(
     let mut now: HashMap<Entity, (Vec<usize>, Option<Vec2>)> = HashMap::default();
     // Per window, the zones its pointers are over, by text.
     let mut over: HashMap<Entity, Vec<(Entity, &[usize])>> = HashMap::default();
-    if let Some(hover_map) = &hover_map {
+    if let Some(hover_map) = &pointers.hover_map {
         for (pointer, hits) in hover_map.iter() {
             let (position, window) = match locations.get(pointer) {
                 Some(&(position, window)) => (Some(position), window),
                 None => (None, None),
             };
             for entity in hits.keys() {
-                if let Some((root, zones)) =
-                    zones_at(*entity, position, &spans, &probe, &geometry.blocks)
-                {
+                if let Some((root, zones)) = lookup.zones_at(*entity, position, &geometry.blocks) {
                     let entry = now.entry(root).or_default();
                     entry.0.extend_from_slice(zones);
                     entry.1 = entry.1.or(position);
@@ -323,8 +334,7 @@ fn system_cursor(cursor: Cursor) -> SystemCursorIcon {
 pub(crate) fn on_click(
     click: On<PointerClick>,
     mut commands: Commands,
-    spans: Query<&RichSpan>,
-    probe: Query<(), With<RichTextState>>,
+    lookup: ZoneLookup,
     roots: Query<&RichTextState>,
     geometry: Geometry,
 ) {
@@ -337,13 +347,8 @@ pub(crate) fn on_click(
         return;
     }
     let position = click.pointer.position;
-    let Some((root, zones)) = zones_at(
-        click.entity,
-        Some(position),
-        &spans,
-        &probe,
-        &geometry.blocks,
-    ) else {
+    let Some((root, zones)) = lookup.zones_at(click.entity, Some(position), &geometry.blocks)
+    else {
         return;
     };
     let Ok(state) = roots.get(root) else {

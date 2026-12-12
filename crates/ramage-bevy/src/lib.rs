@@ -40,9 +40,9 @@ use assets::{
 /// Everything needed to use ramage.
 pub mod prelude {
     pub use crate::{
-        ArgValue, Args, Locale, RamageAppExt, RamageAssets, RamagePlugin, Reveal, RevealFinished,
-        RevealReachedTag, RichText, RichTextSource, TagArgs, TagClicked, TagHovered, TagInfo,
-        TagUnhovered, VisitedTags,
+        ArgValue, Args, Locale, RamageAppExt, RamageAssets, RamagePlugin, RamageSystems, Reveal,
+        RevealFinished, RevealReachedTag, RichText, RichTextSource, TagArgs, TagClicked,
+        TagHovered, TagInfo, TagUnhovered, VisitedTags,
     };
     pub use ramage_core::assets::{HexColor, SpanTag, TagDef, TagSheet, TextStyle};
 }
@@ -80,6 +80,23 @@ impl Default for RamagePlugin {
 }
 
 impl RamagePlugin {
+    /// The tag sheet, font set and icon set at their usual paths, the defaults of
+    /// `ramage check`: `ui/tags.jsonc`, `ui/fonts.jsonc` and `ui/icons.jsonc`. All three must
+    /// exist; otherwise give the ones the game has with [`RamagePlugin::tags`],
+    /// [`RamagePlugin::fonts`] and [`RamagePlugin::icons`].
+    ///
+    /// ```
+    /// # use ramage_bevy::RamagePlugin;
+    /// let plugin = RamagePlugin::with_default_paths();
+    /// ```
+    #[must_use]
+    pub fn with_default_paths() -> Self {
+        Self::default()
+            .tags("ui/tags.jsonc")
+            .fonts("ui/fonts.jsonc")
+            .icons("ui/icons.jsonc")
+    }
+
     /// The tag sheet, as an asset path (`ui/tags.jsonc` by convention), reloaded when it
     /// changes.
     #[must_use]
@@ -129,7 +146,8 @@ impl RamagePlugin {
 ///
 /// Replace a handle to switch assets while the game runs (another theme, for instance): every
 /// text is composed again, whether the new asset is already loaded or not.
-#[derive(Resource, Debug, Clone, Default)]
+#[derive(Resource, Reflect, Debug, Clone, Default)]
+#[reflect(Resource, Default, Debug, Clone)]
 pub struct RamageAssets {
     /// The tag sheet.
     pub tags: Option<Handle<TagSheetAsset>>,
@@ -140,6 +158,44 @@ pub struct RamageAssets {
     /// Bumped every time one of these assets is loaded, modified or replaced by another
     /// handle: every text is then composed again.
     pub revision: u64,
+}
+
+/// The systems of ramage, to order a game's systems around them.
+///
+/// | Set | Schedule | Runs | Does |
+/// | --- | --- | --- | --- |
+/// | `Hover` | `PreUpdate` | after Bevy's `PickingSystems::Hover` | Updates the hovered tags, triggers [`TagHovered`] and [`TagUnhovered`], sets the cursor |
+/// | `Reveal` | `PreUpdate` | | Advances every [`Reveal`], triggers [`RevealReachedTag`] and [`RevealFinished`] |
+/// | `Animate` | `Update` | | Advances [`AnimatedIcon`]s |
+/// | `Compose` | `PostUpdate` | before Bevy's `UiSystems::Prepare` | Follows asset changes, composes the [`RichText`]s that changed, applies [`VisitedTags`] |
+/// | `RevealLayout` | `PostUpdate` | after Bevy's `UiSystems::PostLayout` | Hides what a [`Reveal`] does not show yet |
+///
+/// [`TagClicked`] is triggered by an observer, when Bevy's picking reports the click.
+///
+/// A change to a [`RichText`], [`Locale`] or [`VisitedTags`] made before `Compose` shows on
+/// the same frame; made in `PostUpdate` after it, it shows on the next one:
+///
+/// ```
+/// # use bevy::prelude::*;
+/// # use ramage_bevy::prelude::*;
+/// fn update_prices(mut texts: Query<&mut RichText>) {
+///     // ...
+/// }
+///
+/// App::new().add_systems(PostUpdate, update_prices.before(RamageSystems::Compose));
+/// ```
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RamageSystems {
+    /// Hovered tags, hover events and cursors (`PreUpdate`).
+    Hover,
+    /// Advancing reveals and their events (`PreUpdate`).
+    Reveal,
+    /// Animated icons (`Update`).
+    Animate,
+    /// Composing texts (`PostUpdate`, before the UI layout).
+    Compose,
+    /// Cutting the layout of revealed texts (`PostUpdate`, after the UI layout).
+    RevealLayout,
 }
 
 /// Paths given to the plugin, used by the startup system.
@@ -158,7 +214,23 @@ impl Plugin for RamagePlugin {
             .init_resource::<Locale>()
             .init_resource::<Resolver>()
             .init_resource::<VisitedTags>()
+            .register_type::<RichText>()
+            .register_type::<RichSpan>()
+            .register_type::<AnimatedIcon>()
+            .register_type::<Reveal>()
+            .register_type::<Locale>()
+            .register_type::<VisitedTags>()
+            .register_type::<RamageAssets>()
             .insert_resource(RamagePaths(self.clone()))
+            .configure_sets(PreUpdate, RamageSystems::Hover.after(PickingSystems::Hover))
+            .configure_sets(
+                PostUpdate,
+                RamageSystems::Compose.before(UiSystems::Prepare),
+            )
+            .configure_sets(
+                PostUpdate,
+                RamageSystems::RevealLayout.after(UiSystems::PostLayout),
+            )
             .add_systems(PreStartup, load_assets)
             .add_systems(
                 PostUpdate,
@@ -169,18 +241,21 @@ impl Plugin for RamagePlugin {
                     visited::refresh_visited,
                 )
                     .chain()
-                    .before(UiSystems::Prepare),
+                    .in_set(RamageSystems::Compose),
             )
-            .add_systems(PreUpdate, events::track_hover.after(PickingSystems::Hover))
+            .add_systems(PreUpdate, events::track_hover.in_set(RamageSystems::Hover))
             // Before `Update`, so that input handled there sees the reveal of the new text.
-            .add_systems(PreUpdate, reveal::advance)
+            .add_systems(PreUpdate, reveal::advance.in_set(RamageSystems::Reveal))
             .add_systems(
                 PostUpdate,
                 (reveal::apply, reveal::restore)
                     .chain()
-                    .after(UiSystems::PostLayout),
+                    .in_set(RamageSystems::RevealLayout),
             )
-            .add_systems(Update, rich_text::animate_icons)
+            .add_systems(
+                Update,
+                rich_text::animate_icons.in_set(RamageSystems::Animate),
+            )
             .add_observer(events::on_click)
             .add_observer(rich_text::on_remove);
     }

@@ -19,7 +19,8 @@ use unic_langid::LanguageIdentifier;
 /// Languages are matched exactly, as folder names. To start from the player's languages
 /// (`fr-CA`, `en-GB`...), build it with [`Locale::negotiate`], which picks among the
 /// languages the game ships.
-#[derive(Resource, Debug, Clone, PartialEq, Eq)]
+#[derive(Resource, Reflect, Debug, Clone, PartialEq, Eq)]
+#[reflect(Resource, Default, Debug, Clone, PartialEq)]
 pub struct Locale {
     /// Active language (`"fr"`, `"en-US"`...).
     pub language: String,

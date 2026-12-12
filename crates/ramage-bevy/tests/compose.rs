@@ -1220,3 +1220,33 @@ fn font_overrides_follow_the_language() {
     app.update();
     assert_eq!(face(&mut app), FontSource::Handle(font(1)));
 }
+
+#[test]
+fn components_and_resources_are_reflected() {
+    use ramage_bevy::{Locale, Reveal};
+    let mut app = app(SHEET);
+    let root = spawn(&mut app, "The [b]iron[/b]");
+    app.world_mut()
+        .entity_mut(root)
+        .insert(Reveal::per_second(10.0));
+    let registry = app.world().resource::<AppTypeRegistry>().clone();
+    let registry = registry.read();
+    for type_id in [
+        std::any::TypeId::of::<RichText>(),
+        std::any::TypeId::of::<RichSpan>(),
+        std::any::TypeId::of::<Reveal>(),
+        std::any::TypeId::of::<AnimatedIcon>(),
+        std::any::TypeId::of::<Locale>(),
+        std::any::TypeId::of::<VisitedTags>(),
+        std::any::TypeId::of::<RamageAssets>(),
+    ] {
+        assert!(registry.get(type_id).is_some(), "{type_id:?} is registered");
+    }
+    // A text can be read and compared through reflection, as inspectors do.
+    let reflect = registry
+        .get_type_data::<ReflectComponent>(std::any::TypeId::of::<RichText>())
+        .unwrap();
+    let text = reflect.reflect(app.world().entity(root)).unwrap();
+    let expected = RichText::literal("The [b]iron[/b]");
+    assert_eq!(text.reflect_partial_eq(&expected), Some(true));
+}

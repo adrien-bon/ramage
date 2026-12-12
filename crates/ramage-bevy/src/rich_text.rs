@@ -43,14 +43,20 @@ use crate::{
 /// ));
 /// # }
 /// ```
-#[derive(Component, Debug, Clone, PartialEq)]
+#[derive(Component, Reflect, Debug, Clone, PartialEq)]
+#[reflect(Component, Debug, Clone, PartialEq)]
 #[require(Text, RichTextState)]
 pub struct RichText {
     source: RichTextSource,
 }
 
 /// Where the content of a [`RichText`] comes from.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// Reflected as an opaque value: its parts come from `ramage-core`, which does not depend on
+/// Bevy.
+#[derive(Reflect, Debug, Clone, PartialEq)]
+#[reflect(opaque)]
+#[reflect(Debug, Clone, PartialEq)]
 #[non_exhaustive]
 pub enum RichTextSource {
     /// A string with markup, parsed by ramage.
@@ -397,7 +403,8 @@ pub(crate) fn restyle(
 }
 
 /// A span (or inline image) spawned for a [`RichText`].
-#[derive(Component, Debug, Clone)]
+#[derive(Component, Reflect, Debug, Clone)]
+#[reflect(Component, Debug, Clone)]
 pub struct RichSpan {
     /// The [`RichText`] entity.
     pub root: Entity,
@@ -1368,7 +1375,8 @@ fn inline_image<'a>(
 /// An animated icon: changes the image of its [`InlineImage`] at `fps` frames per second.
 /// Put on the inline images of icons with `frames`; the reveal still counts the image as one
 /// unit.
-#[derive(Component, Debug, Clone, PartialEq)]
+#[derive(Component, Reflect, Debug, Clone, PartialEq)]
+#[reflect(Component, Debug, Clone, PartialEq)]
 pub struct AnimatedIcon {
     /// The images, in order.
     pub frames: Vec<Handle<Image>>,

@@ -26,7 +26,8 @@ use crate::{TagInfo, rich_text::RichTextState};
 /// ```
 ///
 /// The set can be saved and restored with [`VisitedTags::iter`] and `collect`.
-#[derive(Resource, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Resource, Reflect, Debug, Clone, Default, PartialEq, Eq)]
+#[reflect(Resource, Default, Debug, Clone, PartialEq)]
 pub struct VisitedTags(HashMap<String, HashSet<String>>);
 
 impl VisitedTags {

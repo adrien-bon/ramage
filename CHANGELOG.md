@@ -76,6 +76,14 @@ the workspace share the same version.
 - `TagBehaviors` implements `Debug` (the names of the registered behaviors).
 - `Args::len` and `Args::remove`; `Args` implements `FromIterator` and `Extend` of
   `(name, value)` pairs, and `IntoIterator` by reference.
+- `RamageSystems`, the public system sets of ramage (`Hover`, `Reveal`, `Animate`, `Compose`,
+  `RevealLayout`), to order a game's systems around them: a `RichText` changed in `PostUpdate`
+  before `RamageSystems::Compose` shows on the same frame. In the prelude.
+- `RichText`, `RichSpan`, `AnimatedIcon`, `Reveal`, `Locale`, `VisitedTags` and
+  `RamageAssets` derive `Reflect` and are registered: inspectors show them. `RichTextSource`
+  is reflected as an opaque value.
+- `RamagePlugin::with_default_paths`: the tag sheet, font set and icon set at
+  `ui/tags.jsonc`, `ui/fonts.jsonc` and `ui/icons.jsonc`, the defaults of `ramage check`.
 - `MarkedText` implements `FromStr`: `"[b]iron[/b]".parse::<MarkedText>()`.
 - `Value::as_u32` and `TagArgs::int`, for integer properties.
 - `Reveal::restart`: reveals the same text again from the start, its pauses and self-closing
