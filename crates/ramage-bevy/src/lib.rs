@@ -1,4 +1,8 @@
 #![doc = include_str!("../README.md")]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo.svg"
+)]
 
 pub mod assets;
 pub mod behaviors;
@@ -78,6 +82,7 @@ impl Default for RamagePlugin {
 impl RamagePlugin {
     /// The tag sheet, as an asset path (`ui/tags.jsonc` by convention), reloaded when it
     /// changes.
+    #[must_use]
     pub fn tags(mut self, path: impl Into<String>) -> Self {
         self.tags = TagSource::Path(path.into());
         self
@@ -97,6 +102,7 @@ impl RamagePlugin {
     /// );
     /// let plugin = RamagePlugin::default().tag_sheet(sheet);
     /// ```
+    #[must_use]
     pub fn tag_sheet(mut self, sheet: TagSheet) -> Self {
         self.tags = TagSource::Sheet(sheet);
         self
@@ -104,12 +110,14 @@ impl RamagePlugin {
 
     /// The font set. Without one, texts use their own [`TextFont`], and bold or italic tags
     /// set the font's weight and style.
+    #[must_use]
     pub fn fonts(mut self, path: impl Into<String>) -> Self {
         self.fonts = Some(path.into());
         self
     }
 
     /// The icon set, needed by `Inline` tags with `"source": "icon"`.
+    #[must_use]
     pub fn icons(mut self, path: impl Into<String>) -> Self {
         self.icons = Some(path.into());
         self

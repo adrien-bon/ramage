@@ -23,7 +23,7 @@ use ramage_yarn::convert_line;
 
 /// Look of the dialogue box. Insert it before the app starts to change it.
 #[derive(Resource, Debug, Clone)]
-pub struct DialogueStyle {
+pub(crate) struct DialogueStyle {
     /// Units (characters, icons) revealed per second.
     pub reveal_speed: f32,
     /// Text size of the line and the options.
@@ -53,7 +53,7 @@ impl Default for DialogueStyle {
 
 /// The dialogue box and what it waits for.
 #[derive(Resource, Debug)]
-pub struct DialogueView {
+pub(crate) struct DialogueView {
     /// The box (hidden when no dialogue runs).
     pub root: Entity,
     /// The speaker's name.
@@ -78,7 +78,7 @@ enum Waiting {
 
 /// An option of the dialogue box.
 #[derive(Component, Debug, Clone, Copy)]
-pub struct DialogueOptionButton {
+pub(crate) struct DialogueOptionButton {
     /// The Yarn option.
     pub id: OptionId,
     /// Whether it can be chosen.
@@ -89,7 +89,7 @@ pub struct DialogueOptionButton {
 /// [`RamagePlugin`](ramage_bevy::RamagePlugin); the tag sheet should define `pause` as
 /// `{ "span": { "behavior": "pause" } }`.
 #[derive(Debug, Clone, Default)]
-pub struct DialoguePlugin;
+pub(crate) struct DialoguePlugin;
 
 impl Plugin for DialoguePlugin {
     fn build(&self, app: &mut App) {

@@ -6,7 +6,7 @@ use ramage_core::validate::{Issue, IssueKind, Severity};
 
 /// One line of the report.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Entry {
+pub(crate) struct Entry {
     /// `fr/ui.ftl:12`, `ui/tags.jsonc`...
     pub location: String,
     /// The string key, tag or asset concerned.
@@ -17,13 +17,13 @@ pub struct Entry {
 
 /// All the results of a run.
 #[derive(Debug, Default)]
-pub struct Report {
+pub(crate) struct Report {
     entries: Vec<Entry>,
 }
 
 impl Report {
     /// Records a successful check.
-    pub fn ok(&mut self, location: impl Into<String>, subject: impl Into<String>) {
+    pub(crate) fn ok(&mut self, location: impl Into<String>, subject: impl Into<String>) {
         self.entries.push(Entry {
             location: location.into(),
             subject: subject.into(),
@@ -32,7 +32,12 @@ impl Report {
     }
 
     /// Records a problem.
-    pub fn issue(&mut self, location: impl Into<String>, subject: impl Into<String>, issue: Issue) {
+    pub(crate) fn issue(
+        &mut self,
+        location: impl Into<String>,
+        subject: impl Into<String>,
+        issue: Issue,
+    ) {
         self.entries.push(Entry {
             location: location.into(),
             subject: subject.into(),
@@ -41,7 +46,7 @@ impl Report {
     }
 
     /// Records an error.
-    pub fn error(
+    pub(crate) fn error(
         &mut self,
         kind: IssueKind,
         location: impl Into<String>,
@@ -52,7 +57,7 @@ impl Report {
     }
 
     /// Number of entries with this severity.
-    pub fn count(&self, severity: Severity) -> usize {
+    pub(crate) fn count(&self, severity: Severity) -> usize {
         self.entries
             .iter()
             .filter(|e| e.issue.as_ref().is_some_and(|i| i.severity == severity))
@@ -60,7 +65,7 @@ impl Report {
     }
 
     /// Renders the report: problems always, successful checks when `verbose`.
-    pub fn render(&self, verbose: bool) -> String {
+    pub(crate) fn render(&self, verbose: bool) -> String {
         let shown: Vec<&Entry> = self
             .entries
             .iter()

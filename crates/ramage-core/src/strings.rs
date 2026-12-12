@@ -25,6 +25,7 @@ pub struct StringTable(pub BTreeMap<String, String>);
 
 impl StringTable {
     /// The string for `key`, placeholders replaced by `args`.
+    #[must_use]
     pub fn format(&self, key: &str, args: &Args) -> Option<String> {
         self.0.get(key).map(|template| interpolate(template, args))
     }
@@ -48,6 +49,7 @@ impl TableResolver {
     }
 
     /// The language the resolver was built for.
+    #[must_use]
     pub fn language(&self) -> &str {
         &self.language
     }

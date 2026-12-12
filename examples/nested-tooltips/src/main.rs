@@ -6,7 +6,7 @@
 //! ```
 //!
 //! The bridge is two custom tags. Their look is declared in `assets/ui/tags.jsonc`, their
-//! behavior written in Rust here: `[tip=iron]iron[/tip]` puts bevy_nested_tooltips'
+//! behavior written in Rust here: `[tip=iron]iron[/tip]` puts `bevy_nested_tooltips`'
 //! `TooltipTermLink` on the span, `[hl=market]market board[/hl]` its `TooltipHighlightLink`. The tooltips themselves are
 //! written with the same markup and converted by `ramage_bevy::core::parse`.
 //!
@@ -184,7 +184,7 @@ fn tooltips() -> TooltipMap {
     map
 }
 
-/// Font handles for the tooltips, which bevy_nested_tooltips builds from plain text spans.
+/// Font handles for the tooltips, which `bevy_nested_tooltips` builds from plain text spans.
 #[derive(Resource)]
 struct TooltipFonts {
     regular: Handle<Font>,
@@ -279,7 +279,7 @@ fn panel(parent: &mut ChildSpawnerCommands, key: &str, text: &str) {
         .with_child((RichText::literal(text), TextFont::from_font_size(20.0)));
 }
 
-/// bevy_nested_tooltips is headless: the look of a tooltip is set when it spawns.
+/// `bevy_nested_tooltips` is headless: the look of a tooltip is set when it spawns.
 fn style_tooltip(
     spawned: On<TooltipSpawned>,
     parts: TooltipEntitiesParam,
@@ -353,7 +353,7 @@ fn unhighlight(
 
 /// Ties a nested tooltip to the tooltip holding its link.
 ///
-/// bevy_nested_tooltips keeps a tooltip open while it has nested tooltips (`TooltipsNested`), but
+/// `bevy_nested_tooltips` keeps a tooltip open while it has nested tooltips (`TooltipsNested`), but
 /// never inserts the relationship, and the `parent_entity` of its nested links is not the tooltip
 /// holding them. The tooltip is found by walking up from the link instead: without it, leaving a
 /// tooltip for its nested one closes both.
@@ -388,7 +388,7 @@ type OpenTooltip = (
 
 /// Closes the tooltips the pointer has left, parents included.
 ///
-/// bevy_nested_tooltips closes a tooltip when the pointer leaves it, but a parent the pointer
+/// `bevy_nested_tooltips` closes a tooltip when the pointer leaves it, but a parent the pointer
 /// left for a nested tooltip is never checked again once that nested tooltip closes. A tooltip
 /// stays while it is locked, waits for the pointer to reach it, is under the pointer, has its
 /// link under the pointer or has a nested tooltip open. Closing a nested tooltip lets its parent

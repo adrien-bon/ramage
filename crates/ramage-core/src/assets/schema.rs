@@ -65,6 +65,7 @@ impl JsonSchema for IconTint {
 ///
 /// They follow JSON Schema draft-07, the version editors support best. Point an editor at
 /// them for completion, documentation on hover and checks while writing assets.
+#[must_use]
 pub fn json_schemas() -> [(&'static str, String); 4] {
     [
         ("tags.schema.json", schema::<TagSheet>()),

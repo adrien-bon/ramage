@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 keywords = ["bevy", "rich-text", "ui", "gamedev", "localization"]
 categories = ["game-development", "gui"]
 
@@ -33,6 +34,10 @@ unic-langid.workspace = true
 bevy = { workspace = true, default-features = true }
 # For the Fluent example of the guide (README.md, compiled as the crate documentation).
 ramage-fluent = { path = "../ramage-fluent" }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true

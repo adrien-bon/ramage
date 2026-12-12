@@ -27,6 +27,7 @@ pub enum Value {
 
 impl Value {
     /// The value as a number, if it is an integer or a float.
+    #[must_use]
     pub fn as_f32(&self) -> Option<f32> {
         match self {
             Value::Integer(i) => Some(*i as f32),
@@ -36,6 +37,7 @@ impl Value {
     }
 
     /// The value as a string slice, if it is a string.
+    #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Value::String(s) => Some(s),
@@ -44,6 +46,7 @@ impl Value {
     }
 
     /// The value as a boolean, if it is one.
+    #[must_use]
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Value::Bool(b) => Some(*b),
@@ -52,6 +55,7 @@ impl Value {
     }
 
     /// Name of the value's type, for messages.
+    #[must_use]
     pub fn type_name(&self) -> &'static str {
         match self {
             Value::Integer(_) => "integer",

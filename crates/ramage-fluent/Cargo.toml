@@ -5,18 +5,23 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 keywords = ["bevy", "fluent", "localization", "i18n", "rich-text"]
 categories = ["game-development", "internationalization"]
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_log", "bevy_text", "bevy_ui"] }
 fluent-bundle.workspace = true
-ramage-bevy = { path = "../ramage-bevy", version = "0.1.0" }
+ramage-bevy.workspace = true
 thiserror.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
 bevy = { workspace = true, default-features = true }
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true

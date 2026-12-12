@@ -25,6 +25,11 @@
 //! assert_eq!((bold.name.as_str(), bold.position, bold.length), ("b", 4, 4));
 //! ```
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo.svg"
+)]
+
 mod escape;
 mod interpolate;
 mod marked;

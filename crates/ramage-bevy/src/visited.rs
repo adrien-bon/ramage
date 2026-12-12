@@ -41,6 +41,7 @@ impl VisitedTags {
     }
 
     /// Whether the tag of an event is marked as visited.
+    #[must_use]
     pub fn is_visited(&self, tag: &TagInfo) -> bool {
         self.is_visited_key(&tag.tag, tag.value.as_deref().unwrap_or_default())
     }
@@ -64,6 +65,7 @@ impl VisitedTags {
     }
 
     /// Whether a tag, by name and main value, is marked as visited.
+    #[must_use]
     pub fn is_visited_key(&self, tag: &str, value: &str) -> bool {
         self.0.get(tag).is_some_and(|values| values.contains(value))
     }
@@ -88,6 +90,7 @@ impl VisitedTags {
     }
 
     /// Whether no tag is marked.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

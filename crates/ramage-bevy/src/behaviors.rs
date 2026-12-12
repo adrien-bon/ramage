@@ -19,16 +19,19 @@ impl<'a> TagArgs<'a> {
     }
 
     /// The tag's attribute (name, range, properties).
+    #[must_use]
     pub fn attribute(&self) -> &'a Attribute {
         self.attribute
     }
 
     /// The main value: `3` for `[shake=3]`.
+    #[must_use]
     pub fn value(&self) -> Option<&'a Value> {
         self.attribute.value()
     }
 
     /// A property.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&'a Value> {
         self.attribute.property(name)
     }
@@ -60,6 +63,15 @@ type BehaviorFn = Box<dyn Fn(&TagArgs, &mut EntityCommands) + Send + Sync>;
 /// `{ "span": { "behavior": "…" } }` in the tag sheet).
 #[derive(Resource, Default)]
 pub struct TagBehaviors(HashMap<String, BehaviorFn>);
+
+impl std::fmt::Debug for TagBehaviors {
+    /// The names of the registered behaviors.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut names: Vec<&str> = self.0.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        f.debug_tuple("TagBehaviors").field(&names).finish()
+    }
+}
 
 impl TagBehaviors {
     /// Registers a behavior as a scene patch, written with `bsn!`: see
@@ -93,6 +105,7 @@ impl TagBehaviors {
     }
 
     /// Whether a behavior is registered under this name.
+    #[must_use]
     pub fn contains(&self, name: &str) -> bool {
         self.0.contains_key(name)
     }

@@ -82,6 +82,7 @@ pub enum IssueKind {
 
 impl IssueKind {
     /// A stable, kebab-case name: `unknown-tag`.
+    #[must_use]
     pub fn code(self) -> &'static str {
         match self {
             IssueKind::Syntax => "syntax",
@@ -175,6 +176,7 @@ pub struct TextReport {
 ///
 /// Errors: syntax errors, unclosed tags, unknown tags, inline tags that are not
 /// self-closing, unknown icons. Warnings: style tags that cover nothing.
+#[must_use]
 pub fn check_text(input: &str, tags: &TagSheet, icons: Option<&IconSet>) -> TextReport {
     let (marked, warnings) = match parse_with_warnings(input) {
         Ok(parsed) => parsed,
@@ -350,6 +352,7 @@ fn check_style(style: &TextStyle, fonts: Option<&FontSet>) -> Vec<Issue> {
 }
 
 /// Checks the internal consistency of a font set (file existence is up to the caller).
+#[must_use]
 pub fn check_font_set(fonts: &FontSet) -> Vec<Issue> {
     let mut issues = Vec::new();
     if !fonts.aliases.contains_key(&fonts.default) {
@@ -374,6 +377,7 @@ pub fn check_font_set(fonts: &FontSet) -> Vec<Issue> {
 }
 
 /// Checks the icons of an icon set (file existence is up to the caller), by icon name.
+#[must_use]
 pub fn check_icon_set(icons: &IconSet) -> Vec<(String, Issue)> {
     let mut issues = Vec::new();
     for (name, icon) in &icons.icons {
@@ -437,6 +441,7 @@ pub struct Signature {
 }
 
 /// Computes the [`Signature`] of a parsed text.
+#[must_use]
 pub fn signature(marked: &MarkedText, tags: &TagSheet) -> Signature {
     let mut signature = Signature::default();
     for attribute in marked.attributes() {

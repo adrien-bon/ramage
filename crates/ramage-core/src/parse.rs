@@ -1,4 +1,4 @@
-//! Markup parser, a port of Yarn Spinner's `LineParser` (yarnspinner_runtime 0.10).
+//! Markup parser, a port of Yarn Spinner's `LineParser` (`yarnspinner_runtime` 0.10).
 //!
 //! Same syntax, same output, except the deliberate differences below: the
 //! `ramage-compat-tests` crate checks it against Yarn Spinner itself.
@@ -104,18 +104,38 @@ impl fmt::Display for Warning {
     }
 }
 
-/// Parses a string with markup. See the crate documentation for the syntax.
+/// Parses a string with markup. See the [crate documentation](crate#markup) for the syntax.
+///
+/// # Errors
+///
+/// A [`ParseError`] when a tag is malformed (an unexpected character, a missing name, an invalid
+/// number or escape), when a closing tag has no matching opening tag, or when a `[nomarkup]` is
+/// never closed. An opening tag that is never closed is not an error: it produces no attribute
+/// (see [`parse_with_warnings`]).
 pub fn parse(input: &str) -> Result<MarkedText, ParseError> {
     parse_with_warnings(input).map(|(marked, _)| marked)
 }
 
 /// Like [`parse`], and also reports accepted but suspicious markup (unclosed tags).
+///
+/// ```
+/// use ramage_core::{Warning, parse_with_warnings};
+///
+/// let (marked, warnings) = parse_with_warnings("[b]bold, never closed").unwrap();
+/// assert!(marked.attributes().is_empty());
+/// assert!(matches!(&warnings[..], [Warning::UnclosedTag { name, .. }] if name == "b"));
+/// ```
+///
+/// # Errors
+///
+/// The same as [`parse`].
 pub fn parse_with_warnings(input: &str) -> Result<(MarkedText, Vec<Warning>), ParseError> {
     Parser::new(input).run()
 }
 
 /// Like [`parse`], but never fails: on error, the whole input is returned as plain text, tags
 /// included, so that a broken string stays readable in production.
+#[must_use]
 pub fn parse_lenient(input: &str) -> MarkedText {
     parse(input).unwrap_or_else(|_| MarkedText::plain(input.nfc().collect::<String>()))
 }

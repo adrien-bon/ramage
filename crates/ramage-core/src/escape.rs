@@ -13,6 +13,7 @@ use std::borrow::Cow;
 /// assert_eq!(marked.text(), "Hello Bob [b]the bold[/b]!");
 /// assert!(marked.attributes().is_empty());
 /// ```
+#[must_use]
 pub fn escape(text: &str) -> Cow<'_, str> {
     if !text.contains(['[', ']', '\\']) {
         return Cow::Borrowed(text);

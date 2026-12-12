@@ -6,6 +6,7 @@ use crate::Args;
 
 /// Replaces every `{name}` placeholder of `template` by the argument `name`. Placeholders
 /// without an argument, and braces that do not form a placeholder, are left as is.
+#[must_use]
 pub fn interpolate(template: &str, args: &Args) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;

@@ -48,6 +48,7 @@ pub struct FontFaces {
 impl FontFaces {
     /// The face closest to the requested variant: bold italic falls back to bold, then italic.
     /// The boolean tells whether the face matches exactly.
+    #[must_use]
     pub fn face(&self, bold: bool, italic: bool) -> (&Handle<Font>, bool) {
         let exact = match (bold, italic) {
             (false, false) => Some(&self.regular),
@@ -98,6 +99,7 @@ pub struct IconAsset {
 
 impl IconAsset {
     /// A still, untinted icon showing `image`.
+    #[must_use]
     pub fn from_image(image: Handle<Image>) -> Self {
         Self {
             frames: vec![image],
@@ -106,6 +108,7 @@ impl IconAsset {
     }
 
     /// Whether the icon is animated: several frames and a positive `fps`.
+    #[must_use]
     pub fn is_animated(&self) -> bool {
         self.frames.len() > 1 && self.fps > 0.0
     }

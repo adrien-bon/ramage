@@ -50,6 +50,7 @@ pub struct Reveal {
 
 impl Reveal {
     /// Reveals `speed` units per second.
+    #[must_use]
     pub fn per_second(speed: f32) -> Self {
         Self {
             speed,
@@ -77,11 +78,13 @@ impl Reveal {
     }
 
     /// Whether the whole text is shown.
+    #[must_use]
     pub fn is_finished(&self) -> bool {
         self.finished
     }
 
     /// Units shown so far.
+    #[must_use]
     pub fn shown(&self) -> usize {
         if self.shown.is_finite() {
             self.shown as usize

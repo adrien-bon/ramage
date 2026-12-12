@@ -1,5 +1,5 @@
 # Runs what the CI runs.
-ci: fmt clippy test core check-assets
+ci: fmt clippy test core docs check-assets
 
 fmt:
     cargo fmt --all --check
@@ -10,9 +10,19 @@ clippy:
 test:
     cargo test --workspace --all-features
 
-# Tests the core crate without its optional features.
+# Tests the core crate without its optional features, then with each one.
 core:
     cargo test -p ramage-core --no-default-features
+    for feature in serde assets schema; do cargo test -p ramage-core --no-default-features --features "$feature" || exit 1; done
+
+# Builds the documentation as docs.rs does: every feature, feature badges, warnings denied.
+docs:
+    RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --workspace --all-features --no-deps --exclude ramage-compat-tests
+
+# Checks that the workspace builds on stable Rust, as users of the published crates build it.
+# (The dev container's cargo config passes nightly flags: run it outside, or in CI.)
+stable:
+    cargo +stable check --workspace --all-features --all-targets
 
 # Checks the assets of every example; their fonts come from the `shared://` source.
 check-assets:

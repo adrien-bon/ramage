@@ -47,6 +47,7 @@ pub struct TagInfo {
 impl TagInfo {
     /// The rectangle enclosing all of [`TagInfo::rects`], to anchor a tooltip. In the same
     /// coordinates: those of the render target of [`TagInfo::camera`].
+    #[must_use]
     pub fn anchor(&self) -> Option<Rect> {
         self.rects.iter().copied().reduce(|a, b| a.union(b))
     }

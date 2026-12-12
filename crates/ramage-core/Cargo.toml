@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+rust-version.workspace = true
 keywords = ["rich-text", "markup", "yarn-spinner", "gamedev", "bevy"]
 categories = ["game-development", "parser-implementations", "text-processing"]
 
@@ -28,6 +29,10 @@ unicode-segmentation.workspace = true
 [dev-dependencies]
 unicode-normalization.workspace = true
 proptest.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 [lints]
 workspace = true

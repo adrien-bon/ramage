@@ -59,7 +59,43 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
-      - run: cargo test -p ramage-core --no-default-features
+      # Each feature on its own: `serde`, `assets` (implies `serde`), `schema` (implies `assets`).
+      - run: |
+          cargo test -p ramage-core --no-default-features
+          for feature in serde assets schema; do
+            cargo test -p ramage-core --no-default-features --features "$feature"
+          done
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
+      # As docs.rs builds it: every feature, with the `docsrs` cfg (feature badges).
+      - run: cargo doc --workspace --all-features --no-deps --exclude ramage-compat-tests
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+
+  stable:
+    name: stable Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The repository builds with the pinned nightly; users of the published crates build
+      # them with their own toolchain, usually stable: check that no nightly feature crept in.
+      - run: rustup toolchain install stable --profile minimal
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: stable
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
+      - run: cargo +stable check --workspace --all-features --all-targets
 
   assets:
     name: example assets

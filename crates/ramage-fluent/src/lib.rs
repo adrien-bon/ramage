@@ -23,6 +23,11 @@
 //! and `[ ]` to ramage. String arguments are escaped by ramage before they reach Fluent,
 //! so a player named `[b]Ada[/b]` is shown as written.
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo.svg"
+)]
+
 use std::sync::Arc;
 
 use bevy::{asset::AssetLoader, prelude::*};
@@ -132,6 +137,7 @@ impl FluentResolver {
     }
 
     /// The active language: the first one the resolver was built with.
+    #[must_use]
     pub fn language(&self) -> &str {
         &self.language
     }

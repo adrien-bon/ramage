@@ -10,6 +10,12 @@ the workspace share the same version.
 
 ### Changed
 
+- Functions and builder methods whose only effect is their result are `#[must_use]`
+  (`RamagePlugin::tags`, `Args::with`, `Locale::with_fallback`, `TagSheet::with`, `parse`,
+  `escape`...): a builder call whose result is dropped is now a warning.
+- The published crates declare `rust-version = "1.97"`, the minimum of Bevy 0.20. The
+  repository still builds with its pinned nightly; CI also checks the workspace on stable.
+
 - The parser keeps the text as written: a self-closing tag that follows whitespace no longer
   removes the whitespace after it, as Yarn Spinner does. `trimwhitespace` is an ordinary
   property; `TRIM_WHITESPACE_PROPERTY` and `ParseErrorKind::TrimWhitespaceNotBool` are
@@ -52,6 +58,9 @@ the workspace share the same version.
 
 ### Added
 
+- docs.rs builds every crate with all its features, and marks the items that need one
+  (`assets`, `schema`, `strings-jsonc`...).
+- `TagBehaviors` implements `Debug` (the names of the registered behaviors).
 - `Reveal::restart`: reveals the same text again from the start, its pauses and self-closing
   tags included. Marking the `RichText` changed does not restart a reveal, since its content is
   the same.

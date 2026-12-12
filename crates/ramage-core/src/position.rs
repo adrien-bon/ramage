@@ -32,6 +32,7 @@ pub struct SourcePosition {
 /// assert_eq!((at.line, at.column), (2, 5));
 /// assert_eq!(&input[at.byte..at.byte + 3], "[b]");
 /// ```
+#[must_use]
 pub fn source_location(input: &str, source_position: usize) -> SourcePosition {
     let mut at = SourcePosition {
         line: 1,

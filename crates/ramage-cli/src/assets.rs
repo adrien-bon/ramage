@@ -16,7 +16,7 @@ use crate::report::Report;
 
 /// The assets of a project, as far as they could be loaded.
 #[derive(Debug, Default)]
-pub struct Assets {
+pub(crate) struct Assets {
     pub tags: Option<TagSheet>,
     pub fonts: Option<FontSet>,
     pub icons: Option<IconSet>,
@@ -24,7 +24,7 @@ pub struct Assets {
 
 /// Where to find the assets.
 #[derive(Debug)]
-pub struct AssetPaths {
+pub(crate) struct AssetPaths {
     /// Asset root: paths inside JSONC files are relative to it, as with Bevy's asset server.
     pub root: PathBuf,
     pub tags: PathBuf,
@@ -37,7 +37,7 @@ pub struct AssetPaths {
 impl AssetPaths {
     /// The file an asset path refers to: relative to the root, or to a named source
     /// (`name://path`).
-    pub fn resolve(&self, asset: &str) -> Result<PathBuf, String> {
+    pub(crate) fn resolve(&self, asset: &str) -> Result<PathBuf, String> {
         match asset.split_once("://") {
             None => Ok(self.root.join(asset)),
             Some((name, path)) => match self.sources.get(name) {
@@ -51,7 +51,7 @@ impl AssetPaths {
 }
 
 /// Path of `path` relative to the asset root, for display.
-pub fn display(root: &Path, path: &Path) -> String {
+pub(crate) fn display(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
         .display()
@@ -125,7 +125,7 @@ fn load_tags(paths: &AssetPaths, report: &mut Report) -> Option<TagSheet> {
 }
 
 /// Loads and checks the assets. Fonts and icons are optional: missing files are skipped.
-pub fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
+pub(crate) fn load_assets(paths: &AssetPaths, report: &mut Report) -> Assets {
     let mut assets = Assets {
         tags: load_tags(paths, report),
         ..Default::default()

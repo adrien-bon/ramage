@@ -127,6 +127,7 @@ impl RichText {
     }
 
     /// A text already parsed: plain text plus attributes.
+    #[must_use]
     pub fn attributed(text: MarkedText) -> Self {
         Self {
             source: RichTextSource::Attributed(text),
@@ -134,6 +135,7 @@ impl RichText {
     }
 
     /// The source of the text.
+    #[must_use]
     pub fn source(&self) -> &RichTextSource {
         &self.source
     }
@@ -217,16 +219,19 @@ pub const PAUSE_BEHAVIOR: &str = "pause";
 
 impl RichTextState {
     /// Whether the text has been composed at least once.
+    #[must_use]
     pub fn is_composed(&self) -> bool {
         self.revision.is_some()
     }
 
     /// The text as last composed (tags removed, attributes kept).
+    #[must_use]
     pub fn marked(&self) -> &MarkedText {
         &self.marked
     }
 
     /// Self-closing span tags, with their grapheme position.
+    #[must_use]
     pub fn points(&self) -> &[Attribute] {
         &self.points
     }
@@ -397,6 +402,7 @@ pub struct RichSpan {
 
 impl RichSpan {
     /// Whether the span is covered by an interactive span tag.
+    #[must_use]
     pub fn is_interactive(&self) -> bool {
         !self.zones.is_empty()
     }
@@ -1311,6 +1317,7 @@ pub struct AnimatedIcon {
 
 impl AnimatedIcon {
     /// An animation of `frames`, if there are several and `fps` is positive.
+    #[must_use]
     pub fn new(frames: &[Handle<Image>], fps: f32) -> Option<Self> {
         (frames.len() > 1 && fps > 0.0).then(|| Self {
             frames: frames.to_vec(),
@@ -1320,6 +1327,7 @@ impl AnimatedIcon {
     }
 
     /// The frame shown after `elapsed` seconds.
+    #[must_use]
     pub fn frame(&self) -> usize {
         (self.elapsed * self.fps) as usize % self.frames.len().max(1)
     }

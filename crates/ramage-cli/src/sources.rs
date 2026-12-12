@@ -24,7 +24,7 @@ const PLACEHOLDER: &str = "0";
 
 /// One localized string to check.
 #[derive(Debug, Clone)]
-pub struct Text {
+pub(crate) struct Text {
     /// Language code.
     pub language: String,
     /// Message id (`iron-price`, `iron-price.tooltip`) or Yarn line id.
@@ -63,7 +63,7 @@ fn language_of<'a>(locales: &Path, path: &'a Path) -> Option<&'a str> {
 }
 
 /// Fluent files: `<locales>/<language>/**/*.ftl`.
-pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
+pub(crate) fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     let mut texts = Vec::new();
     for path in files(locales, "ftl") {
         let Some(language) = language_of(locales, &path) else {
@@ -141,7 +141,7 @@ pub fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
 }
 
 /// String tables of the built-in resolver: `<locales>/<language>/**/*.jsonc`.
-pub fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
+pub(crate) fn strings(root: &Path, locales: &Path, report: &mut Report) -> Vec<Text> {
     let mut texts = Vec::new();
     for path in files(locales, "jsonc") {
         let location = display(root, &path);
@@ -364,7 +364,7 @@ fn collect_inline_variables(inline: &InlineExpression<&str>, out: &mut BTreeSet<
 }
 
 /// Yarn Spinner string tables: `**/*.csv` with `language`, `id` and `text` columns.
-pub fn yarn(root: &Path, dialogue: &Path, report: &mut Report) -> Vec<Text> {
+pub(crate) fn yarn(root: &Path, dialogue: &Path, report: &mut Report) -> Vec<Text> {
     let mut texts = Vec::new();
     for path in files(dialogue, "csv") {
         let location = display(root, &path);

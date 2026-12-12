@@ -43,6 +43,7 @@ impl Locale {
     }
 
     /// Adds a fallback language.
+    #[must_use]
     pub fn with_fallback(mut self, language: impl Into<String>) -> Self {
         self.fallbacks.push(language.into());
         self
@@ -93,6 +94,7 @@ impl Locale {
     }
 
     /// The active language, then its fallbacks, without duplicates.
+    #[must_use]
     pub fn chain(&self) -> Vec<&str> {
         let mut chain: Vec<&str> = Vec::with_capacity(1 + self.fallbacks.len());
         for language in std::iter::once(&self.language).chain(&self.fallbacks) {
@@ -189,11 +191,13 @@ impl Resolver {
     }
 
     /// The current resolver.
+    #[must_use]
     pub fn get(&self) -> &dyn TextResolver {
         &*self.inner
     }
 
     /// Whether an adapter installed a resolver (with [`Resolver::set`]).
+    #[must_use]
     pub fn is_installed(&self) -> bool {
         self.generation > 0
     }
@@ -275,6 +279,7 @@ impl<A: Asset> LanguageFiles<A> {
 
     /// The loaded files, by language, in the locale's order. Files that failed to load are
     /// skipped.
+    #[must_use]
     pub fn files<'a>(&'a self, assets: &'a Assets<A>) -> Vec<(&'a str, Vec<&'a A>)> {
         self.languages
             .iter()

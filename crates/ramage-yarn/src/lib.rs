@@ -40,6 +40,11 @@
 //! }
 //! ```
 
+#![cfg_attr(docsrs, feature(doc_cfg))]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/adrien-bon/ramage/main/branding/logo.svg"
+)]
+
 use bevy::prelude::*;
 use bevy_yarnspinner::prelude::*;
 use ramage_bevy::{
@@ -49,6 +54,7 @@ use ramage_bevy::{
 
 /// A Yarn line as ramage sees it: the speaker's name, and the text without it, with its
 /// attributes. Yarn's own markers (`character`, `nomarkup`, `select`...) are dropped.
+#[must_use]
 pub fn convert_line(line: &LocalizedLine) -> (Option<String>, MarkedText) {
     let name = line.character_name().map(|n| n.trim().to_owned());
     let line = match line.attribute("character") {

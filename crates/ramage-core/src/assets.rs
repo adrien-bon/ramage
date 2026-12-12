@@ -64,6 +64,11 @@ impl From<serde_json::Error> for JsoncError {
 }
 
 /// Parses a JSONC asset: JSON with `//` and `/* */` comments.
+///
+/// # Errors
+///
+/// A [`JsoncError`], with its line and column, when the text is not valid JSON once comments are
+/// removed, or does not match `T` (an unknown field, a missing one, a wrong type).
 pub fn from_jsonc<T: DeserializeOwned>(source: &str) -> Result<T, JsoncError> {
     Ok(serde_json::from_str(&strip_comments(source))?)
 }
@@ -128,18 +133,21 @@ pub struct TagSheet {
 
 impl TagSheet {
     /// A tag by name.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&TagDef> {
         self.tags.get(name)
     }
 
     /// The sheet with one more tag (replacing a tag of the same name), to write a sheet in
     /// Rust.
+    #[must_use]
     pub fn with(mut self, name: impl Into<String>, def: TagDef) -> Self {
         self.tags.insert(name.into(), def);
         self
     }
 
     /// This sheet on top of `base`: tags defined here win. The result extends nothing.
+    #[must_use]
     pub fn merged_over(self, base: TagSheet) -> TagSheet {
         let mut tags = base.tags;
         tags.extend(self.tags);
@@ -170,6 +178,7 @@ pub enum TagDef {
 
 impl TagDef {
     /// Short name of the kind of tag, as written in a tag sheet, for messages.
+    #[must_use]
     pub fn kind(&self) -> &'static str {
         match self {
             TagDef::Style(_) => "style",
@@ -179,6 +188,7 @@ impl TagDef {
     }
 
     /// The text style the tag applies, if any.
+    #[must_use]
     pub fn style(&self) -> Option<&TextStyle> {
         match self {
             TagDef::Style(style) => Some(style),
@@ -188,6 +198,7 @@ impl TagDef {
     }
 
     /// The span definition, for a `span` tag.
+    #[must_use]
     pub fn span(&self) -> Option<&SpanTag> {
         match self {
             TagDef::Span(span) => Some(span),
@@ -196,31 +207,37 @@ impl TagDef {
     }
 
     /// Name of the behavior registered in Rust, if any.
+    #[must_use]
     pub fn behavior(&self) -> Option<&str> {
         self.span().and_then(|span| span.behavior.as_deref())
     }
 
     /// Behavior when the pointer enters the covered text.
+    #[must_use]
     pub fn on_hover(&self) -> Option<&Behavior> {
         self.span().and_then(|span| span.on_hover.as_ref())
     }
 
     /// Behavior on click.
+    #[must_use]
     pub fn on_click(&self) -> Option<&Behavior> {
         self.span().and_then(|span| span.on_click.as_ref())
     }
 
     /// Style added on top of [`TagDef::style`] while the pointer is over the covered text.
+    #[must_use]
     pub fn hover_style(&self) -> Option<&TextStyle> {
         self.span().and_then(|span| span.hover_style.as_ref())
     }
 
     /// Style added on top of [`TagDef::style`] once the game has marked the tag as visited.
+    #[must_use]
     pub fn visited_style(&self) -> Option<&TextStyle> {
         self.span().and_then(|span| span.visited_style.as_ref())
     }
 
     /// Cursor shown over the covered text.
+    #[must_use]
     pub fn cursor(&self) -> Option<Cursor> {
         self.span().and_then(|span| span.cursor)
     }
@@ -272,6 +289,7 @@ pub struct SpanTag {
 impl SpanTag {
     /// Whether the covered text reacts to the pointer: with `onHover`, `onClick`, `cursor`,
     /// `hoverStyle` or `visitedStyle`.
+    #[must_use]
     pub fn is_interactive(&self) -> bool {
         self.on_hover.is_some()
             || self.on_click.is_some()
@@ -315,6 +333,7 @@ pub enum HexColor {
 
 impl HexColor {
     /// The sRGB bytes, unless the color is invalid.
+    #[must_use]
     pub fn rgba(&self) -> Option<[u8; 4]> {
         match self {
             HexColor::Rgba(rgba) => Some(*rgba),
@@ -394,6 +413,7 @@ impl FontVariant {
     ];
 
     /// The name of the variant, as written in a tag sheet.
+    #[must_use]
     pub fn name(&self) -> &str {
         match self {
             FontVariant::Regular => "regular",
@@ -550,6 +570,7 @@ pub struct FontFamily {
 
 impl FontFamily {
     /// The file of a variant, if the family provides it.
+    #[must_use]
     pub fn variant(&self, variant: &FontVariant) -> Option<&str> {
         match variant {
             FontVariant::Regular => Some(&self.regular),
@@ -623,6 +644,7 @@ impl Icon {
 
     /// The image file the icon comes from (the atlas file for an atlas icon), whatever its
     /// form. Empty when the icon has no source.
+    #[must_use]
     pub fn image(&self) -> &str {
         self.image
             .as_deref()
@@ -663,6 +685,7 @@ pub struct IconAtlas {
 impl IconAtlas {
     /// The tiles shown: the frames of an animation, else the single tile (`index`, 0 when
     /// unset).
+    #[must_use]
     pub fn tiles(&self) -> Vec<u32> {
         match &self.frames {
             Some(frames) if !frames.is_empty() => frames.clone(),
@@ -701,6 +724,7 @@ impl From<IconTint> for String {
 }
 
 /// Parses a `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` color into sRGB bytes.
+#[must_use]
 pub fn parse_color(color: &str) -> Option<[u8; 4]> {
     let hex = color.strip_prefix('#')?;
     if !hex.is_ascii() {

@@ -25,6 +25,7 @@ pub enum Outcome {
 
 impl Outcome {
     /// Whether both outcomes agree: same text and attributes, or both failed.
+    #[must_use]
     pub fn agrees_with(&self, other: &Outcome) -> bool {
         match (self, other) {
             (Outcome::Failed(_), Outcome::Failed(_)) => true,
@@ -34,6 +35,7 @@ impl Outcome {
 }
 
 /// Runs a line through `ramage-core`.
+#[must_use]
 pub fn ramage(line: &str) -> Outcome {
     match ramage_core::parse(line) {
         Ok(marked) => Outcome::Parsed {
@@ -52,6 +54,7 @@ pub fn ramage(line: &str) -> Outcome {
 ///
 /// The `character` attribute Yarn derives from a `Name:` prefix is dropped: ramage does not
 /// produce it (it is a dialogue concern).
+#[must_use]
 pub fn yarn(line: &str) -> Outcome {
     let source = format!("title: Case\n---\n{line}\n===\n");
     let compilation = match YarnCompiler::new()

@@ -32,21 +32,25 @@ pub struct Attribute {
 
 impl Attribute {
     /// The main value: `iron_price` for `[term=iron_price]`.
+    #[must_use]
     pub fn value(&self) -> Option<&Value> {
         self.properties.get(&self.name)
     }
 
     /// A property by name.
+    #[must_use]
     pub fn property(&self, name: &str) -> Option<&Value> {
         self.properties.get(name)
     }
 
     /// Grapheme position right after the attribute.
+    #[must_use]
     pub fn end(&self) -> usize {
         self.position + self.length
     }
 
     /// Whether the attribute marks a point (self-closing tag) rather than a range.
+    #[must_use]
     pub fn is_point(&self) -> bool {
         self.length == 0
     }
@@ -59,6 +63,7 @@ impl Attribute {
     /// `[icon/][term]wheat[/term]` are not. When the closing tag is unknown
     /// ([`close_source_position`](Self::close_source_position) is `None`), a point at the start
     /// of the range is inside and a point at its end is not.
+    #[must_use]
     pub fn encloses(&self, point: &Attribute) -> bool {
         if self.is_point() || !point.is_point() {
             return false;
@@ -115,41 +120,49 @@ impl MarkedText {
     }
 
     /// The plain text, tags removed.
+    #[must_use]
     pub fn text(&self) -> &str {
         &self.text
     }
 
     /// The attributes, sorted by position of their opening tag in the source.
+    #[must_use]
     pub fn attributes(&self) -> &[Attribute] {
         &self.attributes
     }
 
     /// Splits the marked text into its parts.
+    #[must_use]
     pub fn into_parts(self) -> (String, Vec<Attribute>) {
         (self.text, self.attributes)
     }
 
     /// Number of graphemes of the text.
+    #[must_use]
     pub fn grapheme_count(&self) -> usize {
         self.grapheme_offsets.len() - 1
     }
 
     /// Byte offset of a grapheme position (clamped to the end of the text).
+    #[must_use]
     pub fn byte_offset(&self, position: usize) -> usize {
         self.grapheme_offsets[position.min(self.grapheme_count())]
     }
 
     /// Byte range of the text covered by an attribute.
+    #[must_use]
     pub fn byte_range(&self, attribute: &Attribute) -> Range<usize> {
         self.byte_offset(attribute.position)..self.byte_offset(attribute.end())
     }
 
     /// The text covered by an attribute.
+    #[must_use]
     pub fn covered_text(&self, attribute: &Attribute) -> &str {
         &self.text[self.byte_range(attribute)]
     }
 
     /// Cuts the text at every attribute boundary. See [`Segment`].
+    #[must_use]
     pub fn segments(&self) -> Vec<Segment<'_>> {
         segments::segments(self)
     }

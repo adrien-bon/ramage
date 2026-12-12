@@ -108,11 +108,13 @@ pub struct Args(Vec<(String, ArgValue)>);
 
 impl Args {
     /// No argument.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds (or replaces) an argument.
+    #[must_use]
     pub fn with(mut self, name: impl Into<String>, value: impl Into<ArgValue>) -> Self {
         self.set(name, value);
         self
@@ -129,6 +131,7 @@ impl Args {
     }
 
     /// An argument by name.
+    #[must_use]
     pub fn get(&self, name: &str) -> Option<&ArgValue> {
         self.0.iter().find(|(n, _)| n == name).map(|(_, v)| v)
     }
@@ -139,12 +142,14 @@ impl Args {
     }
 
     /// Whether there is no argument.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// The same arguments with every string [`escape`]d, ready to be inserted into a message
     /// that will be parsed: a value cannot inject tags.
+    #[must_use]
     pub fn escaped(&self) -> Args {
         Args(
             self.0
