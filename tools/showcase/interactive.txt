@@ -1,0 +1,18 @@
+# Showcase: hovered terms with rich tooltips, clickable links, cursors and tag events.
+# example: interactive
+# gif: 20 900 80
+0.0 window 1140 360
+0.5 record
+0.6 caption Hover a term: rich tooltip
+0.8 move 0.7 span iron
+3.0 move 0.6 icon 1
+4.8 caption A long term wraps and keeps one tooltip
+4.9 move 0.8 span the roads leading north to the mountain mines
+7.4 caption Click a link: the game decides what it does
+7.5 move 0.7 span open the ledger
+8.6 click
+9.6 move 0.6 span look at the map
+10.6 click
+11.4 move 0.8 point 560 320
+11.6 caption
+13.0 end

@@ -17,6 +17,10 @@ follow, without recompiling.
 
 `just check-assets` validates the assets of every example with `ramage check`.
 
+Most examples add `showcase::ShowcasePlugin`: it records the animations of the main README
+when the `SHOWCASE` environment variable is set, and does nothing otherwise. Ignore it when
+copying an example (see [`tools/showcase`](../tools/showcase)).
+
 | Example | Text source | Shows |
 |---|---|---|
 | [`rich-text`](#rich-text) | Literal markup | Styles, sizes, icons, escaping, tag behaviors |

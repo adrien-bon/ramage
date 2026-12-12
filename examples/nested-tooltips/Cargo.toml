@@ -9,6 +9,7 @@ publish = false
 bevy = { workspace = true, features = ["ui", "file_watcher"] }
 bevy_nested_tooltips.workspace = true
 ramage-bevy = { path = "../../crates/ramage-bevy" }
+showcase = { path = "../../tools/showcase" }
 
 [lints]
 workspace = true

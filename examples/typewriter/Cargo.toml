@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 bevy = { workspace = true, features = ["ui", "file_watcher"] }
 ramage-bevy = { path = "../../crates/ramage-bevy" }
+showcase = { path = "../../tools/showcase" }
 
 [lints]
 workspace = true

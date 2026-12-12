@@ -35,6 +35,8 @@ fn main() {
                 .fonts("ui/fonts.jsonc")
                 .icons("ui/icons.jsonc"),
         ))
+        // Records the README's GIFs when SHOWCASE is set (see tools/showcase); does nothing otherwise.
+        .add_plugins(showcase::ShowcasePlugin)
         .add_systems(Startup, setup)
         .add_systems(Update, (controls, show_status))
         .add_observer(finished)

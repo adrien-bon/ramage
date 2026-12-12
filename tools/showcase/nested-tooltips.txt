@@ -1,0 +1,16 @@
+# Showcase: ramage spans driving bevy_nested_tooltips: nested, lockable tooltips and highlights.
+# example: nested-tooltips
+# gif: 20 900 80
+0.0 window 1024 460
+0.3 record
+0.4 caption Tooltips have terms of their own
+0.6 move 0.7 span iron
+2.4 move 0.8 span smiths
+4.2 move 0.8 span guild
+6.0 caption A gold word highlights a panel
+6.1 move 0.8 nth_span 1 purse
+8.2 caption Middle click: lock a tooltip
+8.3 middle_click
+9.3 move 1.0 point 520 430
+10.0 caption
+11.5 end

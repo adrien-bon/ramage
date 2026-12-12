@@ -53,6 +53,8 @@ fn main() {
                 .icons("ui/icons.jsonc"),
             NestedTooltipPlugin,
         ))
+        // Records the README's GIFs when SHOWCASE is set (see tools/showcase); does nothing otherwise.
+        .add_plugins(showcase::ShowcasePlugin)
         // `[tip=key]…[/tip]`: hovering the span opens the tooltip `key` of the `TooltipMap`.
         .register_tag_behavior("tip", |args| {
             let key = value_of(args);

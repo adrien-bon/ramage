@@ -1,0 +1,19 @@
+# Showcase: Fluent localization: arguments, plurals and localized tooltips.
+# example: fluent
+# gif: 20 844 80
+0.0 window 844 340
+0.3 record
+0.4 caption ↑ ↓: plural rules come from Fluent
+0.8 tap ArrowUp
+1.8 tap ArrowDown
+2.8 tap ArrowDown
+4.0 caption L: French, where 0 is singular
+4.2 tap KeyL
+5.6 tap ArrowUp
+6.6 tap ArrowUp
+7.6 caption Tooltips are localized rich text too
+7.7 move 0.8 span fer
+10.0 tap KeyL
+11.0 move 0.4 span iron
+13.0 caption
+13.5 end

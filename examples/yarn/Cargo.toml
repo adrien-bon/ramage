@@ -11,6 +11,7 @@ bevy_yarnspinner.workspace = true
 ramage-bevy = { path = "../../crates/ramage-bevy" }
 ramage-fluent = { path = "../../crates/ramage-fluent" }
 ramage-yarn = { path = "../../crates/ramage-yarn" }
+showcase = { path = "../../tools/showcase" }
 
 [lints]
 workspace = true

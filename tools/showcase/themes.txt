@@ -1,0 +1,16 @@
+# Showcase: editing the tag sheet while the game runs restyles every text (hot reload).
+# example: rich-text
+# gif: 20 868 80
+0.0 window 868 530
+0.0 caption_at bottom 6
+0.3 record
+0.4 caption Styles come from the tag sheet: edit it while the game runs
+1.0 move 0.8 span hover me
+2.5 copy tools/showcase/themes/ember.tags.jsonc examples/rich-text/assets/ui/tags.jsonc
+2.6 caption ui/tags.jsonc: ember theme
+5.5 copy tools/showcase/themes/frost.tags.jsonc examples/rich-text/assets/ui/tags.jsonc
+5.6 caption ui/tags.jsonc: frost theme
+8.5 copy tools/showcase/themes/ink.tags.jsonc examples/rich-text/assets/ui/tags.jsonc
+8.6 caption ui/tags.jsonc: ink theme
+11.5 caption
+12.0 end

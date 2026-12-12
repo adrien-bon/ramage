@@ -20,6 +20,46 @@ The [icon=iron/] [term=iron_price]iron[/term] price rises by [b][gold]+18%[/gold
 - **birdsong**: the warbling of birds among the branches;
 - **a decorative pattern** of branches, leaves and flowers, as on a fabric "à ramages".
 
+## Showcase
+
+Each animation is recorded from one of the [examples](examples), run with `cargo run -p <name>` (see [`tools/showcase`](tools/showcase) for how they are made).
+
+### Terms, tooltips and links (`interactive`)
+
+Hovered terms light up and show a tooltip, itself rich text; a term can hold an icon or wrap over two lines. Links change the cursor, and keep a visited color once clicked. Every tag event reaches the game.
+
+![Hovering terms and clicking links](media/interactive.gif)
+
+### Progressive reveal (`typewriter`)
+
+`Reveal` shows a text character by character: `[pause=…/]` waits, icons count as one character, underlines and highlights grow with the text.
+
+![A text revealed character by character](media/typewriter.gif)
+
+### Localization with Fluent (`fluent`)
+
+The markup lives in `.ftl` files: Fluent inserts the arguments and picks the plural form, tooltips are localized rich text too.
+
+![Plurals and a language switch](media/localization.gif)
+
+### Yarn Spinner dialogue (`yarn`)
+
+Dialogue lines use the same markup, tag sheet and tooltips as the interface, and follow the same language.
+
+![A dialogue with a merchant](media/dialogue.gif)
+
+### Themes, reloaded while the game runs (`rich-text`)
+
+Styles are data: editing the tag sheet restyles every text, without recompiling.
+
+![Three themes applied in turn](media/themes.gif)
+
+### Nested tooltips (`nested-tooltips`)
+
+Tag behaviors written in Rust drive [`bevy_nested_tooltips`](https://crates.io/crates/bevy_nested_tooltips): tooltips with terms of their own, locked with a middle click, and words that highlight a panel.
+
+![Nested tooltips and a highlighted panel](media/nested-tooltips.gif)
+
 ## Crates
 
 | Crate | Role | Bevy |

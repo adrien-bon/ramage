@@ -42,6 +42,8 @@ fn main() {
                 .fonts("ui/fonts.jsonc")
                 .icons("ui/icons.jsonc"),
         ))
+        // Records the README's GIFs when SHOWCASE is set (see tools/showcase); does nothing otherwise.
+        .add_plugins(showcase::ShowcasePlugin)
         // Tag behaviors: `"pulse": { "span": { "behavior": "pulse" } }` in the tag sheet, Rust
         // behavior here. The simplest form inserts a bundle on the spans of the tag...
         .register_tag_bundle("pulse", |args| Pulse {

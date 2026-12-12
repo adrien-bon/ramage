@@ -113,3 +113,8 @@ jobs:
             echo "== $dir"
             cargo run -q -p ramage-cli -- check "$dir" --source shared=examples/shared
           done
+          # The showcase themes replace the tag sheet of the rich-text example.
+          for theme in tools/showcase/themes/*.tags.jsonc; do
+            echo "== $theme"
+            cargo run -q -p ramage-cli -- check examples/rich-text/assets --tags "$theme" --source shared=examples/shared
+          done

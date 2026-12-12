@@ -1,0 +1,15 @@
+// Showcase theme, copied over examples/rich-text/assets/ui/tags.jsonc by themes.txt.
+{
+  "extends": "ui/tags_base.jsonc",
+  "tags": {
+    "gold":  { "style": { "color": "#ff8c42", "font": { "variant": "bold" } } },
+    "red":   { "style": { "color": "#ff3c38" } },
+    "green": { "style": { "color": "#c5d86d" } },
+    "mark":  { "style": { "background": "#8c2f3999" } },
+    "link":  { "span": {
+      "style": { "color": "#ffd166", "underline": true },
+      "hoverStyle": { "color": "#ffffff" },
+      "cursor": "pointer"
+    } }
+  }
+}

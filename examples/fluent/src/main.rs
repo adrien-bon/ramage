@@ -39,6 +39,8 @@ fn main() {
                 .icons("ui/icons.jsonc"),
             RamageFluentPlugin::new(["locales/{lang}/ui.ftl"]),
         ))
+        // Records the README's GIFs when SHOWCASE is set (see tools/showcase); does nothing otherwise.
+        .add_plugins(showcase::ShowcasePlugin)
         .insert_resource(Locale::new("en"))
         .add_systems(Startup, setup)
         .add_systems(Update, (switch_language, change_stock))

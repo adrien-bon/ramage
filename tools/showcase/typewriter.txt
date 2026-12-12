@@ -1,0 +1,15 @@
+# Showcase: progressive reveal with pauses, icons, growing decorations, and skip.
+# example: typewriter
+# gif: 20 760 80
+0.0 window 760 300
+0.3 record
+0.4 caption \[pause=…/] waits, an icon counts as one character
+7.2 caption Space: show everything at once
+7.4 tap Space
+9.0 caption Space again: start over, ↑: faster
+9.2 tap Space
+9.8 tap ArrowUp
+10.1 tap ArrowUp
+10.4 tap ArrowUp
+15.5 caption
+16.0 end

@@ -25,8 +25,18 @@ stable:
     cargo +stable check --workspace --all-features --all-targets
 
 # Checks the assets of every example; their fonts come from the `shared://` source.
+# The showcase themes are checked as the tag sheet of the `rich-text` example they replace.
 check-assets:
     for dir in examples/*/assets; do cargo run -q -p ramage-cli -- check "$dir" --source shared=examples/shared || exit 1; done
+    for theme in tools/showcase/themes/*.tags.jsonc; do cargo run -q -p ramage-cli -- check examples/rich-text/assets --tags "$theme" --source shared=examples/shared || exit 1; done
+
+# Records a showcase GIF into media/ from its timeline, tools/showcase/<scene>.txt.
+gif scene:
+    tools/showcase/record.sh {{scene}}
+
+# Records every showcase GIF.
+gifs:
+    for timeline in tools/showcase/*.txt; do tools/showcase/record.sh "$(basename "$timeline" .txt)" || exit 1; done
 
 # Rewrites the JSON Schemas of the asset formats, used by editors (see .vscode/settings.json).
 schemas:

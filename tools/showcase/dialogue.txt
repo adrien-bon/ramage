@@ -1,0 +1,20 @@
+# Showcase: a Yarn Spinner dialogue rendered with the same markup, tooltips and language.
+# example: yarn
+# gif: 20 808 80
+0.0 window 808 620
+0.3 record
+0.0 caption_at top 360
+3.2 caption Terms work in dialogue lines too
+3.3 move 0.8 nth_span 1 iron
+5.6 caption
+5.6 move 0.6 point 760 300
+6.2 tap Space
+7.0 caption Options are clickable rich texts
+7.2 move 0.7 span How much?
+8.2 click
+8.3 caption
+11.5 caption L: the interface and the dialogue switch language together
+11.6 tap KeyL
+12.4 tap KeyR
+16.0 caption
+16.5 end
