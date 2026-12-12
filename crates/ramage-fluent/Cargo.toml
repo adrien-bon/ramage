@@ -16,9 +16,6 @@ ramage-bevy.workspace = true
 thiserror.workspace = true
 unic-langid.workspace = true
 
-[dev-dependencies]
-bevy = { workspace = true, default-features = true }
-
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]

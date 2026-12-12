@@ -14,9 +14,6 @@ bevy = { workspace = true, features = ["bevy_log"] }
 bevy_yarnspinner.workspace = true
 ramage-bevy.workspace = true
 
-[dev-dependencies]
-bevy = { workspace = true, default-features = true }
-
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]

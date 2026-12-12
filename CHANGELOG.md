@@ -13,7 +13,9 @@ the workspace share the same version.
 - Cargo workspace with six crates: `ramage-core`, `ramage-bevy`, `ramage-fluent`,
   `ramage-yarn`, `ramage-cli` and `ramage-compat-tests`. The published crates declare
   `rust-version = "1.97"`, the minimum of Bevy 0.20; the repository builds with its pinned
-  nightly, and CI also checks the workspace on stable.
+  nightly, and CI also checks the workspace on stable. No crate, test or example enables
+  Bevy's default features: the libraries list the ones they need, and the examples use the
+  `ui` profile.
 - Functions and builder methods whose only effect is their result are `#[must_use]`
   (`RamagePlugin::tags`, `Args::with`, `Locale::with_fallback`, `TagSheet::with`, `parse`,
   `escape`...). Public enums and error types that will grow are `#[non_exhaustive]`.

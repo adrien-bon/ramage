@@ -31,7 +31,6 @@ thiserror.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
-bevy = { workspace = true, default-features = true }
 # For the Fluent example of the guide (README.md, compiled as the crate documentation).
 ramage-fluent = { path = "../ramage-fluent" }
 

@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-bevy = { workspace = true, default-features = true, features = ["file_watcher"] }
+bevy = { workspace = true, features = ["ui", "file_watcher"] }
 ramage-bevy = { path = "../../crates/ramage-bevy" }
 ramage-fluent = { path = "../../crates/ramage-fluent" }
 
