@@ -351,6 +351,145 @@ fn marked_text_from_parts_clamps_positions() {
     assert_eq!(marked.segments().len(), 2);
 }
 
+#[test]
+fn source_positions_point_at_the_brackets() {
+    let marked = ok("a [b]x[/b] [i/] [c]y[/]");
+    let positions: Vec<(usize, Option<usize>)> = marked
+        .attributes()
+        .iter()
+        .map(|a| (a.source_position, a.close_source_position))
+        .collect();
+    assert_eq!(positions, [(2, Some(6)), (11, None), (16, Some(20))]);
+    // Counted in characters of the NFC input: `e` + combining acute is one character.
+    let marked = ok("e\u{301}é[b]x[/b]");
+    assert_eq!(marked.attributes()[0].source_position, 2);
+    assert_eq!(marked.attributes()[0].close_source_position, Some(6));
+    assert_eq!(parse("ab [b").unwrap_err().source_position, 3);
+}
+
+#[test]
+fn whitespace_inside_numbers_and_repeated_properties() {
+    let value = |input: &str| ok(input).attributes()[0].value().cloned();
+    assert_eq!(value("[p = 1 . 5 /]"), Some(Value::Float(1.5)));
+    assert_eq!(value("[p=007/]"), Some(Value::Integer(7)));
+    assert_eq!(value("[p=false/]"), Some(Value::Bool(false)));
+    assert_eq!(value("[p=True/]"), Some(Value::String("True".into())));
+    assert_eq!(value(r#"[p="3"/]"#), Some(Value::String("3".into())));
+    // A later property of the same name wins.
+    assert_eq!(value("[p=1 p=2/]"), Some(Value::Integer(2)));
+    // Names may start with a digit.
+    assert_eq!(ok("[1]x[/1]").attributes()[0].name, "1");
+}
+
+#[test]
+fn more_errors() {
+    use ParseErrorKind::{NoIdentifier, UnexpectedCharacter, UnexpectedEnd};
+    assert_eq!(err("[b "), UnexpectedEnd);
+    assert_eq!(err("["), UnexpectedEnd);
+    assert_eq!(err("[p=12"), UnexpectedEnd);
+    assert_eq!(err("[p=1."), UnexpectedEnd);
+    assert_eq!(err(r#"[p="ab"#), UnexpectedEnd);
+    assert_eq!(err(r#"[p="a\"#), UnexpectedEnd);
+    assert_eq!(err("[/"), UnexpectedEnd);
+    assert_eq!(
+        err("[b x]"),
+        UnexpectedCharacter {
+            expected: '=',
+            found: ']'
+        }
+    );
+    assert_eq!(
+        err("[p=1abc/]"),
+        UnexpectedCharacter {
+            expected: '=',
+            found: '/'
+        }
+    );
+    assert_eq!(
+        err("[/b x]"),
+        UnexpectedCharacter {
+            expected: ']',
+            found: 'x'
+        }
+    );
+    assert_eq!(err("[b x=]"), NoIdentifier(']'));
+    assert_eq!(err("[b=\"x\" =1]"), NoIdentifier('='));
+    assert_eq!(err("[/ /]"), NoIdentifier('/'));
+    // Tags are paired once the whole input is read: a malformed tag wins over an earlier
+    // unmatched closing tag.
+    assert_eq!(parse("[/a] [b").unwrap_err().kind, UnexpectedEnd);
+    assert_eq!(
+        parse("[/a] [/c]").unwrap_err().kind,
+        ParseErrorKind::UnmatchedClose("a".into())
+    );
+    assert_eq!(parse("[b [/a]").unwrap_err().kind, NoIdentifier('['));
+}
+
+#[test]
+fn nomarkup_details() {
+    // The closing tag may contain whitespace, and other closing tags are raw text.
+    let marked = ok("[nomarkup]a[/b][ / nomarkup ]c");
+    assert_eq!(marked.text(), "a[/b]c");
+    assert_eq!(spans(&marked), [("nomarkup", 0, 5)]);
+    assert_eq!(marked.attributes()[0].close_source_position, Some(15));
+    // Escapes are raw text too.
+    assert_eq!(ok(r"[nomarkup]\[[/nomarkup]").text(), r"\[");
+    // A nested [nomarkup] is raw text; the first closing tag ends it.
+    let marked = ok("[nomarkup][nomarkup]x[/nomarkup]");
+    assert_eq!(marked.text(), "[nomarkup]x");
+    // Properties are kept, and `contents` is set.
+    let marked = ok("[nomarkup a=1]x[/]");
+    let attribute = &marked.attributes()[0];
+    assert_eq!(attribute.property("a"), Some(&Value::Integer(1)));
+    assert_eq!(
+        attribute.property("contents"),
+        Some(&Value::String("x".into()))
+    );
+    // A self-closing [nomarkup/] has no contents.
+    assert_eq!(
+        ok("[nomarkup/]x").attributes()[0].property("contents"),
+        None
+    );
+    // An empty [nomarkup].
+    let marked = ok("[nomarkup][/nomarkup]");
+    assert_eq!(
+        marked.attributes()[0].property("contents"),
+        Some(&Value::String(String::new()))
+    );
+    // An unterminated one is reported at its opening tag.
+    let error = parse("ab [nomarkup]x[/nomarkupx]").unwrap_err();
+    assert_eq!(error.source_position, 3);
+    assert_eq!(
+        error.kind,
+        ParseErrorKind::UnterminatedNoMarkup("nomarkup".into())
+    );
+}
+
+#[test]
+fn close_all_with_nothing_open_and_warnings_order() {
+    assert_eq!(ok("a[/]b").text(), "ab");
+    assert!(ok("a[/]b").attributes().is_empty());
+    let (_, warnings) = parse_with_warnings("[a][b]x[c]").unwrap();
+    let names: Vec<&str> = warnings
+        .iter()
+        .map(|w| match w {
+            Warning::UnclosedTag { name, .. } => name.as_str(),
+            _ => unreachable!(),
+        })
+        .collect();
+    assert_eq!(names, ["a", "b", "c"]);
+    assert_eq!(
+        warnings[2].to_string(),
+        "[c] is never closed (tag at character 7)"
+    );
+}
+
+#[test]
+fn lenient_parsing_normalizes_the_input() {
+    let broken = parse_lenient("e\u{301} [/b]");
+    assert_eq!(broken.text(), "é [/b]");
+}
+
 proptest! {
     /// Any escaped string is shown verbatim (after NFC normalization).
     #[test]

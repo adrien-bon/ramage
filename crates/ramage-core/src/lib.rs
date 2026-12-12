@@ -59,8 +59,9 @@
 //!   `[nomarkup]` is a [`ParseError`]. [`parse_lenient`] never fails: it shows the input as
 //!   plain text instead, so that a broken string stays readable in production.
 //!
-//! The parser is a port of Yarn Spinner's, and the `ramage-compat-tests` crate checks it
-//! against Yarn Spinner itself. It differs on purpose in a few points:
+//! The syntax and the output match Yarn Spinner's markup parser, and the
+//! `ramage-compat-tests` crate checks them against Yarn Spinner itself. They differ on purpose
+//! in a few points:
 //!
 //! - the text is kept as written: Yarn removes the whitespace after a self-closing tag that
 //!   follows whitespace (unless it has `trimwhitespace=false`);

@@ -1,16 +1,6 @@
-//! Markup parser, a port of Yarn Spinner's `LineParser` (`yarnspinner_runtime` 0.10).
-//!
-//! Same syntax, same output, except the deliberate differences below: the
-//! `ramage-compat-tests` crate checks it against Yarn Spinner itself.
-//! - text is kept as written: Yarn removes the whitespace after a self-closing tag that
-//!   follows whitespace (and honors a `trimwhitespace` property), ramage does not;
-//! - `\\` is an escape for `\` (Yarn's compiler handles it before the markup parser);
-//! - float fractions keep their leading zeros (`1.05` is not read as `1.5`);
-//! - an integer too large for `u32` is an error, not a panic;
-//! - `[nomarkup]` contents with non-ASCII characters are cut at the right place;
-//! - no implicit `character` attribute: that is a dialogue concern, handled by Yarn.
+//! Markup parser. The syntax is described in the [crate documentation](crate#markup).
 
-use std::{collections::VecDeque, fmt};
+use std::fmt;
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
@@ -130,7 +120,11 @@ pub fn parse(input: &str) -> Result<MarkedText, ParseError> {
 ///
 /// The same as [`parse`].
 pub fn parse_with_warnings(input: &str) -> Result<(MarkedText, Vec<Warning>), ParseError> {
-    Parser::new(input).run()
+    let source: String = input.nfc().collect();
+    let (text, tags) = read(&source)?;
+    let positions = grapheme_positions(&text, tags.iter().map(|tag| tag.offset));
+    let (attributes, warnings) = pair(tags, &positions)?;
+    Ok((MarkedText::new(text, attributes), warnings))
 }
 
 /// Like [`parse`], but never fails: on error, the whole input is returned as plain text, tags
@@ -140,363 +134,372 @@ pub fn parse_lenient(input: &str) -> MarkedText {
     parse(input).unwrap_or_else(|_| MarkedText::plain(input.nfc().collect::<String>()))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TagType {
-    Open,
-    Close,
-    SelfClosing,
-    CloseAll,
-}
-
-#[derive(Debug, Clone)]
-struct Marker {
-    tag_type: TagType,
-    name: Option<String>,
-    properties: Properties,
-    position: usize,
+/// A tag as read, before pairing.
+#[derive(Debug)]
+struct Tag {
+    kind: TagKind,
+    /// Byte offset in the plain text where the tag sits.
+    offset: usize,
+    /// Character index of its `[` in the NFC input.
     source_position: usize,
 }
 
-impl Marker {
-    /// The attribute of an opening (or self-closing) marker; `close` is the source position of
-    /// the closing tag, if any.
-    fn into_attribute(self, length: usize, close: Option<usize>) -> Attribute {
-        Attribute {
-            name: self.name.unwrap_or_default(),
-            position: self.position,
-            length,
-            properties: self.properties,
-            source_position: self.source_position,
-            close_source_position: close,
-        }
-    }
+/// The four forms of a tag.
+#[derive(Debug)]
+enum TagKind {
+    /// `[name ...]`.
+    Open {
+        name: String,
+        properties: Properties,
+    },
+    /// `[name .../]`.
+    SelfClosing {
+        name: String,
+        properties: Properties,
+    },
+    /// `[/name]`.
+    Close(String),
+    /// `[/]`.
+    CloseAll,
 }
 
-type KindResult<T> = Result<T, ParseErrorKind>;
-
-struct Parser {
-    input: Vec<char>,
-    cursor: usize,
+/// A cursor over a string, keeping both the byte offset and the character index.
+#[derive(Debug, Clone)]
+struct Cursor<'a> {
+    source: &'a str,
+    /// Byte offset of the next character.
+    byte: usize,
+    /// Character index of the next character.
+    char: usize,
 }
 
-impl Parser {
-    fn new(input: &str) -> Self {
+impl<'a> Cursor<'a> {
+    fn new(source: &'a str) -> Self {
         Self {
-            input: input.nfc().collect(),
-            cursor: 0,
+            source,
+            byte: 0,
+            char: 0,
         }
     }
 
-    fn run(mut self) -> Result<(MarkedText, Vec<Warning>), ParseError> {
-        let mut text = String::new();
-        let mut markers = Vec::new();
-
-        while let Some(character) = self.next() {
-            match character {
-                '\\' => {
-                    if let Some(next @ ('[' | ']' | '\\')) = self.peek() {
-                        self.cursor += 1;
-                        text.push(next);
-                        continue;
-                    }
-                    text.push(character);
-                }
-                '[' => {
-                    let source_position = self.cursor - 1;
-                    // A byte offset for now: turned into a grapheme position once the whole
-                    // text is known (see `grapheme_positions`).
-                    let position = text.len();
-                    let error = |kind| ParseError {
-                        kind,
-                        source_position,
-                    };
-                    let mut marker = self
-                        .parse_marker(position, source_position)
-                        .map_err(error)?;
-
-                    let is_nomarkup = marker.name.as_deref() == Some(NOMARKUP_TAG);
-                    if is_nomarkup && marker.tag_type == TagType::Open {
-                        let contents = self.raw_text_up_to_close().map_err(error)?;
-                        text.push_str(&contents);
-                        marker
-                            .properties
-                            .insert(CONTENTS_PROPERTY.to_owned(), Value::String(contents));
-                    }
-
-                    markers.push(marker);
-                }
-                _ => text.push(character),
-            }
-        }
-
-        grapheme_positions(&text, &mut markers);
-        let (attributes, warnings) = build_attributes(markers)?;
-        Ok((MarkedText::new(text, attributes), warnings))
+    /// The rest of the input.
+    fn rest(&self) -> &'a str {
+        &self.source[self.byte..]
     }
 
     fn peek(&self) -> Option<char> {
-        self.input.get(self.cursor).copied()
+        self.rest().chars().next()
     }
 
-    fn next(&mut self) -> Option<char> {
-        let character = self.peek();
-        if character.is_some() {
-            self.cursor += 1;
-        }
-        character
+    /// Consumes and returns the next character.
+    fn bump(&mut self) -> Option<char> {
+        let c = self.peek()?;
+        self.byte += c.len_utf8();
+        self.char += 1;
+        Some(c)
     }
 
-    /// Skips whitespace. Like Yarn, reaching the end of the text here is an error: this is
-    /// only called inside a tag.
-    fn skip_whitespace(&mut self) -> KindResult<()> {
-        loop {
-            match self.peek() {
-                None => return Err(ParseErrorKind::UnexpectedEnd),
-                Some(c) if c.is_whitespace() => self.cursor += 1,
-                Some(_) => return Ok(()),
+    /// Consumes the next character if it satisfies `accept`.
+    fn bump_if(&mut self, accept: impl FnOnce(char) -> bool) -> Option<char> {
+        self.peek().filter(|&c| accept(c))?;
+        self.bump()
+    }
+
+    /// Consumes the next `bytes` bytes (a whole number of characters), returning them.
+    fn take(&mut self, bytes: usize) -> &'a str {
+        let taken = &self.rest()[..bytes];
+        self.byte += bytes;
+        self.char += taken.chars().count();
+        taken
+    }
+
+    fn skip_whitespace(&mut self) {
+        while self.bump_if(char::is_whitespace).is_some() {}
+    }
+
+    /// Skips whitespace, then returns the next character without consuming it.
+    fn peek_token(&mut self) -> Result<char, ParseErrorKind> {
+        self.skip_whitespace();
+        self.peek().ok_or(ParseErrorKind::UnexpectedEnd)
+    }
+
+    /// Skips whitespace, then consumes `expected`.
+    fn expect(&mut self, expected: char) -> Result<(), ParseErrorKind> {
+        match self.peek_token()? {
+            found if found == expected => {
+                self.bump();
+                Ok(())
             }
+            found => Err(ParseErrorKind::UnexpectedCharacter { expected, found }),
         }
     }
 
-    fn peek_is(&mut self, expected: char) -> KindResult<bool> {
-        self.skip_whitespace()?;
-        Ok(self.peek() == Some(expected))
+    /// Reads a name (letters, digits, `_`), after skipping whitespace.
+    fn name(&mut self) -> Result<&'a str, ParseErrorKind> {
+        let first = self.peek_token()?;
+        if !is_name_char(first) {
+            return Err(ParseErrorKind::NoIdentifier(first));
+        }
+        let len = self
+            .rest()
+            .find(|c| !is_name_char(c))
+            .unwrap_or(self.rest().len());
+        Ok(self.take(len))
     }
 
-    fn expect(&mut self, expected: char) -> KindResult<()> {
-        self.skip_whitespace()?;
-        match self.next() {
-            None => Err(ParseErrorKind::UnexpectedEnd),
-            Some(found) if found != expected => {
-                Err(ParseErrorKind::UnexpectedCharacter { expected, found })
-            }
-            Some(_) => Ok(()),
-        }
+    /// Reads ASCII digits, possibly none.
+    fn digits(&mut self) -> &'a str {
+        let len = self
+            .rest()
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(self.rest().len());
+        self.take(len)
     }
+}
 
-    /// Parses the inside of a tag, after its `[`.
-    fn parse_marker(&mut self, position: usize, source_position: usize) -> KindResult<Marker> {
-        let marker = |tag_type, name, properties| Marker {
-            tag_type,
-            name,
-            properties,
-            position,
-            source_position,
-        };
+/// Whether `c` may appear in a tag or property name.
+fn is_name_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
 
-        if self.peek_is('/')? {
-            self.expect('/')?;
-            if self.peek_is(']')? {
-                self.expect(']')?;
-                return Ok(marker(TagType::CloseAll, None, Properties::new()));
-            }
-            let name = self.parse_identifier()?;
-            self.expect(']')?;
-            return Ok(marker(TagType::Close, Some(name), Properties::new()));
-        }
-
-        let name = self.parse_identifier()?;
-        let mut properties = Properties::new();
-        if self.peek_is('=')? {
-            self.expect('=')?;
-            let value = self.parse_value()?;
-            properties.insert(name.clone(), value);
-        }
-        loop {
-            self.skip_whitespace()?;
-            match self.peek() {
-                Some(']') => {
-                    self.cursor += 1;
-                    return Ok(marker(TagType::Open, Some(name), properties));
+/// Reads the NFC input: the plain text, and the tags in input order.
+fn read(source: &str) -> Result<(String, Vec<Tag>), ParseError> {
+    let mut cursor = Cursor::new(source);
+    let mut text = String::with_capacity(source.len());
+    let mut tags = Vec::new();
+    loop {
+        // Plain text up to the next tag or escape, copied in one go.
+        let run = cursor
+            .rest()
+            .find(['[', '\\'])
+            .unwrap_or(cursor.rest().len());
+        text.push_str(cursor.take(run));
+        let Some(c) = cursor.bump() else { break };
+        match c {
+            '\\' => match cursor.bump_if(|next| matches!(next, '[' | ']' | '\\')) {
+                Some(escaped) => text.push(escaped),
+                None => text.push('\\'),
+            },
+            '[' => {
+                let source_position = cursor.char - 1;
+                let error = |kind| ParseError {
+                    kind,
+                    source_position,
+                };
+                let mut kind = read_tag(&mut cursor).map_err(error)?;
+                let offset = text.len();
+                if let TagKind::Open { name, properties } = &mut kind
+                    && name == NOMARKUP_TAG
+                {
+                    let len = find_nomarkup_end(cursor.rest())
+                        .ok_or_else(|| error(ParseErrorKind::UnterminatedNoMarkup(name.clone())))?;
+                    let raw = cursor.take(len);
+                    text.push_str(raw);
+                    properties.insert(CONTENTS_PROPERTY.to_owned(), Value::String(raw.to_owned()));
                 }
-                Some('/') => {
-                    self.cursor += 1;
-                    self.expect(']')?;
-                    return Ok(marker(TagType::SelfClosing, Some(name), properties));
-                }
-                _ => {
-                    let property = self.parse_identifier()?;
-                    self.expect('=')?;
-                    let value = self.parse_value()?;
-                    properties.insert(property, value);
-                }
+                tags.push(Tag {
+                    kind,
+                    offset,
+                    source_position,
+                });
+            }
+            c => text.push(c),
+        }
+    }
+    Ok((text, tags))
+}
+
+/// Reads a tag, the cursor being right after its `[`.
+fn read_tag(cursor: &mut Cursor<'_>) -> Result<TagKind, ParseErrorKind> {
+    if cursor.peek_token()? == '/' {
+        cursor.bump();
+        if cursor.peek_token()? == ']' {
+            cursor.bump();
+            return Ok(TagKind::CloseAll);
+        }
+        let name = cursor.name()?.to_owned();
+        cursor.expect(']')?;
+        return Ok(TagKind::Close(name));
+    }
+    let name = cursor.name()?.to_owned();
+    let mut properties = Properties::new();
+    if cursor.peek_token()? == '=' {
+        cursor.bump();
+        properties.insert(name.clone(), read_value(cursor)?);
+    }
+    loop {
+        match cursor.peek_token()? {
+            ']' => {
+                cursor.bump();
+                return Ok(TagKind::Open { name, properties });
+            }
+            '/' => {
+                cursor.bump();
+                cursor.expect(']')?;
+                return Ok(TagKind::SelfClosing { name, properties });
+            }
+            _ => {
+                let key = cursor.name()?.to_owned();
+                cursor.expect('=')?;
+                properties.insert(key, read_value(cursor)?);
             }
         }
     }
+}
 
-    /// Letters, digits and `_` (Unicode alphanumerics included).
-    fn parse_identifier(&mut self) -> KindResult<String> {
-        self.skip_whitespace()?;
-        let mut identifier = String::new();
-        match self.next() {
-            None => return Err(ParseErrorKind::UnexpectedEnd),
-            Some(c) if c.is_alphanumeric() || c == '_' => identifier.push(c),
-            Some(c) => return Err(ParseErrorKind::NoIdentifier(c)),
+/// Reads a property value: a number, a quoted string or a bare word.
+fn read_value(cursor: &mut Cursor<'_>) -> Result<Value, ParseErrorKind> {
+    match cursor.peek_token()? {
+        c if c.is_ascii_digit() => read_number(cursor),
+        '"' => {
+            cursor.bump();
+            read_quoted(cursor).map(Value::String)
         }
-        while let Some(c) = self.peek().filter(|c| c.is_alphanumeric() || *c == '_') {
-            identifier.push(c);
-            self.cursor += 1;
-        }
-        Ok(identifier)
-    }
-
-    fn parse_value(&mut self) -> KindResult<Value> {
-        self.skip_whitespace()?;
-        if self.peek().is_some_and(|c| c.is_ascii_digit()) {
-            let integer = self.parse_digits()?;
-            if !self.peek_is('.')? {
-                return integer
-                    .parse()
-                    .map(Value::Integer)
-                    .map_err(|_| ParseErrorKind::NumberTooLarge(integer));
-            }
-            self.expect('.')?;
-            let fraction = self.parse_digits()?;
-            if fraction.is_empty() {
-                return Err(ParseErrorKind::MissingFraction);
-            }
-            let float = format!("{integer}.{fraction}");
-            return float
-                .parse()
-                .map(Value::Float)
-                .map_err(|_| ParseErrorKind::NumberTooLarge(float));
-        }
-        if self.peek_is('"')? {
-            return self.parse_string().map(Value::String);
-        }
-        let word = self.parse_identifier()?;
-        Ok(match word.as_str() {
+        _ => Ok(match cursor.name()? {
             "true" => Value::Bool(true),
             "false" => Value::Bool(false),
-            _ => Value::String(word),
-        })
-    }
-
-    fn parse_digits(&mut self) -> KindResult<String> {
-        self.skip_whitespace()?;
-        let mut digits = String::new();
-        loop {
-            match self.peek() {
-                None => return Err(ParseErrorKind::UnexpectedEnd),
-                Some(c) if c.is_ascii_digit() => {
-                    digits.push(c);
-                    self.cursor += 1;
-                }
-                Some(_) => return Ok(digits),
-            }
-        }
-    }
-
-    /// A double-quoted string, where `\"` and `\\` are the only escapes.
-    fn parse_string(&mut self) -> KindResult<String> {
-        self.expect('"')?;
-        let mut string = String::new();
-        loop {
-            match self.next() {
-                None => return Err(ParseErrorKind::UnexpectedEnd),
-                Some('"') => return Ok(string),
-                Some('\\') => match self.next() {
-                    None => return Err(ParseErrorKind::UnexpectedEnd),
-                    Some(c @ ('"' | '\\')) => string.push(c),
-                    Some(c) => return Err(ParseErrorKind::InvalidEscape(c)),
-                },
-                Some(c) => string.push(c),
-            }
-        }
-    }
-
-    /// For `[nomarkup]`: the raw text up to `[/nomarkup]` or `[/]` (whitespace allowed inside
-    /// the closing tag), which is left unread so that it is parsed as a normal closing tag.
-    fn raw_text_up_to_close(&mut self) -> KindResult<String> {
-        let start = self.cursor;
-        let end = (start..self.input.len())
-            .find(|&i| self.closes_nomarkup_at(i))
-            .ok_or_else(|| ParseErrorKind::UnterminatedNoMarkup(NOMARKUP_TAG.to_owned()))?;
-        self.cursor = end;
-        Ok(self.input[start..end].iter().collect())
-    }
-
-    /// Whether `[ / nomarkup ]` or `[ / ]` starts at `index`.
-    fn closes_nomarkup_at(&self, index: usize) -> bool {
-        let input = &self.input;
-        let skip_ws = |mut i: usize| {
-            while input.get(i).is_some_and(|c| c.is_whitespace()) {
-                i += 1;
-            }
-            i
-        };
-        if input.get(index) != Some(&'[') {
-            return false;
-        }
-        let mut i = skip_ws(index + 1);
-        if input.get(i) != Some(&'/') {
-            return false;
-        }
-        i = skip_ws(i + 1);
-        let name: Vec<char> = NOMARKUP_TAG.chars().collect();
-        if input.get(i..i + name.len()) == Some(&name[..]) {
-            i = skip_ws(i + name.len());
-        }
-        input.get(i) == Some(&']')
+            word => Value::String(word.to_owned()),
+        }),
     }
 }
 
-/// Turns the byte offsets of the markers into grapheme positions, in one pass over the text.
+/// Reads an integer or a float, the cursor being on its first digit.
+fn read_number(cursor: &mut Cursor<'_>) -> Result<Value, ParseErrorKind> {
+    let integer = cursor.digits();
+    if cursor.peek_token()? != '.' {
+        return integer
+            .parse()
+            .map(Value::Integer)
+            .map_err(|_| ParseErrorKind::NumberTooLarge(integer.to_owned()));
+    }
+    cursor.bump();
+    cursor.skip_whitespace();
+    let fraction = cursor.digits();
+    if fraction.is_empty() {
+        // Reaching the end here is still an end inside the tag.
+        cursor.peek().ok_or(ParseErrorKind::UnexpectedEnd)?;
+        return Err(ParseErrorKind::MissingFraction);
+    }
+    let float = format!("{integer}.{fraction}");
+    float
+        .parse()
+        .map(Value::Float)
+        .map_err(|_| ParseErrorKind::NumberTooLarge(float))
+}
+
+/// Reads a quoted string, the cursor being right after its opening `"`.
+fn read_quoted(cursor: &mut Cursor<'_>) -> Result<String, ParseErrorKind> {
+    let mut value = String::new();
+    loop {
+        match cursor.bump().ok_or(ParseErrorKind::UnexpectedEnd)? {
+            '"' => return Ok(value),
+            '\\' => match cursor.bump().ok_or(ParseErrorKind::UnexpectedEnd)? {
+                c @ ('"' | '\\') => value.push(c),
+                c => return Err(ParseErrorKind::InvalidEscape(c)),
+            },
+            c => value.push(c),
+        }
+    }
+}
+
+/// Byte length of the raw contents of a `[nomarkup]`: up to the first `[/nomarkup]` or `[/]`,
+/// whitespace allowed inside. `None` if there is none.
 ///
-/// The position of a tag is the number of graphemes of the text before it, the last one
-/// counted even if a character after the tag extends it (`e[b]\u{301}`): that is the number of
-/// graphemes of the whole text that start before the tag, since a grapheme boundary depends on
-/// the characters before it and the next one only.
-fn grapheme_positions(text: &str, markers: &mut [Marker]) {
-    let starts: Vec<usize> = text.grapheme_indices(true).map(|(i, _)| i).collect();
-    for marker in markers {
-        marker.position = starts.partition_point(|&start| start < marker.position);
-    }
+/// Linear: a candidate is only rejected after reading whitespace, `/` and a name, none of
+/// which contains the next candidate `[`.
+fn find_nomarkup_end(raw: &str) -> Option<usize> {
+    raw.match_indices('[')
+        .map(|(start, _)| start)
+        .find(|&start| closes_nomarkup(&raw[start + 1..]))
 }
 
-/// Pairs opening and closing tags, like Yarn: a closing tag closes the most recent open tag
-/// of the same name, `[/]` closes all open tags, and tags left open produce no attribute.
-fn build_attributes(markers: Vec<Marker>) -> Result<(Vec<Attribute>, Vec<Warning>), ParseError> {
-    let mut open: VecDeque<Marker> = VecDeque::new();
-    let mut attributes = Vec::with_capacity(markers.len());
-    for marker in markers {
-        match marker.tag_type {
-            TagType::Open => open.push_front(marker),
-            TagType::Close => {
-                let index = open
-                    .iter()
-                    .position(|o| o.name == marker.name)
-                    .ok_or_else(|| ParseError {
-                        kind: ParseErrorKind::UnmatchedClose(
-                            marker.name.clone().unwrap_or_default(),
-                        ),
-                        source_position: marker.source_position,
-                    })?;
-                let opening = open.remove(index).expect("index found above");
-                let length = marker.position - opening.position;
-                attributes.push(opening.into_attribute(length, Some(marker.source_position)));
+/// Whether `after` (the text after a `[`) starts with the rest of a `[/nomarkup]` or `[/]`.
+fn closes_nomarkup(after: &str) -> bool {
+    let mut cursor = Cursor::new(after);
+    if cursor.expect('/').is_err() {
+        return false;
+    }
+    if cursor.peek_token() == Ok(']') {
+        return true;
+    }
+    cursor.name() == Ok(NOMARKUP_TAG) && cursor.expect(']').is_ok()
+}
+
+/// Grapheme position of each byte offset (nondecreasing) of `text`: the number of graphemes
+/// that start before it.
+fn grapheme_positions(text: &str, offsets: impl Iterator<Item = usize>) -> Vec<usize> {
+    let mut starts = text
+        .grapheme_indices(true)
+        .map(|(start, _)| start)
+        .peekable();
+    let mut count = 0;
+    offsets
+        .map(|offset| {
+            while starts.next_if(|&start| start < offset).is_some() {
+                count += 1;
             }
-            TagType::SelfClosing => attributes.push(marker.into_attribute(0, None)),
-            TagType::CloseAll => {
-                for opening in open.drain(..) {
-                    let length = marker.position - opening.position;
-                    attributes.push(opening.into_attribute(length, Some(marker.source_position)));
+            count
+        })
+        .collect()
+}
+
+/// Pairs opening and closing tags into attributes, sorted by opening tag, and warns about the
+/// tags left open.
+fn pair(tags: Vec<Tag>, positions: &[usize]) -> Result<(Vec<Attribute>, Vec<Warning>), ParseError> {
+    // One slot per opening or self-closing tag, in input order; `true` while still open.
+    let mut slots: Vec<(Attribute, bool)> = Vec::new();
+    // Slots of the tags still open, oldest first.
+    let mut open: Vec<usize> = Vec::new();
+    let close = |slot: &mut (Attribute, bool), position: usize, source_position: usize| {
+        slot.0.length = position - slot.0.position;
+        slot.0.close_source_position = Some(source_position);
+        slot.1 = false;
+    };
+    for (tag, &position) in tags.into_iter().zip(positions) {
+        let attribute = |name: String, properties| Attribute {
+            name,
+            position,
+            length: 0,
+            properties,
+            source_position: tag.source_position,
+            close_source_position: None,
+        };
+        match tag.kind {
+            TagKind::Open { name, properties } => {
+                open.push(slots.len());
+                slots.push((attribute(name, properties), true));
+            }
+            TagKind::SelfClosing { name, properties } => {
+                slots.push((attribute(name, properties), false));
+            }
+            TagKind::Close(name) => {
+                let Some(at) = open.iter().rposition(|&i| slots[i].0.name == name) else {
+                    return Err(ParseError {
+                        kind: ParseErrorKind::UnmatchedClose(name),
+                        source_position: tag.source_position,
+                    });
+                };
+                let index = open.remove(at);
+                close(&mut slots[index], position, tag.source_position);
+            }
+            TagKind::CloseAll => {
+                for index in open.drain(..) {
+                    close(&mut slots[index], position, tag.source_position);
                 }
             }
         }
     }
-    attributes.sort_by_key(|a| a.source_position);
-    let mut warnings: Vec<Warning> = open
-        .into_iter()
-        .map(|m| Warning::UnclosedTag {
-            name: m.name.unwrap_or_default(),
-            source_position: m.source_position,
-        })
-        .collect();
-    warnings.sort_by_key(
-        |Warning::UnclosedTag {
-             source_position, ..
-         }| *source_position,
-    );
+    let mut attributes = Vec::with_capacity(slots.len());
+    let mut warnings = Vec::new();
+    for (attribute, still_open) in slots {
+        if still_open {
+            warnings.push(Warning::UnclosedTag {
+                name: attribute.name,
+                source_position: attribute.source_position,
+            });
+        } else {
+            attributes.push(attribute);
+        }
+    }
     Ok((attributes, warnings))
 }

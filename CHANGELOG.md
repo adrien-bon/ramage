@@ -127,11 +127,11 @@ the workspace share the same version.
 - Cargo workspace with six crates: `ramage-core`, `ramage-bevy`, `ramage-fluent`,
   `ramage-yarn`, `ramage-cli` and `ramage-compat-tests`.
 - `ramage-core`, with no Bevy dependency:
-  - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) ported from Yarn Spinner's
-    markup parser: opening, closing and self-closing tags, main values (`[term=iron_price]`),
-    typed properties (integer, float, bool, string), close-all tag `[/]`, `[nomarkup]`,
-    and `\[`, `\]` and `\\` escapes. Input is NFC-normalized and positions count grapheme
-    clusters.
+  - Markup parser (`parse`, `parse_with_warnings`, `parse_lenient`) compatible with Yarn
+    Spinner's markup syntax: opening, closing and self-closing tags, main values
+    (`[term=iron_price]`), typed properties (integer, float, bool, string), close-all tag
+    `[/]`, `[nomarkup]`, and `\[`, `\]` and `\\` escapes. Input is
+    NFC-normalized and positions count grapheme clusters.
   - `MarkedText`: plain text plus possibly overlapping attribute ranges, and
     `MarkedText::segments` to cut it at every attribute boundary. A self-closing tag lists the
     ranges around it by where its tags are written (`Attribute::encloses`, using
