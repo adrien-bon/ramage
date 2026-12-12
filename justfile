@@ -32,6 +32,10 @@ check-assets:
 schemas:
     cargo run -q -p ramage-cli -- schema schemas
 
+# Measures parsing and segmenting a long text.
+bench:
+    cargo bench -p ramage-core
+
 # Compares how ramage and Yarn Spinner parse the given lines.
 compare *lines:
     cargo run -q -p ramage-compat-tests --bin compare -- {{lines}}

@@ -168,6 +168,22 @@ impl MarkedText {
     }
 }
 
+impl std::str::FromStr for MarkedText {
+    type Err = crate::ParseError;
+
+    /// Parses markup, like [`parse`](crate::parse).
+    ///
+    /// ```
+    /// use ramage_core::MarkedText;
+    ///
+    /// let marked: MarkedText = "The [b]iron[/b] price".parse().unwrap();
+    /// assert_eq!(marked.text(), "The iron price");
+    /// ```
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        crate::parse(input)
+    }
+}
+
 /// Serialized form of [`MarkedText`]: the grapheme index is rebuilt on load.
 #[cfg(feature = "serde")]
 #[derive(serde::Serialize, serde::Deserialize)]

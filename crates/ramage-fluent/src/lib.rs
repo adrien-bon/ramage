@@ -167,7 +167,7 @@ impl FluentResolver {
 }
 
 fn fluent_args(args: &Args) -> FluentArgs<'_> {
-    let mut fluent = FluentArgs::with_capacity(args.iter().count());
+    let mut fluent = FluentArgs::with_capacity(args.len());
     for (name, value) in args.iter() {
         let value = match value {
             ArgValue::String(s) => FluentValue::from(s.as_str()),

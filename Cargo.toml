@@ -21,6 +21,7 @@ ramage-bevy = { path = "crates/ramage-bevy", version = "0.1.0" }
 ramage-core = { path = "crates/ramage-core", version = "0.1.0" }
 
 clap = { version = "4.6", features = ["derive"] }
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 csv = "1.4"
 fluent-bundle = "0.16"
 fluent-langneg = "0.13"

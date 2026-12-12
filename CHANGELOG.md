@@ -22,6 +22,10 @@ the workspace share the same version.
 - Composition no longer negotiates the font set's `overrides` language every frame, only when
   the language or the font set changes. A running reveal no longer rebuilds hash maps every
   frame: what it needs is computed once per layout.
+- The parser computes the grapheme positions of the tags in one pass, instead of counting the
+  text again at every tag: 80 times faster on 10 KB with 500 tags. `MarkedText::segments`
+  sweeps the boundaries once (4 times faster). `cargo bench -p ramage-core` measures both.
+- `IconAtlas::tiles` returns a `Cow<[u32]>`, borrowing the frames of an animation.
 - The published crates declare `rust-version = "1.97"`, the minimum of Bevy 0.20. The
   repository still builds with its pinned nightly; CI also checks the workspace on stable.
 
@@ -70,6 +74,10 @@ the workspace share the same version.
 - docs.rs builds every crate with all its features, and marks the items that need one
   (`assets`, `schema`, `strings-jsonc`...).
 - `TagBehaviors` implements `Debug` (the names of the registered behaviors).
+- `Args::len` and `Args::remove`; `Args` implements `FromIterator` and `Extend` of
+  `(name, value)` pairs, and `IntoIterator` by reference.
+- `MarkedText` implements `FromStr`: `"[b]iron[/b]".parse::<MarkedText>()`.
+- `Value::as_u32` and `TagArgs::int`, for integer properties.
 - `Reveal::restart`: reveals the same text again from the start, its pauses and self-closing
   tags included. Marking the `RichText` changed does not restart a reveal, since its content is
   the same.

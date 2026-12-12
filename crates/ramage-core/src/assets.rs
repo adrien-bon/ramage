@@ -686,10 +686,10 @@ impl IconAtlas {
     /// The tiles shown: the frames of an animation, else the single tile (`index`, 0 when
     /// unset).
     #[must_use]
-    pub fn tiles(&self) -> Vec<u32> {
+    pub fn tiles(&self) -> std::borrow::Cow<'_, [u32]> {
         match &self.frames {
-            Some(frames) if !frames.is_empty() => frames.clone(),
-            _ => vec![self.index.unwrap_or(0)],
+            Some(frames) if !frames.is_empty() => frames.into(),
+            _ => vec![self.index.unwrap_or(0)].into(),
         }
     }
 }
@@ -801,7 +801,7 @@ mod tests {
         .unwrap();
         assert_eq!(icons.icons["gold"], Icon::from_image("icons/gold.png"));
         let coin = icons.icons["coin"].atlas.as_ref().unwrap();
-        assert_eq!(coin.tiles(), [0, 1, 2, 3]);
+        assert_eq!(*coin.tiles(), [0, 1, 2, 3]);
         assert_eq!((coin.padding, coin.offset), (Some((1, 2)), Some((3, 4))));
         assert_eq!(coin.fps, Some(8.0));
         assert_eq!(icons.icons["coin"].image(), "icons/coin.png");

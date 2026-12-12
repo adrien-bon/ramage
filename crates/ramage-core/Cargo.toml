@@ -27,8 +27,13 @@ unicode-normalization.workspace = true
 unicode-segmentation.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
 unicode-normalization.workspace = true
 proptest.workspace = true
+
+[[bench]]
+name = "parse"
+harness = false
 
 [package.metadata.docs.rs]
 all-features = true

@@ -42,40 +42,58 @@ pub(crate) fn segments(marked: &MarkedText) -> Vec<Segment<'_>> {
     }
     boundaries.sort_unstable();
     boundaries.dedup();
+    let index_of = |position: usize| {
+        boundaries
+            .binary_search(&position.min(len))
+            .expect("every attribute bound is a boundary")
+    };
+
+    // A range covers the runs between the boundary of its start and the boundary of its end:
+    // it enters the active set at the first, leaves it at the second. Points are grouped by
+    // boundary.
+    let mut enter: Vec<Vec<usize>> = vec![Vec::new(); boundaries.len()];
+    let mut leave: Vec<Vec<usize>> = vec![Vec::new(); boundaries.len()];
+    let mut points: Vec<Vec<usize>> = vec![Vec::new(); boundaries.len()];
+    for (index, attribute) in attributes.iter().enumerate() {
+        if attribute.is_point() {
+            points[index_of(attribute.position)].push(index);
+        } else {
+            enter[index_of(attribute.position)].push(index);
+            leave[index_of(attribute.end())].push(index);
+        }
+    }
 
     let mut out = Vec::new();
+    // Indices of the ranges covering the current run, in attribute order.
+    let mut active: Vec<usize> = Vec::new();
     for (i, &start) in boundaries.iter().enumerate() {
-        out.extend(
-            attributes
-                .iter()
-                .enumerate()
-                .filter(|(_, a)| a.is_point() && a.position.min(len) == start)
-                .map(|(attribute, point)| Segment::Point {
-                    position: start,
-                    attribute,
-                    active: attributes
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, a)| a.encloses(point))
-                        .map(|(index, _)| index)
-                        .collect(),
-                }),
-        );
+        out.extend(points[i].iter().map(|&attribute| {
+            let point = &attributes[attribute];
+            Segment::Point {
+                position: start,
+                attribute,
+                active: attributes
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, a)| a.encloses(point))
+                    .map(|(index, _)| index)
+                    .collect(),
+            }
+        }));
+        active.retain(|index| !leave[i].contains(index));
+        for &index in &enter[i] {
+            let at = active.partition_point(|&a| a < index);
+            active.insert(at, index);
+        }
         let Some(&end) = boundaries.get(i + 1) else {
             break;
         };
-        let active = attributes
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| !a.is_point() && a.position <= start && a.end() >= end)
-            .map(|(index, _)| index)
-            .collect();
         let bytes = marked.byte_offset(start)..marked.byte_offset(end);
         out.push(Segment::Text {
             text: &marked.text()[bytes.clone()],
             bytes,
             graphemes: start..end,
-            active,
+            active: active.clone(),
         });
     }
     out

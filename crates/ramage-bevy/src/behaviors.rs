@@ -45,6 +45,13 @@ impl<'a> TagArgs<'a> {
         self.get(name).and_then(Value::as_f32).unwrap_or(default)
     }
 
+    /// An integer property, or `default`: `[repeat times=3]`. A float (`3.5`) is not an
+    /// integer, and gives `default`.
+    #[must_use]
+    pub fn int(&self, name: &str, default: u32) -> u32 {
+        self.get(name).and_then(Value::as_u32).unwrap_or(default)
+    }
+
     /// A string property, or `default`.
     pub fn str(&self, name: &str, default: &'a str) -> &'a str {
         self.get(name).and_then(Value::as_str).unwrap_or(default)
@@ -191,5 +198,26 @@ impl RamageAppExt for App {
             .get_resource_or_init::<TagBehaviors>()
             .register_bundle(name, behavior);
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tag_args_read_typed_properties() {
+        let marked =
+            ramage_core::parse(r#"[shake=2 amp=1.5 times=3 axis="x" loop=true]a[/shake]"#).unwrap();
+        let args = TagArgs::new(&marked.attributes()[0]);
+        assert_eq!(args.value(), Some(&Value::Integer(2)));
+        assert_eq!(args.num("amp", 0.0), 1.5);
+        assert_eq!(args.num("times", 0.0), 3.0);
+        assert_eq!(args.int("times", 0), 3);
+        // A float is not an integer.
+        assert_eq!(args.int("amp", 7), 7);
+        assert_eq!(args.str("axis", "y"), "x");
+        assert!(args.bool("loop", false));
+        assert_eq!(args.int("missing", 4), 4);
     }
 }

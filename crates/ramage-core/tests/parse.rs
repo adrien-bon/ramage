@@ -369,10 +369,97 @@ proptest! {
         prop_assert_eq!(marked.text(), value.as_str());
     }
 
+    /// A tag sits after as many graphemes as the text before it has, counted on that text
+    /// alone, even where the next character extends its last grapheme (combining accents,
+    /// skin tones, joiners, flags).
+    #[test]
+    fn tag_positions_count_the_graphemes_before_them(
+        pieces in proptest::collection::vec("[ae👍🏽🇫🇷\u{301}\u{1F3FD}\u{200D}]{0,4}", 1..6)
+    ) {
+        use unicode_normalization::UnicodeNormalization;
+        use unicode_segmentation::UnicodeSegmentation;
+        let input: String = pieces.iter().map(|piece| format!("{piece}[t/]")).collect();
+        let marked = parse(&input).unwrap();
+        let mut before = String::new();
+        for (piece, attribute) in pieces.iter().zip(marked.attributes()) {
+            // `[` and `]` are starters: normalization never crosses a tag.
+            before.extend(piece.nfc());
+            prop_assert_eq!(attribute.position, before.graphemes(true).count());
+        }
+    }
+
+    /// Segments match the definition: a run between two boundaries lists every range that
+    /// covers it, and a point every range that encloses it, attributes past the text included.
+    #[test]
+    fn segments_match_their_definition(
+        text in "[ab👍🏽]{0,6}",
+        ranges in proptest::collection::vec((0usize..9, 0usize..4, 0usize..40, proptest::option::of(0usize..40)), 0..6)
+    ) {
+        let attributes = ranges
+            .into_iter()
+            .map(|(position, length, source, close)| Attribute {
+                name: "t".into(),
+                position,
+                length,
+                properties: Default::default(),
+                source_position: source,
+                close_source_position: close,
+            })
+            .collect();
+        let marked = MarkedText::new(text, attributes);
+        prop_assert_eq!(marked.segments(), naive_segments(&marked));
+    }
+
     /// The parser never panics.
     #[test]
     fn never_panics(input in "[\\[\\]\\\\/=\" a-z0-9.é👍🏽\u{301}]{0,24}") {
         let _ = parse(&input);
         let _ = parse_lenient(&input);
     }
+}
+
+/// The segments of a marked text computed straight from their definition, to check the faster
+/// computation against.
+fn naive_segments(marked: &MarkedText) -> Vec<Segment<'_>> {
+    let len = marked.grapheme_count();
+    let attributes = marked.attributes();
+    let mut boundaries = vec![0, len];
+    for attribute in attributes {
+        boundaries.push(attribute.position.min(len));
+        boundaries.push(attribute.end().min(len));
+    }
+    boundaries.sort_unstable();
+    boundaries.dedup();
+    let mut out = Vec::new();
+    for (i, &start) in boundaries.iter().enumerate() {
+        for (attribute, point) in attributes.iter().enumerate() {
+            if point.is_point() && point.position.min(len) == start {
+                let active = (0..attributes.len())
+                    .filter(|&a| attributes[a].encloses(point))
+                    .collect();
+                out.push(Segment::Point {
+                    position: start,
+                    attribute,
+                    active,
+                });
+            }
+        }
+        let Some(&end) = boundaries.get(i + 1) else {
+            break;
+        };
+        let active = (0..attributes.len())
+            .filter(|&a| {
+                let a = &attributes[a];
+                !a.is_point() && a.position <= start && a.end() >= end
+            })
+            .collect();
+        let bytes = marked.byte_offset(start)..marked.byte_offset(end);
+        out.push(Segment::Text {
+            text: &marked.text()[bytes.clone()],
+            bytes,
+            graphemes: start..end,
+            active,
+        });
+    }
+    out
 }

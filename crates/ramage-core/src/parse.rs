@@ -203,7 +203,9 @@ impl Parser {
                 }
                 '[' => {
                     let source_position = self.cursor - 1;
-                    let position = text.graphemes(true).count();
+                    // A byte offset for now: turned into a grapheme position once the whole
+                    // text is known (see `grapheme_positions`).
+                    let position = text.len();
                     let error = |kind| ParseError {
                         kind,
                         source_position,
@@ -227,6 +229,7 @@ impl Parser {
             }
         }
 
+        grapheme_positions(&text, &mut markers);
         let (attributes, warnings) = build_attributes(markers)?;
         Ok((MarkedText::new(text, attributes), warnings))
     }
@@ -435,6 +438,19 @@ impl Parser {
             i = skip_ws(i + name.len());
         }
         input.get(i) == Some(&']')
+    }
+}
+
+/// Turns the byte offsets of the markers into grapheme positions, in one pass over the text.
+///
+/// The position of a tag is the number of graphemes of the text before it, the last one
+/// counted even if a character after the tag extends it (`e[b]\u{301}`): that is the number of
+/// graphemes of the whole text that start before the tag, since a grapheme boundary depends on
+/// the characters before it and the next one only.
+fn grapheme_positions(text: &str, markers: &mut [Marker]) {
+    let starts: Vec<usize> = text.grapheme_indices(true).map(|(i, _)| i).collect();
+    for marker in markers {
+        marker.position = starts.partition_point(|&start| start < marker.position);
     }
 }
 

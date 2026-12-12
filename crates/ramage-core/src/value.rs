@@ -36,6 +36,15 @@ impl Value {
         }
     }
 
+    /// The value as an integer, if it is one: `3`, not `3.0`.
+    #[must_use]
+    pub fn as_u32(&self) -> Option<u32> {
+        match self {
+            Value::Integer(i) => Some(*i),
+            _ => None,
+        }
+    }
+
     /// The value as a string slice, if it is a string.
     #[must_use]
     pub fn as_str(&self) -> Option<&str> {

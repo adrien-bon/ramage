@@ -136,9 +136,21 @@ impl Args {
         self.0.iter().find(|(n, _)| n == name).map(|(_, v)| v)
     }
 
+    /// Removes an argument, and returns its value if it was set.
+    pub fn remove(&mut self, name: &str) -> Option<ArgValue> {
+        let index = self.0.iter().position(|(n, _)| n == name)?;
+        Some(self.0.remove(index).1)
+    }
+
+    /// The number of arguments.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
     /// The arguments, in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &ArgValue)> {
-        self.0.iter().map(|(n, v)| (n.as_str(), v))
+        self.into_iter()
     }
 
     /// Whether there is no argument.
@@ -181,6 +193,43 @@ impl Args {
     }
 }
 
+impl<K: Into<String>, V: Into<ArgValue>> Extend<(K, V)> for Args {
+    /// Sets each argument, replacing a previous value of the same name.
+    fn extend<I: IntoIterator<Item = (K, V)>>(&mut self, iter: I) {
+        for (name, value) in iter {
+            self.set(name, value);
+        }
+    }
+}
+
+impl<K: Into<String>, V: Into<ArgValue>> FromIterator<(K, V)> for Args {
+    /// The arguments, in order; a name given twice keeps its last value.
+    ///
+    /// ```
+    /// use ramage_core::Args;
+    ///
+    /// let args: Args = [("gold", 12), ("iron", 3)].into_iter().collect();
+    /// assert_eq!(args, Args::new().with("gold", 12).with("iron", 3));
+    /// ```
+    fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> Self {
+        let mut args = Args::new();
+        args.extend(iter);
+        args
+    }
+}
+
+impl<'a> IntoIterator for &'a Args {
+    type Item = (&'a str, &'a ArgValue);
+    type IntoIter = std::iter::Map<
+        std::slice::Iter<'a, (String, ArgValue)>,
+        fn(&'a (String, ArgValue)) -> (&'a str, &'a ArgValue),
+    >;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter().map(|(n, v)| (n.as_str(), v))
+    }
+}
+
 /// Source of localized strings: the only point of contact with a localization crate.
 ///
 /// The returned string still contains its markup; string arguments must have been inserted
@@ -210,6 +259,19 @@ impl TextResolver for NullResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn args_are_a_collection() {
+        let mut args: Args = [("a", 1), ("b", 2), ("a", 3)].into_iter().collect();
+        assert_eq!(args.len(), 2);
+        assert_eq!(args.get("a"), Some(&ArgValue::Integer(3)));
+        args.extend([("c", "x")]);
+        let names: Vec<&str> = (&args).into_iter().map(|(name, _)| name).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        assert_eq!(args.remove("b"), Some(ArgValue::Integer(2)));
+        assert_eq!(args.remove("b"), None);
+        assert_eq!(args.len(), 2);
+    }
 
     #[test]
     fn conversions_keep_integers_exact() {
