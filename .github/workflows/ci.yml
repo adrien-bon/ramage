@@ -20,14 +20,14 @@ jobs:
   fmt:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - run: cargo fmt --all --check
 
   clippy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       # Bevy's `ui` profile links udev (gamepads) and Wayland.
       - name: System dependencies
@@ -40,7 +40,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       # Bevy's `ui` profile links udev (gamepads) and Wayland.
       - name: System dependencies
@@ -54,7 +54,7 @@ jobs:
     name: core without features
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
@@ -69,7 +69,7 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       # Bevy's `ui` profile links udev (gamepads) and Wayland.
       - name: System dependencies
@@ -86,7 +86,7 @@ jobs:
     name: stable Rust
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The repository builds with the pinned nightly; users of the published crates build
       # them with their own toolchain, usually stable: check that no nightly feature crept in.
       - run: rustup toolchain install stable --profile minimal
@@ -103,7 +103,7 @@ jobs:
     name: example assets
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
         with:
