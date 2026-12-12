@@ -29,9 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
-      # Bevy with its default features links ALSA and udev.
+      # Bevy with its default features links ALSA, udev and Wayland.
       - name: System dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
@@ -42,9 +42,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
-      # Bevy with its default features links ALSA and udev.
+      # Bevy with its default features links ALSA, udev and Wayland.
       - name: System dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
@@ -71,8 +71,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup show
+      # Bevy with its default features links ALSA, udev and Wayland.
       - name: System dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
@@ -89,8 +90,9 @@ jobs:
       # The repository builds with the pinned nightly; users of the published crates build
       # them with their own toolchain, usually stable: check that no nightly feature crept in.
       - run: rustup toolchain install stable --profile minimal
+      # Bevy with its default features links ALSA, udev and Wayland.
       - name: System dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
           key: stable
