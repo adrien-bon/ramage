@@ -100,7 +100,7 @@ pub(crate) fn fluent(root: &Path, locales: &Path, report: &mut Report) -> Vec<Te
                         IssueKind::InvalidFile,
                         format!("{location}:{line}"),
                         "",
-                        format!("invalid Fluent: {:?}", error.kind),
+                        format!("invalid Fluent: {}", error.kind),
                     );
                 }
                 resource

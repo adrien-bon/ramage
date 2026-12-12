@@ -26,6 +26,11 @@ the workspace share the same version.
   text again at every tag: 80 times faster on 10 KB with 500 tags. `MarkedText::segments`
   sweeps the boundaries once (4 times faster). `cargo bench -p ramage-core` measures both.
 - `IconAtlas::tiles` returns a `Cow<[u32]>`, borrowing the frames of an animation.
+- `LoadError::Dependency` keeps the error of the referenced asset as its `source`, instead of
+  a `message` string.
+- `ramage check` warns when `--reference` names a language without any string, and shows
+  Fluent syntax errors as sentences (`The select expression must have a default variant`)
+  instead of their debug form.
 - The published crates declare `rust-version = "1.97"`, the minimum of Bevy 0.20. The
   repository still builds with its pinned nightly; CI also checks the workspace on stable.
 

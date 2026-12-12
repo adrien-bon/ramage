@@ -86,3 +86,19 @@ fn broken_fixture_is_reported() {
         );
     }
 }
+
+#[test]
+fn an_unknown_reference_language_is_reported() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/broken");
+    let output = Command::new(env!("CARGO_BIN_EXE_ramage"))
+        .arg("check")
+        .arg(&root)
+        .args(["--reference", "xx"])
+        .output()
+        .expect("run ramage");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8 output");
+    assert!(
+        stderr.contains("warning: --reference xx: no string in this language"),
+        "{stderr}"
+    );
+}

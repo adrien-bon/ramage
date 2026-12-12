@@ -128,12 +128,13 @@ pub enum LoadError {
     #[error("invalid JSON: {0}")]
     Json(#[from] data::JsoncError),
     /// A referenced asset could not be loaded.
-    #[error("cannot load `{path}`: {message}")]
+    #[error("cannot load `{path}`: {source}")]
     Dependency {
         /// Path of the referenced asset.
         path: String,
         /// Why it failed.
-        message: String,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
     },
     /// An atlas tile could not be cut out.
     #[error("icon `{icon}`: {message}")]
@@ -179,7 +180,7 @@ impl AssetLoader for TagSheetLoader {
             .await
             .map_err(|error| LoadError::Dependency {
                 path: base_path,
-                message: error.to_string(),
+                source: error.into(),
             })?;
         Ok(TagSheetAsset(sheet.merged_over(base.get().0.clone())))
     }
@@ -265,7 +266,7 @@ impl AssetLoader for IconSetLoader {
                         .await
                         .map_err(|error| LoadError::Dependency {
                             path: grid.image.clone(),
-                            message: error.to_string(),
+                            source: error.into(),
                         })?;
                     let tiles = grid.tiles();
                     let mut frames = Vec::with_capacity(tiles.len());

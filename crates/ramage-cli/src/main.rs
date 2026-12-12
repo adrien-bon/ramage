@@ -166,6 +166,18 @@ fn check(args: &CheckArgs) -> Report {
     let strings = sources::strings(root, &locales, &mut report);
     let yarn = sources::yarn(root, &dialogue, &mut report);
 
+    if let Some(reference) = args.reference.as_deref() {
+        let known = [&fluent, &strings, &yarn]
+            .into_iter()
+            .flatten()
+            .any(|text| text.language == reference);
+        if !known {
+            eprintln!(
+                "warning: --reference {reference}: no string in this language; translations are \
+                 compared with `en`, or the first language in alphabetical order"
+            );
+        }
+    }
     for texts in [&fluent, &strings, &yarn] {
         let signatures = check_texts(texts, &tags, loaded.icons.as_ref(), &mut report);
         check_consistency(texts, &signatures, args.reference.as_deref(), &mut report);
