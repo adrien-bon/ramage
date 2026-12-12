@@ -10,7 +10,7 @@ stock = { $count ->
 greeting = Welcome, { $name }! Your purse holds [icon=gold/] [b]{ $gold }[/b].
 
 # Tooltips of terms: `tooltip-<term value>`.
-tooltip-iron_price = [b]Iron[/b]: used by smiths and armies. Its price follows the war.
+tooltip-iron_price = [b]Iron[/b]: used by smiths and armies. The war drives its price up.
 tooltip-road_danger = [b]Roads[/b]: bandits make every trip [red]riskier[/red].
 tooltip-wheat = [b]Wheat[/b][icon=wheat/]: bread for the town, sold by the crate.
 

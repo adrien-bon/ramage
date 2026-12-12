@@ -52,6 +52,9 @@ the workspace share the same version.
 
 ### Added
 
+- `Reveal::restart`: reveals the same text again from the start, its pauses and self-closing
+  tags included. Marking the `RichText` changed does not restart a reveal, since its content is
+  the same.
 - `TagInfo::camera`: the UI camera of the text, to put a tooltip on the same camera
   (`UiTargetCamera`). `TagInfo::rects` and `anchor()` are documented in logical coordinates of
   the render target of that camera, which they already were.

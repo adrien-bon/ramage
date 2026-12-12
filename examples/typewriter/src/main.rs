@@ -87,15 +87,10 @@ fn setup(mut commands: Commands) {
         });
 }
 
-fn controls(
-    keys: Res<ButtonInput<KeyCode>>,
-    mut story: Single<(&mut Reveal, &mut RichText), With<Story>>,
-) {
-    let (reveal, text) = &mut *story;
+fn controls(keys: Res<ButtonInput<KeyCode>>, mut reveal: Single<&mut Reveal, With<Story>>) {
     if keys.just_pressed(KeyCode::Space) {
         if reveal.is_finished() {
-            // New content restarts the reveal; marking the text changed is enough.
-            text.set_changed();
+            reveal.restart();
         } else {
             reveal.skip();
         }

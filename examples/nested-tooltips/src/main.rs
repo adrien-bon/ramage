@@ -11,19 +11,23 @@
 //! written with the same markup and converted by `ramage_bevy::core::parse`.
 //!
 //! Hover an underlined term; its tooltip has terms of its own. A tooltip closes when the
-//! pointer leaves it: middle click it to lock it, then explore its terms (or drag it). `M`: open
-//! tooltips on hover or on middle click.
+//! pointer leaves it and its nested tooltips: middle click it to lock it, then explore its terms
+//! (or drag it).
 
 use std::time::Duration;
 
 use bevy::{
     asset::{AssetPlugin, io::AssetSourceBuilder},
-    ecs::template::template,
+    ecs::{relationship::Relationship, template::template},
+    picking::hover::HoverMap,
     platform::collections::HashMap,
     prelude::*,
     scene::bsn,
+    ui::RelativeCursorPosition,
 };
-use bevy_nested_tooltips::{TooltipReference, prelude::*};
+use bevy_nested_tooltips::{
+    TooltipReference, TooltipWaitForHover, TooltipsNested, TooltipsNestedOf, prelude::*,
+};
 use ramage_bevy::{core::parse, prelude::*};
 
 fn main() {
@@ -59,8 +63,12 @@ fn main() {
             let key = value_of(args);
             Box::new(bsn! { template(move |_| Ok(TooltipHighlightLink(key.clone()))) })
         })
+        // Tooltips open on hover. The crate's other activation, `MiddleMouse`, uses the button
+        // that locks a tooltip.
         .insert_resource(TooltipConfiguration {
-            activation_method: hover(),
+            activation_method: ActivationMethod::Hover {
+                time: Duration::from_millis(400),
+            },
             ..default()
         })
         .insert_resource(TooltipReference::new(Node {
@@ -76,8 +84,9 @@ fn main() {
         }))
         .insert_resource(tooltips())
         .add_systems(Startup, setup)
-        .add_systems(Update, (toggle_activation, show_mode))
+        .add_systems(Update, close_abandoned_tooltips)
         .add_observer(style_tooltip)
+        .add_observer(nest_tooltip)
         .add_observer(lock)
         .add_observer(unlock)
         .add_observer(highlight)
@@ -95,12 +104,6 @@ const TOOLTIP_BORDER: Color = Color::srgb(0.35, 0.35, 0.5);
 
 fn value_of(args: &TagArgs) -> String {
     args.value().map(ToString::to_string).unwrap_or_default()
-}
-
-fn hover() -> ActivationMethod {
-    ActivationMethod::Hover {
-        time: Duration::from_millis(400),
-    }
 }
 
 /// Builds a tooltip from ramage markup: `[tip=key]text[/tip]` becomes a nested term,
@@ -181,9 +184,6 @@ fn tooltips() -> TooltipMap {
     map
 }
 
-#[derive(Component)]
-struct Mode;
-
 /// Font handles for the tooltips, which bevy_nested_tooltips builds from plain text spans.
 #[derive(Resource)]
 struct TooltipFonts {
@@ -230,17 +230,12 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
                     column.spawn((
                         RichText::literal(
                             "[small]Hover an [u]underlined[/u] term: its tooltip has terms too. \
-                             A tooltip closes when the pointer leaves it: middle click it to \
-                             lock it, then explore its terms, or drag it. Hovering a \
+                             A tooltip closes when the pointer leaves it and its nested \
+                             tooltips: middle click it to lock it, then explore its terms, or \
+                             drag it. Hovering a \
                              [gold]gold[/gold] word highlights a panel.[/small]",
                         ),
                         TextFont::from_font_size(22.0),
-                        TextColor(Color::srgb(0.65, 0.65, 0.65)),
-                    ));
-                    column.spawn((
-                        Mode,
-                        RichText::literal(""),
-                        TextFont::from_font_size(18.0),
                         TextColor(Color::srgb(0.65, 0.65, 0.65)),
                     ));
                 });
@@ -356,21 +351,57 @@ fn unhighlight(
     }
 }
 
-fn toggle_activation(keys: Res<ButtonInput<KeyCode>>, mut config: ResMut<TooltipConfiguration>) {
-    if keys.just_pressed(KeyCode::KeyM) {
-        config.activation_method = match config.activation_method {
-            ActivationMethod::Hover { .. } => ActivationMethod::MiddleMouse,
-            ActivationMethod::MiddleMouse => hover(),
-        };
+/// Ties a nested tooltip to the tooltip holding its link.
+///
+/// bevy_nested_tooltips keeps a tooltip open while it has nested tooltips (`TooltipsNested`), but
+/// never inserts the relationship, and the `parent_entity` of its nested links is not the tooltip
+/// holding them. The tooltip is found by walking up from the link instead: without it, leaving a
+/// tooltip for its nested one closes both.
+fn nest_tooltip(
+    spawned: On<TooltipSpawned>,
+    tooltips: Query<&TooltipOf>,
+    parents: Query<&ChildOf>,
+    mut commands: Commands,
+) {
+    let Ok(of) = tooltips.get(spawned.entity) else {
+        return;
+    };
+    if let Some(parent) = parents
+        .iter_ancestors(of.entity())
+        .find(|&ancestor| tooltips.contains(ancestor))
+    {
+        commands
+            .entity(spawned.entity)
+            .try_insert(<TooltipsNestedOf as Relationship>::from(parent));
     }
 }
 
-fn show_mode(config: Res<TooltipConfiguration>, mut text: Single<&mut RichText, With<Mode>>) {
-    if config.is_changed() {
-        let mode = match config.activation_method {
-            ActivationMethod::Hover { .. } => "on hover",
-            ActivationMethod::MiddleMouse => "on middle click",
-        };
-        **text = RichText::literal(format!("[b]M[/b]: switch. Tooltips open [b]{mode}[/b]."));
+/// An open tooltip, its link, and what keeps it open.
+type OpenTooltip = (
+    Entity,
+    &'static TooltipOf,
+    &'static RelativeCursorPosition,
+    Has<TooltipLocked>,
+    Has<TooltipWaitForHover>,
+    Has<TooltipsNested>,
+);
+
+/// Closes the tooltips the pointer has left, parents included.
+///
+/// bevy_nested_tooltips closes a tooltip when the pointer leaves it, but a parent the pointer
+/// left for a nested tooltip is never checked again once that nested tooltip closes. A tooltip
+/// stays while it is locked, waits for the pointer to reach it, is under the pointer, has its
+/// link under the pointer or has a nested tooltip open. Closing a nested tooltip lets its parent
+/// close on the next frame.
+fn close_abandoned_tooltips(
+    tooltips: Query<OpenTooltip>,
+    hover_map: Res<HoverMap>,
+    mut commands: Commands,
+) {
+    let hovered = |entity: Entity| hover_map.values().any(|hits| hits.contains_key(&entity));
+    for (entity, of, cursor, locked, waiting, nested) in &tooltips {
+        if !(locked || waiting || nested || cursor.cursor_over || hovered(of.entity())) {
+            commands.entity(entity).try_despawn();
+        }
     }
 }

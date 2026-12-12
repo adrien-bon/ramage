@@ -83,14 +83,14 @@ The tooltip contents are written with the same markup and turned into the crate'
 tooltip when it spawns (fonts, colors, border) and shows locked tooltips and highlighted panels
 with a gold border.
 
-A tooltip closes when the pointer leaves it, its nested tooltips too. To explore a chain, lock
-each tooltip with a middle click before moving to the next one.
+A tooltip closes when the pointer has left it and its nested tooltips: the example closes the
+parents the crate leaves open. Tooltips open on hover only: the crate's other activation, middle
+click, is also the button that locks a tooltip.
 
 | Key / button | Action |
 |---|---|
 | Hover a term | Open its tooltip (after 0.4 s) |
 | Middle click a tooltip | Lock / unlock it; a locked tooltip can be dragged |
-| `M` | Open tooltips on hover, or on middle click |
 
 ## Localization
 

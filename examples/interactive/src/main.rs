@@ -55,7 +55,7 @@ fn main() {
 /// Tooltip text of each term, by the term's value.
 fn tooltip_text(term: &str) -> Option<&'static str> {
     Some(match term {
-        "iron_price" => "[b]Iron[/b]: used by smiths and armies. Its price follows the war.",
+        "iron_price" => "[b]Iron[/b]: used by smiths and armies. The war drives its price up.",
         "road_danger" => "[b]Roads[/b]: bandits make every trip [red]riskier[/red].",
         "wheat" => "[icon=wheat/] [b]Wheat[/b]: bread for the town, sold by the crate.",
         _ => return None,

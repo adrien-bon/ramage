@@ -10,7 +10,7 @@ stock = { $count ->
 greeting = Bienvenue, { $name } ! Votre bourse contient [icon=gold/] [b]{ $gold }[/b].
 
 # Infobulles des termes : `tooltip-<valeur du terme>`.
-tooltip-iron_price = [b]Fer[/b] : utilisé par les forgerons et les armées. Son prix suit la guerre.
+tooltip-iron_price = [b]Fer[/b] : utilisé par les forgerons et les armées. La guerre fait flamber son prix.
 tooltip-road_danger = [b]Routes[/b] : les brigands rendent chaque voyage [red]plus risqué[/red].
 tooltip-wheat = [b]Blé[/b][icon=wheat/] : le pain de la ville, vendu à la caisse.
 

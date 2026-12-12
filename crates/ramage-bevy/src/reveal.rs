@@ -68,6 +68,14 @@ impl Reveal {
         self.pause = 0.0;
     }
 
+    /// Starts the reveal over, from the first unit: the text is shown again at `speed`, its
+    /// pauses waited for and its self-closing tags announced again.
+    pub fn restart(&mut self) {
+        let (speed, content) = (self.speed, self.content);
+        *self = Self::per_second(speed);
+        self.content = content;
+    }
+
     /// Whether the whole text is shown.
     pub fn is_finished(&self) -> bool {
         self.finished

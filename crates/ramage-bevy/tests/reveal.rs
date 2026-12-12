@@ -215,3 +215,35 @@ fn recomposing_without_new_content_does_not_disturb_a_reveal() {
     assert!(!reveal.is_finished());
     assert!(reveal.shown() > before);
 }
+
+#[test]
+fn restart_reveals_the_same_text_again() {
+    let mut app = app();
+    let text = app
+        .world_mut()
+        .spawn((
+            RichText::literal("a[sound=bell/]bcd"),
+            Reveal::per_second(10.0),
+        ))
+        .id();
+    app.update();
+    app.update();
+    app.world_mut().get_mut::<Reveal>(text).unwrap().skip();
+    app.update();
+    assert_eq!(log(&mut app), ["sound", "finished"]);
+
+    app.world_mut().get_mut::<Reveal>(text).unwrap().restart();
+    let reveal = app.world().get::<Reveal>(text).unwrap();
+    assert!(!reveal.is_finished());
+    assert_eq!(reveal.shown(), 0);
+    assert_eq!(reveal.speed, 10.0);
+
+    // Same content: the reveal goes on from the start, it is not reset again.
+    app.update();
+    assert!(shown(&app, text) <= 1);
+    for _ in 0..8 {
+        app.update();
+    }
+    assert_eq!(log(&mut app), ["sound", "finished"]);
+    assert_eq!(app.world().resource::<Finished>().0, 2);
+}
