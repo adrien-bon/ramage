@@ -1,5 +1,5 @@
 # Runs what the CI runs.
-ci: fmt clippy test check-assets
+ci: fmt clippy test core check-assets
 
 fmt:
     cargo fmt --all --check
@@ -9,6 +9,10 @@ clippy:
 
 test:
     cargo test --workspace --all-features
+
+# Tests the core crate without its optional features.
+core:
+    cargo test -p ramage-core --no-default-features
 
 # Checks the assets of every example; their fonts come from the `shared://` source.
 check-assets:
