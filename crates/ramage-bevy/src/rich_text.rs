@@ -1,6 +1,7 @@
 //! The `RichText` component and its composition into Bevy text spans.
 
 use bevy::{
+    ecs::system::SystemParam,
     prelude::*,
     text::{FontSource, RemSize},
     ui::ComputedUiRenderTargetInfo,
@@ -17,7 +18,7 @@ use crate::{
     assets::{FontSetAsset, IconAsset, IconSetAsset, TagSheetAsset},
     behaviors::{TagArgs, TagBehaviors},
     events::{TagInfo, TagUnhovered},
-    geometry::BlockQuery,
+    geometry::Geometry,
     localization::{Locale, Resolver, best_language},
     visited::VisitedTags,
 };
@@ -241,6 +242,8 @@ impl RichTextState {
 #[derive(Debug, Clone)]
 pub(crate) struct Zone {
     pub(crate) attribute: Attribute,
+    /// The tag's main value as text, formatted once: events and [`VisitedTags`] use it.
+    pub(crate) value: Option<String>,
     pub(crate) on_hover: Option<String>,
     pub(crate) on_click: Option<String>,
     pub(crate) cursor: Option<Cursor>,
@@ -258,8 +261,10 @@ pub(crate) struct Zone {
 impl Zone {
     /// Whether the zone's tag is marked in `visited`.
     pub(crate) fn is_visited(&self, visited: &VisitedTags) -> bool {
-        let value = self.attribute.value().map(ToString::to_string);
-        visited.is_visited_key(&self.attribute.name, value.as_deref().unwrap_or_default())
+        visited.is_visited_key(
+            &self.attribute.name,
+            self.value.as_deref().unwrap_or_default(),
+        )
     }
 }
 
@@ -576,35 +581,80 @@ pub(crate) struct Resources<'a> {
     pub(crate) font_language: Option<&'a str>,
 }
 
-/// The assets, if every configured one is loaded (or failed to load).
-pub(crate) fn resources<'a>(
-    assets: &RamageAssets,
-    server: &AssetServer,
-    tags: &'a Assets<TagSheetAsset>,
-    fonts: &'a Assets<FontSetAsset>,
-    icons: &'a Assets<IconSetAsset>,
-    empty: &'a TagSheet,
-) -> Option<Resources<'a>> {
-    fn ready<'a, A: Asset>(
-        handle: Option<&Handle<A>>,
-        assets: &'a Assets<A>,
-        server: &AssetServer,
-    ) -> Option<Option<&'a A>> {
-        let Some(handle) = handle else {
-            return Some(None);
-        };
-        if let Some(asset) = assets.get(handle) {
-            return Some(Some(asset));
+/// The ramage assets and their handles, as systems read them.
+#[derive(SystemParam)]
+pub(crate) struct AssetData<'w> {
+    pub(crate) assets: Option<Res<'w, RamageAssets>>,
+    server: Res<'w, AssetServer>,
+    tag_sheets: Res<'w, Assets<TagSheetAsset>>,
+    font_sets: Res<'w, Assets<FontSetAsset>>,
+    icon_sets: Res<'w, Assets<IconSetAsset>>,
+}
+
+impl AssetData<'_> {
+    /// The assets, if every configured one is loaded (or failed to load). Without a tag
+    /// sheet, `empty` is used.
+    pub(crate) fn resources<'a>(&'a self, empty: &'a TagSheet) -> Option<Resources<'a>> {
+        fn ready<'a, A: Asset>(
+            handle: Option<&Handle<A>>,
+            assets: &'a Assets<A>,
+            server: &AssetServer,
+        ) -> Option<Option<&'a A>> {
+            let Some(handle) = handle else {
+                return Some(None);
+            };
+            if let Some(asset) = assets.get(handle) {
+                return Some(Some(asset));
+            }
+            server.load_state(handle).is_failed().then_some(None)
         }
-        server.load_state(handle).is_failed().then_some(None)
+        let assets = self.assets.as_deref()?;
+        let server = &self.server;
+        let tags = ready(assets.tags.as_ref(), &self.tag_sheets, server)?.map_or(empty, |t| &t.0);
+        Some(Resources {
+            tags,
+            fonts: ready(assets.fonts.as_ref(), &self.font_sets, server)?,
+            icons: ready(assets.icons.as_ref(), &self.icon_sets, server)?,
+            font_language: None,
+        })
     }
-    let tags = ready(assets.tags.as_ref(), tags, server)?.map_or(empty, |t| &t.0);
-    Some(Resources {
-        tags,
-        fonts: ready(assets.fonts.as_ref(), fonts, server)?,
-        icons: ready(assets.icons.as_ref(), icons, server)?,
-        font_language: None,
-    })
+}
+
+/// What composition reads besides the assets.
+#[derive(SystemParam)]
+pub(crate) struct ComposeEnv<'w> {
+    behaviors: Option<Res<'w, TagBehaviors>>,
+    rem: Option<Res<'w, RemSize>>,
+    locale: Option<Res<'w, Locale>>,
+    resolver: Option<Res<'w, Resolver>>,
+    visited: Option<Res<'w, VisitedTags>>,
+}
+
+/// What [`compose`] keeps from one frame to the next.
+#[derive(Debug, Default)]
+pub(crate) struct ComposeMemory {
+    /// The problems already logged.
+    warnings: Warnings,
+    /// The key of the font set's `overrides` matching the language, for the language and the
+    /// [`RamageAssets::revision`] it was computed for: negotiating languages every frame would
+    /// parse them every frame.
+    font_language: Option<(String, u64, Option<String>)>,
+}
+
+/// What composing a text needs besides the text and its entity.
+struct Composer<'a> {
+    resources: Resources<'a>,
+    behaviors: Option<&'a TagBehaviors>,
+    visited: Option<&'a VisitedTags>,
+    rem: f32,
+    warnings: &'a mut Warnings,
+}
+
+/// The base style of a text: its own font and color, and the viewport of its camera.
+struct Base<'a> {
+    font: &'a TextFont,
+    color: Color,
+    viewport: Vec2,
 }
 
 /// A [`RichText`] entity, with its base style, as [`compose`] reads it.
@@ -619,45 +669,48 @@ type RootQuery = (
 
 /// Composes again every [`RichText`] that changed, or all of them when an asset changed.
 /// Unchanged spans keep their entity.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn compose(
     mut commands: Commands,
-    assets: Option<Res<RamageAssets>>,
-    server: Res<AssetServer>,
-    tag_sheets: Res<Assets<TagSheetAsset>>,
-    font_sets: Res<Assets<FontSetAsset>>,
-    icon_sets: Res<Assets<IconSetAsset>>,
-    behaviors: Option<Res<TagBehaviors>>,
-    rem: Option<Res<RemSize>>,
-    locale: Option<Res<Locale>>,
-    resolver: Option<Res<Resolver>>,
-    visited: Option<Res<VisitedTags>>,
+    data: AssetData,
+    env: ComposeEnv,
     mut roots: Query<RootQuery>,
-    blocks: BlockQuery,
-    parents: Query<&ChildOf>,
+    geometry: Geometry,
+    mut memory: Local<ComposeMemory>,
 ) {
-    let Some(assets) = assets else {
-        return;
-    };
     let empty = TagSheet::default();
-    let Some(mut resources) = resources(
-        &assets,
-        &server,
-        &tag_sheets,
-        &font_sets,
-        &icon_sets,
-        &empty,
-    ) else {
+    let Some(mut resources) = data.resources(&empty) else {
         return;
     };
-    let rem_changed = rem.as_ref().is_some_and(|r| r.is_changed());
-    let rem = rem.map_or(bevy::text::DEFAULT_REM_SIZE_PX, |r| r.0);
-    let language = locale.as_ref().map_or("", |l| l.language.as_str());
+    let revision = data.assets.as_ref().map_or(0, |a| a.revision);
+    let rem_changed = env.rem.as_ref().is_some_and(|r| r.is_changed());
+    let rem = env
+        .rem
+        .as_ref()
+        .map_or(bevy::text::DEFAULT_REM_SIZE_PX, |r| r.0);
+    let language = env.locale.as_ref().map_or("", |l| l.language.as_str());
+    let ComposeMemory {
+        warnings,
+        font_language,
+    } = &mut *memory;
     // `ja-JP` uses the overrides written for `ja`, as language folders do (`Locale::negotiate`).
-    resources.font_language = resources
-        .fonts
-        .and_then(|f| best_language(language, f.data.overrides.keys().map(String::as_str)));
-    let resolver_version = resolver.as_ref().map(|r| r.version());
+    // Negotiated again only when the language or the font set changes.
+    if !matches!(font_language, Some((l, r, _)) if l == language && *r == revision) {
+        let best = resources
+            .fonts
+            .and_then(|f| best_language(language, f.data.overrides.keys().map(String::as_str)));
+        *font_language = Some((language.to_owned(), revision, best.map(str::to_owned)));
+    }
+    resources.font_language = font_language
+        .as_ref()
+        .and_then(|(_, _, best)| best.as_deref());
+    let resolver_version = env.resolver.as_ref().map(|r| r.version());
+    let mut composer = Composer {
+        resources,
+        behaviors: env.behaviors.as_deref(),
+        visited: env.visited.as_deref(),
+        rem,
+        warnings,
+    };
     for (root, rich, font, color, mut state, target) in &mut roots {
         let is_key = matches!(rich.source(), RichTextSource::Key { .. });
         // Comparing sources is only needed when the component was written to (or never
@@ -670,7 +723,7 @@ pub(crate) fn compose(
             && !rem_changed
             // Icons sized from the viewport follow it; texts, measured by Bevy, need nothing.
             && !(state.viewport_icons && target.as_ref().is_some_and(|t| t.is_changed()))
-            && state.revision == Some(assets.revision)
+            && state.revision == Some(revision)
             && state.language.as_deref() == Some(language)
             && (!is_key || state.resolver == resolver_version);
         if up_to_date {
@@ -678,28 +731,24 @@ pub(crate) fn compose(
         }
         let old_zones = std::mem::take(&mut state.zones);
         let old_hovered = std::mem::take(&mut state.hovered);
+        let warnings = &mut *composer.warnings;
         let marked = match rich.source() {
-            RichTextSource::Literal { text, args } if args.is_empty() => parse(text),
+            RichTextSource::Literal { text, args } if args.is_empty() => parse(text, warnings),
             RichTextSource::Literal { text, args } => {
-                parse(&ramage_core::interpolate(text, &args.escaped()))
+                parse(&ramage_core::interpolate(text, &args.escaped()), warnings)
             }
             RichTextSource::Plain(text) => MarkedText::plain(text.clone()),
-            RichTextSource::Key { key, args } => resolve(resolver.as_deref(), key, args, language),
+            RichTextSource::Key { key, args } => {
+                resolve(env.resolver.as_deref(), key, args, language, warnings)
+            }
             RichTextSource::Attributed(marked) => marked.clone(),
         };
-        compose_one(
-            &mut commands,
-            root,
-            &marked,
-            &font,
-            color.0,
-            &resources,
-            behaviors.as_deref(),
-            visited.as_deref(),
-            rem,
-            target.map_or(Vec2::ZERO, |t| t.logical_size()),
-            &mut state,
-        );
+        let base = Base {
+            font: &font,
+            color: color.0,
+            viewport: target.map_or(Vec2::ZERO, |t| t.logical_size()),
+        };
+        composer.compose_one(&mut commands, root, &marked, &base, &mut state);
         // A hovered zone still in the new text stays hovered, without events: a text updated
         // under the pointer (a price, a counter) does not close its tooltip. The others are
         // left.
@@ -707,7 +756,7 @@ pub(crate) fn compose(
         for index in old_hovered {
             match matching_zone(&old_zones, index, &state.zones) {
                 Some(zone) => hovered.push(zone),
-                None => unhover(&mut commands, root, &old_zones[index], &parents, &blocks),
+                None => unhover(&mut commands, root, &old_zones[index], &geometry),
             }
         }
         hovered.sort_unstable();
@@ -723,7 +772,7 @@ pub(crate) fn compose(
             state.source = Some(rich.source().clone());
         }
         state.marked = marked;
-        state.revision = Some(assets.revision);
+        state.revision = Some(revision);
         state.language = Some(language.to_owned());
         state.resolver = resolver_version;
     }
@@ -749,17 +798,11 @@ fn matching_zone(old: &[Zone], index: usize, new: &[Zone]) -> Option<usize> {
 }
 
 /// Tells listeners that the pointer left a zone, if it emits hover events.
-fn unhover(
-    commands: &mut Commands,
-    root: Entity,
-    zone: &Zone,
-    parents: &Query<&ChildOf>,
-    blocks: &BlockQuery,
-) {
+fn unhover(commands: &mut Commands, root: Entity, zone: &Zone, geometry: &Geometry) {
     if let Some(name) = &zone.on_hover {
         commands.trigger(TagUnhovered {
             entity: root,
-            info: TagInfo::new(name, root, zone, parents, blocks),
+            info: TagInfo::new(name, root, zone, geometry),
         });
     }
 }
@@ -770,8 +813,7 @@ pub(crate) fn on_remove(
     remove: On<Remove<RichText>>,
     mut commands: Commands,
     mut states: Query<&mut RichTextState>,
-    blocks: BlockQuery,
-    parents: Query<&ChildOf>,
+    geometry: Geometry,
 ) {
     let root = remove.entity;
     let Ok(mut state) = states.get_mut(root) else {
@@ -782,7 +824,7 @@ pub(crate) fn on_remove(
     let old = std::mem::take(&mut *state);
     state.content = content;
     for &zone in &old.hovered {
-        unhover(&mut commands, root, &old.zones[zone], &parents, &blocks);
+        unhover(&mut commands, root, &old.zones[zone], &geometry);
     }
     for (span, _) in old.spans {
         commands.entity(span).try_despawn();
@@ -791,33 +833,43 @@ pub(crate) fn on_remove(
 
 /// Resolves and parses a key text. A missing key shows the key itself. Until an adapter
 /// installs a resolver (its files may still be loading), the text stays empty.
-fn resolve(resolver: Option<&Resolver>, key: &str, args: &Args, language: &str) -> MarkedText {
+fn resolve(
+    resolver: Option<&Resolver>,
+    key: &str,
+    args: &Args,
+    language: &str,
+    warnings: &mut Warnings,
+) -> MarkedText {
     let Some(resolver) = resolver.filter(|r| r.is_installed()) else {
         debug!("ramage-bevy: no resolver yet for key `{key}`");
         return MarkedText::plain("");
     };
     match resolver.get().resolve(key, &args.escaped()) {
-        Some(text) => parse(&text),
+        Some(text) => parse(&text, warnings),
         None => {
-            warn_once(&format!(
-                "ramage-bevy: no string for key `{key}` in `{language}`"
-            ));
+            if warnings.first(("missing-key", key, language)) {
+                warn!("ramage-bevy: no string for key `{key}` in `{language}`");
+            }
             MarkedText::plain(key)
         }
     }
 }
 
-/// Parses a literal: errors are logged, and the text shown as is.
-fn parse(text: &str) -> MarkedText {
+/// Parses a literal: errors are logged (once per text), and the text shown as is.
+fn parse(text: &str, warnings: &mut Warnings) -> MarkedText {
     match ramage_core::parse_with_warnings(text) {
-        Ok((marked, warnings)) => {
-            for warning in warnings {
-                warn!("ramage-bevy: {warning} in {text:?}");
+        Ok((marked, problems)) => {
+            if !problems.is_empty() && warnings.first(("markup", text)) {
+                for problem in problems {
+                    warn!("ramage-bevy: {problem} in {text:?}");
+                }
             }
             marked
         }
         Err(error) => {
-            warn!("ramage-bevy: {error} in {text:?}; shown as plain text");
+            if warnings.first(("markup", text)) {
+                warn!("ramage-bevy: {error} in {text:?}; shown as plain text");
+            }
             ramage_core::parse_lenient(text)
         }
     }
@@ -878,6 +930,7 @@ impl SpanSpec {
         commands: &mut Commands,
         root: Entity,
         behaviors: Option<&TagBehaviors>,
+        warnings: &mut Warnings,
     ) -> Entity {
         let rich_span = RichSpan {
             root,
@@ -899,7 +952,7 @@ impl SpanSpec {
             }
         };
         for (behavior, attribute) in &self.behaviors {
-            apply_behavior(&mut span, behaviors, behavior, attribute);
+            apply_behavior(&mut span, behaviors, behavior, attribute, warnings);
         }
         span.id()
     }
@@ -973,6 +1026,7 @@ fn apply_specs(
     old: Vec<(Entity, SpanSpec)>,
     new: Vec<SpanSpec>,
     behaviors: Option<&TagBehaviors>,
+    warnings: &mut Warnings,
 ) -> Vec<(Entity, SpanSpec)> {
     let mut old = old.into_iter();
     let mut spans = Vec::with_capacity(new.len());
@@ -984,13 +1038,13 @@ fn apply_specs(
             }
             Some((entity, _)) => {
                 commands.entity(entity).despawn();
-                let span = spec.spawn(commands, root, behaviors);
+                let span = spec.spawn(commands, root, behaviors, warnings);
                 // The order of the children is the order of the text sections.
                 commands.entity(root).insert_children(index, &[span]);
                 span
             }
             None => {
-                let span = spec.spawn(commands, root, behaviors);
+                let span = spec.spawn(commands, root, behaviors, warnings);
                 commands.entity(span).insert(ChildOf(root));
                 span
             }
@@ -1003,238 +1057,248 @@ fn apply_specs(
     spans
 }
 
-#[allow(clippy::too_many_arguments)]
-fn compose_one(
-    commands: &mut Commands,
-    root: Entity,
-    marked: &MarkedText,
-    base_font: &TextFont,
-    base_color: Color,
-    resources: &Resources,
-    behaviors: Option<&TagBehaviors>,
-    visited: Option<&VisitedTags>,
-    rem: f32,
-    viewport: Vec2,
-    state: &mut RichTextState,
-) {
-    let attributes = marked.attributes();
-    let defs: Vec<Option<&TagDef>> = attributes
-        .iter()
-        .map(|attribute| {
-            let def = resources.tags.get(&attribute.name);
-            if def.is_none()
-                && !ramage_core::validate::BUILTIN_TAGS.contains(&attribute.name.as_str())
+impl Composer<'_> {
+    /// Composes `marked` into the spans of `root`, and fills its state: zones, looks, points and
+    /// the reveal timeline.
+    fn compose_one(
+        &mut self,
+        commands: &mut Commands,
+        root: Entity,
+        marked: &MarkedText,
+        base: &Base,
+        state: &mut RichTextState,
+    ) {
+        let resources = &self.resources;
+        let visited = self.visited;
+        let (base_font, base_color, viewport, rem) =
+            (base.font, base.color, base.viewport, self.rem);
+        let attributes = marked.attributes();
+        let defs: Vec<Option<&TagDef>> = attributes
+            .iter()
+            .map(|attribute| {
+                let def = resources.tags.get(&attribute.name);
+                if def.is_none()
+                    && !ramage_core::validate::BUILTIN_TAGS.contains(&attribute.name.as_str())
+                    && self.warnings.first(("unknown-tag", &attribute.name))
+                {
+                    warn!("ramage-bevy: unknown tag [{}]", attribute.name);
+                }
+                def
+            })
+            .collect();
+
+        state.zones.clear();
+        state.points.clear();
+        state.looks.clear();
+        state.timeline = Timeline::default();
+        state.viewport_icons = false;
+        let mut zone_of = vec![None; attributes.len()];
+        for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
+            // Span tags that react to the pointer make interactive zones.
+            if let Some(def) = def
+                && def.is_interactive()
             {
-                warn_once(&format!("ramage-bevy: unknown tag [{}]", attribute.name));
-            }
-            def
-        })
-        .collect();
-
-    state.zones.clear();
-    state.points.clear();
-    state.looks.clear();
-    state.timeline = Timeline::default();
-    state.viewport_icons = false;
-    let mut zone_of = vec![None; attributes.len()];
-    for (index, (attribute, def)) in attributes.iter().zip(&defs).enumerate() {
-        // Span tags that react to the pointer make interactive zones.
-        if let Some(def) = def
-            && def.is_interactive()
-        {
-            zone_of[index] = Some(state.zones.len());
-            let emit = |b: Option<&data::Behavior>| match b {
-                Some(data::Behavior::Emit(name)) => Some(name.clone()),
-                _ => None,
-            };
-            let mut zone = Zone {
-                attribute: attribute.clone(),
-                on_hover: emit(def.on_hover()),
-                on_click: emit(def.on_click()),
-                cursor: def.cursor(),
-                spans: Vec::new(),
-                hover_style: def.hover_style().cloned(),
-                visited_style: def.visited_style().cloned(),
-                visited: false,
-                looks: Vec::new(),
-            };
-            zone.visited =
-                zone.visited_style.is_some() && visited.is_some_and(|v| zone.is_visited(v));
-            state.zones.push(zone);
-        }
-    }
-
-    let style_for = |active: &[usize]| {
-        let mut style = StyleState::new(
-            base_font,
-            base_color,
-            resources.fonts,
-            resources.font_language,
-            rem,
-            viewport,
-        );
-        for &index in active {
-            if let Some(s) = defs[index].and_then(TagDef::style) {
-                style.apply(s);
+                zone_of[index] = Some(state.zones.len());
+                let emit = |b: Option<&data::Behavior>| match b {
+                    Some(data::Behavior::Emit(name)) => Some(name.clone()),
+                    _ => None,
+                };
+                let mut zone = Zone {
+                    attribute: attribute.clone(),
+                    value: attribute.value().map(ToString::to_string),
+                    on_hover: emit(def.on_hover()),
+                    on_click: emit(def.on_click()),
+                    cursor: def.cursor(),
+                    spans: Vec::new(),
+                    hover_style: def.hover_style().cloned(),
+                    visited_style: def.visited_style().cloned(),
+                    visited: false,
+                    looks: Vec::new(),
+                };
+                zone.visited =
+                    zone.visited_style.is_some() && visited.is_some_and(|v| zone.is_visited(v));
+                state.zones.push(zone);
             }
         }
-        style
-    };
 
-    // First describe the spans; entities come once they are applied. Until then, zones, looks
-    // and the timeline refer to spans by index.
-    let mut specs: Vec<SpanSpec> = Vec::new();
-    let mut zone_spans: Vec<Vec<usize>> = vec![Vec::new(); state.zones.len()];
-    let mut look_spans: Vec<usize> = Vec::new();
-    let mut items: Vec<(usize, usize, usize)> = Vec::new();
-    for segment in marked.segments() {
-        match segment {
-            Segment::Text {
-                text,
-                active,
-                graphemes,
-                ..
-            } => {
-                let style = style_for(&active);
-                let zones: Vec<usize> = active.iter().filter_map(|&i| zone_of[i]).collect();
-                let dynamic = zones.iter().any(|&z| {
-                    let zone = &state.zones[z];
-                    zone.hover_style.is_some() || zone.visited_style.is_some()
-                });
-                let index = specs.len();
-                if dynamic {
-                    let look = state.looks.len();
-                    state.looks.push(DynamicLook {
-                        entity: Entity::PLACEHOLDER,
-                        image: false,
-                        base: Look::new(base_color),
-                        layers: active
-                            .iter()
-                            .map(|&i| {
-                                let style = defs[i].and_then(TagDef::style).cloned();
-                                (style.unwrap_or_default(), zone_of[i])
-                            })
-                            .collect(),
+        let style_for = |active: &[usize]| {
+            let mut style = StyleState::new(
+                base_font,
+                base_color,
+                resources.fonts,
+                resources.font_language,
+                rem,
+                viewport,
+            );
+            for &index in active {
+                if let Some(s) = defs[index].and_then(TagDef::style) {
+                    style.apply(s);
+                }
+            }
+            style
+        };
+
+        // First describe the spans; entities come once they are applied. Until then, zones, looks
+        // and the timeline refer to spans by index.
+        let mut specs: Vec<SpanSpec> = Vec::new();
+        let mut zone_spans: Vec<Vec<usize>> = vec![Vec::new(); state.zones.len()];
+        let mut look_spans: Vec<usize> = Vec::new();
+        let mut items: Vec<(usize, usize, usize)> = Vec::new();
+        for segment in marked.segments() {
+            match segment {
+                Segment::Text {
+                    text,
+                    active,
+                    graphemes,
+                    ..
+                } => {
+                    let style = style_for(&active);
+                    let zones: Vec<usize> = active.iter().filter_map(|&i| zone_of[i]).collect();
+                    let dynamic = zones.iter().any(|&z| {
+                        let zone = &state.zones[z];
+                        zone.hover_style.is_some() || zone.visited_style.is_some()
                     });
-                    look_spans.push(index);
-                    for &zone in &zones {
-                        state.zones[zone].looks.push(look);
-                    }
-                }
-                for &zone in &zones {
-                    zone_spans[zone].push(index);
-                }
-                let behaviors = active
-                    .iter()
-                    .filter_map(|&i| {
-                        let behavior = defs[i].and_then(TagDef::behavior)?;
-                        (behavior != PAUSE_BEHAVIOR)
-                            .then(|| (behavior.to_owned(), attributes[i].clone()))
-                    })
-                    .collect();
-                specs.push(SpanSpec {
-                    kind: SpanKind::Text {
-                        text: text.to_owned(),
-                        font: style.text_font(),
-                        look: style.look,
-                    },
-                    behaviors,
-                    zones,
-                    dynamic,
-                });
-                let timeline = &mut state.timeline;
-                items.push((index, timeline.units, graphemes.len()));
-                timeline.units += graphemes.len();
-            }
-            Segment::Point {
-                attribute: index,
-                active: around,
-                ..
-            } => {
-                let attribute = &attributes[index];
-                match defs[index] {
-                    Some(TagDef::Inline(inline)) => {
-                        // The style and zones of the tags around the point.
-                        let style = style_for(&around);
-                        let Some((image, icon)) =
-                            inline_image(inline, attribute, resources.icons, &style)
-                        else {
-                            continue;
-                        };
-                        state.viewport_icons |= style.viewport_used.get();
-                        let zones: Vec<usize> = around.iter().filter_map(|&i| zone_of[i]).collect();
-                        let index = specs.len();
-                        for &zone in &zones {
-                            zone_spans[zone].push(index);
-                        }
-                        // Tinted with the text color: follows hover and visited styles too.
-                        let dynamic = icon.tint == Some(IconTint::Text)
-                            && zones.iter().any(|&z| {
-                                let zone = &state.zones[z];
-                                zone.hover_style.is_some() || zone.visited_style.is_some()
-                            });
-                        if dynamic {
-                            let look = state.looks.len();
-                            state.looks.push(DynamicLook {
-                                entity: Entity::PLACEHOLDER,
-                                image: true,
-                                base: Look::new(base_color),
-                                layers: around
-                                    .iter()
-                                    .map(|&i| {
-                                        let style = defs[i].and_then(TagDef::style).cloned();
-                                        (style.unwrap_or_default(), zone_of[i])
-                                    })
-                                    .collect(),
-                            });
-                            look_spans.push(index);
-                            for &zone in &zones {
-                                state.zones[zone].looks.push(look);
-                            }
-                        }
-                        specs.push(SpanSpec {
-                            kind: SpanKind::Image {
-                                image,
-                                frames: icon.frames.clone(),
-                                fps: icon.fps,
-                            },
-                            behaviors: Vec::new(),
-                            zones,
-                            dynamic,
+                    let index = specs.len();
+                    if dynamic {
+                        let look = state.looks.len();
+                        state.looks.push(DynamicLook {
+                            entity: Entity::PLACEHOLDER,
+                            image: false,
+                            base: Look::new(base_color),
+                            layers: active
+                                .iter()
+                                .map(|&i| {
+                                    let style = defs[i].and_then(TagDef::style).cloned();
+                                    (style.unwrap_or_default(), zone_of[i])
+                                })
+                                .collect(),
                         });
-                        let timeline = &mut state.timeline;
-                        items.push((index, timeline.units, 1));
-                        timeline.units += 1;
-                    }
-                    Some(TagDef::Span(span)) => {
-                        if span.behavior.as_deref() == Some(PAUSE_BEHAVIOR) {
-                            let seconds = attribute.value().and_then(|v| v.as_f32()).unwrap_or(0.5);
-                            let timeline = &mut state.timeline;
-                            timeline.pauses.push((timeline.units, seconds.max(0.0)));
+                        look_spans.push(index);
+                        for &zone in &zones {
+                            state.zones[zone].looks.push(look);
                         }
-                        let timeline = &mut state.timeline;
-                        timeline.marks.push((timeline.units, state.points.len()));
-                        state.points.push(attribute.clone());
                     }
-                    _ => {}
+                    for &zone in &zones {
+                        zone_spans[zone].push(index);
+                    }
+                    let behaviors = active
+                        .iter()
+                        .filter_map(|&i| {
+                            let behavior = defs[i].and_then(TagDef::behavior)?;
+                            (behavior != PAUSE_BEHAVIOR)
+                                .then(|| (behavior.to_owned(), attributes[i].clone()))
+                        })
+                        .collect();
+                    specs.push(SpanSpec {
+                        kind: SpanKind::Text {
+                            text: text.to_owned(),
+                            font: style.text_font(),
+                            look: style.look,
+                        },
+                        behaviors,
+                        zones,
+                        dynamic,
+                    });
+                    let timeline = &mut state.timeline;
+                    items.push((index, timeline.units, graphemes.len()));
+                    timeline.units += graphemes.len();
+                }
+                Segment::Point {
+                    attribute: index,
+                    active: around,
+                    ..
+                } => {
+                    let attribute = &attributes[index];
+                    match defs[index] {
+                        Some(TagDef::Inline(inline)) => {
+                            // The style and zones of the tags around the point.
+                            let style = style_for(&around);
+                            let Some((image, icon)) = inline_image(
+                                inline,
+                                attribute,
+                                resources.icons,
+                                &style,
+                                self.warnings,
+                            ) else {
+                                continue;
+                            };
+                            state.viewport_icons |= style.viewport_used.get();
+                            let zones: Vec<usize> =
+                                around.iter().filter_map(|&i| zone_of[i]).collect();
+                            let index = specs.len();
+                            for &zone in &zones {
+                                zone_spans[zone].push(index);
+                            }
+                            // Tinted with the text color: follows hover and visited styles too.
+                            let dynamic = icon.tint == Some(IconTint::Text)
+                                && zones.iter().any(|&z| {
+                                    let zone = &state.zones[z];
+                                    zone.hover_style.is_some() || zone.visited_style.is_some()
+                                });
+                            if dynamic {
+                                let look = state.looks.len();
+                                state.looks.push(DynamicLook {
+                                    entity: Entity::PLACEHOLDER,
+                                    image: true,
+                                    base: Look::new(base_color),
+                                    layers: around
+                                        .iter()
+                                        .map(|&i| {
+                                            let style = defs[i].and_then(TagDef::style).cloned();
+                                            (style.unwrap_or_default(), zone_of[i])
+                                        })
+                                        .collect(),
+                                });
+                                look_spans.push(index);
+                                for &zone in &zones {
+                                    state.zones[zone].looks.push(look);
+                                }
+                            }
+                            specs.push(SpanSpec {
+                                kind: SpanKind::Image {
+                                    image,
+                                    frames: icon.frames.clone(),
+                                    fps: icon.fps,
+                                },
+                                behaviors: Vec::new(),
+                                zones,
+                                dynamic,
+                            });
+                            let timeline = &mut state.timeline;
+                            items.push((index, timeline.units, 1));
+                            timeline.units += 1;
+                        }
+                        Some(TagDef::Span(span)) => {
+                            if span.behavior.as_deref() == Some(PAUSE_BEHAVIOR) {
+                                let seconds =
+                                    attribute.value().and_then(|v| v.as_f32()).unwrap_or(0.5);
+                                let timeline = &mut state.timeline;
+                                timeline.pauses.push((timeline.units, seconds.max(0.0)));
+                            }
+                            let timeline = &mut state.timeline;
+                            timeline.marks.push((timeline.units, state.points.len()));
+                            state.points.push(attribute.clone());
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
-    }
 
-    let old = std::mem::take(&mut state.spans);
-    state.spans = apply_specs(commands, root, old, specs, behaviors);
-    let entity = |index: usize| state.spans[index].0;
-    for (zone, spans) in state.zones.iter_mut().zip(zone_spans) {
-        zone.spans = spans.into_iter().map(entity).collect();
+        let old = std::mem::take(&mut state.spans);
+        state.spans = apply_specs(commands, root, old, specs, self.behaviors, self.warnings);
+        let entity = |index: usize| state.spans[index].0;
+        for (zone, spans) in state.zones.iter_mut().zip(zone_spans) {
+            zone.spans = spans.into_iter().map(entity).collect();
+        }
+        for (look, index) in state.looks.iter_mut().zip(look_spans) {
+            look.entity = entity(index);
+        }
+        state.timeline.items = items
+            .into_iter()
+            .map(|(index, start, len)| (entity(index), start, len))
+            .collect();
     }
-    for (look, index) in state.looks.iter_mut().zip(look_spans) {
-        look.entity = entity(index);
-    }
-    state.timeline.items = items
-        .into_iter()
-        .map(|(index, start, len)| (entity(index), start, len))
-        .collect();
 }
 
 fn apply_behavior(
@@ -1242,12 +1306,11 @@ fn apply_behavior(
     behaviors: Option<&TagBehaviors>,
     name: &str,
     attribute: &Attribute,
+    warnings: &mut Warnings,
 ) {
     let applied = behaviors.is_some_and(|b| b.apply(name, &TagArgs::new(attribute), span));
-    if !applied {
-        warn_once(&format!(
-            "ramage-bevy: no behavior registered under \"{name}\" (register_tag_behavior)"
-        ));
+    if !applied && warnings.first(("no-behavior", name)) {
+        warn!("ramage-bevy: no behavior registered under \"{name}\" (register_tag_behavior)");
     }
 }
 
@@ -1257,6 +1320,7 @@ fn inline_image<'a>(
     attribute: &Attribute,
     icons: Option<&'a IconSetAsset>,
     style: &StyleState,
+    warnings: &mut Warnings,
 ) -> Option<(InlineImage, &'a IconAsset)> {
     match inline.source {
         data::InlineSource::Icon => {
@@ -1268,10 +1332,9 @@ fn inline_image<'a>(
                 .and_then(|icons| icons.icons.get(&name))
                 .filter(|icon| !icon.frames.is_empty())
             else {
-                warn_once(&format!(
-                    "ramage-bevy: unknown icon [{}={name}/]",
-                    attribute.name
-                ));
+                if warnings.first(("unknown-icon", &attribute.name, &name)) {
+                    warn!("ramage-bevy: unknown icon [{}={name}/]", attribute.name);
+                }
                 return None;
             };
             // The icon's own size, if it has one, replaces the tag's.
@@ -1352,16 +1415,46 @@ pub(crate) fn animate_icons(
     }
 }
 
-/// Logs a warning once per distinct message.
-fn warn_once(message: &str) {
-    use std::sync::{Mutex, OnceLock};
-    static SEEN: OnceLock<Mutex<bevy::platform::collections::HashSet<String>>> = OnceLock::new();
-    let seen = SEEN.get_or_init(Default::default);
-    if seen
-        .lock()
-        .map(|mut s| s.insert(message.to_owned()))
-        .unwrap_or(false)
-    {
-        warn!("{message}");
+/// The problems composition already logged, so that each is logged once: an unknown tag used
+/// by every text of a shop, or a text recomposed every frame, logs one warning.
+///
+/// Kept per `App` (a `Local` of [`compose`]). Problems are remembered by a hash of what
+/// identifies them, so that looking one up allocates nothing.
+#[derive(Debug, Default)]
+pub(crate) struct Warnings(bevy::platform::collections::HashSet<u64>);
+
+impl Warnings {
+    /// Forgotten past this many distinct problems, so that a text whose content changes every
+    /// frame cannot grow the set forever: each one may then be logged once more.
+    const CAPACITY: usize = 4096;
+
+    /// Whether the problem identified by `key` is new: log it only then.
+    fn first(&mut self, key: impl std::hash::Hash) -> bool {
+        use std::hash::BuildHasher;
+        let hash = bevy::platform::hash::FixedHasher.hash_one(key);
+        if self.0.len() >= Self::CAPACITY {
+            self.0.clear();
+        }
+        self.0.insert(hash)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_problem_is_logged_once() {
+        let mut warnings = Warnings::default();
+        assert!(warnings.first(("unknown-tag", "danger")));
+        assert!(!warnings.first(("unknown-tag", "danger")));
+        assert!(warnings.first(("unknown-tag", "gold")));
+        assert!(warnings.first(("unknown-icon", "icon", "danger")));
+        // Past its capacity, the set starts over instead of growing.
+        for index in 0..Warnings::CAPACITY {
+            warnings.first(("markup", index));
+        }
+        assert!(warnings.0.len() <= Warnings::CAPACITY);
+        assert!(warnings.first(("unknown-tag", "danger")));
     }
 }

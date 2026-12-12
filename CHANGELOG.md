@@ -13,6 +13,15 @@ the workspace share the same version.
 - Functions and builder methods whose only effect is their result are `#[must_use]`
   (`RamagePlugin::tags`, `Args::with`, `Locale::with_fallback`, `TagSheet::with`, `parse`,
   `escape`...): a builder call whose result is dropped is now a warning.
+- `Args::escaped` returns a `Cow<Args>`, borrowed when no string needs escaping: composing a
+  text or resolving a key no longer copies its arguments.
+- Each problem found while composing (unknown tag, icon or behavior, missing key, broken
+  markup) is logged once per `App`, instead of once per process for some and at every
+  recomposition for the markup ones: a text with an unclosed tag updated every frame logs one
+  warning.
+- Composition no longer negotiates the font set's `overrides` language every frame, only when
+  the language or the font set changes. A running reveal no longer rebuilds hash maps every
+  frame: what it needs is computed once per layout.
 - The published crates declare `rust-version = "1.97"`, the minimum of Bevy 0.20. The
   repository still builds with its pinned nightly; CI also checks the workspace on stable.
 

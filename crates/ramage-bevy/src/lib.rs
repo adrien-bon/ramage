@@ -272,32 +272,21 @@ fn track_asset_changes(
 /// color, behavior not registered...), once per [`RamageAssets::revision`], when every
 /// configured asset is loaded. The texts still render: what is wrong is ignored.
 fn report_asset_issues(
-    assets: Option<Res<RamageAssets>>,
-    server: Res<AssetServer>,
-    tag_sheets: Res<Assets<TagSheetAsset>>,
-    font_sets: Res<Assets<FontSetAsset>>,
-    icon_sets: Res<Assets<IconSetAsset>>,
+    data: rich_text::AssetData,
     behaviors: Option<Res<TagBehaviors>>,
     mut reported: Local<Option<u64>>,
 ) {
-    let Some(assets) = assets else {
+    let Some(revision) = data.assets.as_ref().map(|a| a.revision) else {
         return;
     };
-    if *reported == Some(assets.revision) {
+    if *reported == Some(revision) {
         return;
     }
     let empty = TagSheet::default();
-    let Some(resources) = rich_text::resources(
-        &assets,
-        &server,
-        &tag_sheets,
-        &font_sets,
-        &icon_sets,
-        &empty,
-    ) else {
+    let Some(resources) = data.resources(&empty) else {
         return;
     };
-    *reported = Some(assets.revision);
+    *reported = Some(revision);
     let fonts = resources.fonts.map(|f| &f.data);
     let sheet_issues = check_tag_sheet(resources.tags, fonts)
         .into_iter()

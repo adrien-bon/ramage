@@ -148,24 +148,36 @@ impl Args {
     }
 
     /// The same arguments with every string [`escape`]d, ready to be inserted into a message
-    /// that will be parsed: a value cannot inject tags.
+    /// that will be parsed: a value cannot inject tags. Borrowed when no string needs it (the
+    /// usual case), so that nothing is copied.
+    ///
+    /// ```
+    /// use std::borrow::Cow;
+    /// use ramage_core::{ArgValue, Args};
+    ///
+    /// let args = Args::new().with("name", "[b]Ada[/b]").with("gold", 3);
+    /// assert_eq!(args.escaped().get("name"), Some(&ArgValue::from(r"\[b\]Ada\[/b\]")));
+    /// assert!(matches!(Args::new().with("name", "Ada").escaped(), Cow::Borrowed(_)));
+    /// ```
     #[must_use]
-    pub fn escaped(&self) -> Args {
-        Args(
+    pub fn escaped(&self) -> Cow<'_, Args> {
+        let needs_escape =
+            |value: &ArgValue| matches!(value, ArgValue::String(s) if s.contains(['[', ']', '\\']));
+        if !self.0.iter().any(|(_, value)| needs_escape(value)) {
+            return Cow::Borrowed(self);
+        }
+        Cow::Owned(Args(
             self.0
                 .iter()
                 .map(|(name, value)| {
                     let value = match value {
-                        ArgValue::String(s) => match escape(s) {
-                            Cow::Borrowed(_) => value.clone(),
-                            Cow::Owned(s) => ArgValue::String(s),
-                        },
+                        ArgValue::String(s) => ArgValue::String(escape(s).into_owned()),
                         _ => value.clone(),
                     };
                     (name.clone(), value)
                 })
                 .collect(),
-        )
+        ))
     }
 }
 

@@ -132,16 +132,68 @@ pub struct RevealFinished {
     pub entity: Entity,
 }
 
-/// The full layout of a revealed text, kept to cut it down as the reveal progresses.
+/// The full layout of a revealed text, kept to cut it down as the reveal progresses, with what
+/// cutting needs computed once per layout rather than once per frame.
 #[derive(Component, Debug, Default)]
 pub struct RevealLayout {
     glyphs: Vec<PositionedGlyph>,
     runs: Vec<RunGeometry>,
     boxes: Vec<(Entity, bevy::text::InlineBoxKind, Rect)>,
+    /// For each glyph of `glyphs`, its rank in its section, from 1.
+    ranks: Vec<usize>,
+    /// Number of glyphs of each section, by section index.
+    counts: Vec<usize>,
+    /// Units of each section, by section index: first unit and number of units. `None` for a
+    /// section that is not ours (the root's own empty text), always shown.
+    sections: Vec<Option<(usize, usize)>>,
+    /// Units of each inline box of `boxes`, as in `sections`.
+    box_units: Vec<Option<(usize, usize)>>,
     /// Tick of our last write, to tell it apart from a new layout.
     written: Option<Tick>,
     /// Units shown by the last write.
     applied: Option<usize>,
+}
+
+impl RevealLayout {
+    /// Keeps the full layout of a new layout, and ranks its glyphs in their sections.
+    fn keep(&mut self, info: &TextLayoutInfo) {
+        self.glyphs = info.glyphs.clone();
+        self.runs = info.run_geometry.clone();
+        self.boxes = info.inline_boxes.clone();
+        self.counts.clear();
+        self.ranks = self
+            .glyphs
+            .iter()
+            .map(|glyph| {
+                let section = glyph.section_index as usize;
+                if self.counts.len() <= section {
+                    self.counts.resize(section + 1, 0);
+                }
+                self.counts[section] += 1;
+                self.counts[section]
+            })
+            .collect();
+    }
+
+    /// Finds the units of each section and inline box, from the reveal timeline.
+    fn index(&mut self, block: &ComputedTextBlock, state: &RichTextState) {
+        let items: HashMap<Entity, (usize, usize)> = state
+            .timeline
+            .items
+            .iter()
+            .map(|&(entity, start, len)| (entity, (start, len)))
+            .collect();
+        self.sections = block
+            .entities()
+            .iter()
+            .map(|section| items.get(&section.entity).copied())
+            .collect();
+        self.box_units = self
+            .boxes
+            .iter()
+            .map(|(entity, _, _)| items.get(entity).copied())
+            .collect();
+    }
 }
 
 /// Advances every running reveal.
@@ -212,29 +264,31 @@ pub(crate) fn advance(
     }
 }
 
+/// A revealed text, as [`apply`] reads it.
+type RevealedText = (
+    &'static Reveal,
+    Ref<'static, RichTextState>,
+    Ref<'static, ComputedTextBlock>,
+    &'static mut TextLayoutInfo,
+    &'static mut RevealLayout,
+);
+
 /// Cuts the layout of revealed texts down to what is shown. Runs after the UI layout.
-pub(crate) fn apply(
-    mut texts: Query<(
-        &Reveal,
-        &RichTextState,
-        &ComputedTextBlock,
-        &mut TextLayoutInfo,
-        &mut RevealLayout,
-    )>,
-) {
+pub(crate) fn apply(mut texts: Query<RevealedText>) {
     for (reveal, state, block, mut info, mut full) in &mut texts {
         let relaid = info.is_changed() && Some(info.last_changed()) != full.written;
         if relaid {
-            full.glyphs = info.glyphs.clone();
-            full.runs = info.run_geometry.clone();
-            full.boxes = info.inline_boxes.clone();
+            full.keep(&info);
+        }
+        if relaid || state.is_changed() || block.is_changed() {
+            full.index(&block, &state);
             full.applied = None;
         }
         let shown = reveal.shown();
         if full.applied == Some(shown) {
             continue;
         }
-        let layout = cut(&full, block, state, shown);
+        let layout = cut(&full, shown);
         info.glyphs = layout.0;
         info.run_geometry = layout.1;
         info.inline_boxes = layout.2;
@@ -267,52 +321,31 @@ type Layout = (
 );
 
 /// The part of the layout covering the first `shown` units.
-fn cut(
-    full: &RevealLayout,
-    block: &ComputedTextBlock,
-    state: &RichTextState,
-    shown: usize,
-) -> Layout {
-    let items: HashMap<Entity, (usize, usize)> = state
-        .timeline
-        .items
-        .iter()
-        .map(|&(entity, start, len)| (entity, (start, len)))
-        .collect();
-    // Units shown, out of the units, of each section (text span or image).
-    let sections: Vec<(usize, usize)> = block
-        .entities()
-        .iter()
-        .map(|section| match items.get(&section.entity) {
-            Some(&(start, len)) => (shown.saturating_sub(start).min(len), len),
-            // Not ours (the root's own empty text): always shown.
-            None => (usize::MAX, usize::MAX),
-        })
-        .collect();
-    let section = |index: u32| sections.get(index as usize).copied().unwrap_or((0, 0));
+fn cut(full: &RevealLayout, shown: usize) -> Layout {
+    // Units shown, out of the units, of a section (text span or image).
+    let units = |units: Option<&Option<(usize, usize)>>| match units {
+        Some(Some((start, len))) => (shown.saturating_sub(*start).min(*len), *len),
+        // Not ours (the root's own empty text): always shown.
+        Some(None) => (usize::MAX, usize::MAX),
+        None => (0, 0),
+    };
+    let section = |index: u32| units(full.sections.get(index as usize));
 
     // Glyphs: in each section, the first glyphs in proportion to the units shown (glyphs and
     // graphemes match one to one in most scripts, and always at section boundaries).
-    let mut glyph_counts: HashMap<u32, usize> = HashMap::default();
-    for glyph in &full.glyphs {
-        *glyph_counts.entry(glyph.section_index).or_default() += 1;
-    }
-    let mut seen: HashMap<u32, usize> = HashMap::default();
     let glyphs: Vec<PositionedGlyph> = full
         .glyphs
         .iter()
-        .filter(|glyph| {
+        .zip(&full.ranks)
+        .filter(|(glyph, rank)| {
             let (shown, len) = section(glyph.section_index);
-            let count = glyph_counts[&glyph.section_index];
-            let index = seen.entry(glyph.section_index).or_default();
-            *index += 1;
             if shown >= len {
                 return true;
             }
-            let visible = (shown * count).div_ceil(len.max(1));
-            *index <= visible
+            let count = full.counts[glyph.section_index as usize];
+            **rank <= (shown * count).div_ceil(len.max(1))
         })
-        .cloned()
+        .map(|(glyph, _)| glyph.clone())
         .collect();
 
     // Underlines and backgrounds: whole runs of fully shown sections, cut at the last shown
@@ -343,12 +376,9 @@ fn cut(
     let boxes = full
         .boxes
         .iter()
-        .filter(|(entity, _, _)| {
-            items
-                .get(entity)
-                .is_none_or(|&(start, len)| shown >= start + len)
-        })
-        .cloned()
+        .zip(&full.box_units)
+        .filter(|(_, units)| units.is_none_or(|(start, len)| shown >= start + len))
+        .map(|(inline, _)| *inline)
         .collect();
     (glyphs, runs, boxes)
 }

@@ -1166,3 +1166,57 @@ fn tag_events_name_the_camera_of_the_text() {
 
 #[derive(Resource, Default)]
 struct Cameras(Vec<Option<Entity>>);
+
+/// A font handle that names no file, told apart by its number.
+fn font(n: u128) -> Handle<Font> {
+    Handle::Uuid(
+        bevy::asset::uuid::Uuid::from_u128(n),
+        std::marker::PhantomData,
+    )
+}
+
+#[test]
+fn font_overrides_follow_the_language() {
+    use ramage_bevy::{
+        Locale,
+        assets::{FontFaces, FontSetAsset},
+    };
+    let mut app = app(SHEET);
+    let faces = |n| FontFaces {
+        regular: font(n),
+        bold: None,
+        italic: None,
+        bold_italic: None,
+    };
+    let fonts = app
+        .world_mut()
+        .resource_mut::<Assets<FontSetAsset>>()
+        .add(FontSetAsset {
+            data: from_jsonc(
+                r#"{
+                    "aliases": { "body": { "regular": "a.ttf" }, "body_cjk": { "regular": "b.ttf" } },
+                    "default": "body",
+                    "overrides": { "ja": { "body": "body_cjk" } }
+                }"#,
+            )
+            .unwrap(),
+            families: [("body".to_owned(), faces(1)), ("body_cjk".to_owned(), faces(2))]
+                .into_iter()
+                .collect(),
+            fallback: Vec::new(),
+        });
+    app.world_mut().resource_mut::<RamageAssets>().fonts = Some(fonts);
+    let root = spawn(&mut app, "text");
+    let face = |app: &mut App| {
+        let span = spans(app, root)[0];
+        app.world().get::<TextFont>(span).unwrap().font.clone()
+    };
+    assert_eq!(face(&mut app), FontSource::Handle(font(1)));
+    // `ja-JP` uses the overrides written for `ja`.
+    app.insert_resource(Locale::new("ja-JP"));
+    app.update();
+    assert_eq!(face(&mut app), FontSource::Handle(font(2)));
+    app.insert_resource(Locale::new("fr"));
+    app.update();
+    assert_eq!(face(&mut app), FontSource::Handle(font(1)));
+}

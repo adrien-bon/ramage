@@ -15,7 +15,7 @@ use bevy::{
 use ramage_core::{Properties, assets::Cursor};
 
 use crate::{
-    geometry::{BlockQuery, span_rects},
+    geometry::{BlockQuery, Geometry},
     rich_text::{RichSpan, RichTextState, Zone, restyle},
 };
 
@@ -53,26 +53,20 @@ impl TagInfo {
     }
 
     /// The information of a zone, under the event name `name`.
-    pub(crate) fn new(
-        name: &str,
-        root: Entity,
-        zone: &Zone,
-        parents: &Query<&ChildOf>,
-        blocks: &BlockQuery,
-    ) -> Self {
+    pub(crate) fn new(name: &str, root: Entity, zone: &Zone, geometry: &Geometry) -> Self {
         let attribute = &zone.attribute;
         Self {
             name: name.to_owned(),
             tag: attribute.name.clone(),
-            value: attribute.value().map(ToString::to_string),
+            value: zone.value.clone(),
             properties: attribute.properties.clone(),
             spans: zone.spans.clone(),
             rects: zone
                 .spans
                 .iter()
-                .flat_map(|span| span_rects(*span, parents, blocks))
+                .flat_map(|span| geometry.span_rects(*span))
                 .collect(),
-            camera: blocks.camera(root),
+            camera: geometry.blocks.camera(root),
         }
     }
 }
@@ -186,8 +180,7 @@ pub(crate) fn track_hover(
     spans: Query<&RichSpan>,
     probe: Query<(), With<RichTextState>>,
     mut roots: Query<(Entity, &mut RichTextState)>,
-    blocks: BlockQuery,
-    parents: Query<&ChildOf>,
+    geometry: Geometry,
     windows: Query<(Entity, Option<&CursorIcon>), With<Window>>,
     mut cursor: Local<CursorOverride>,
 ) {
@@ -214,7 +207,9 @@ pub(crate) fn track_hover(
                 None => (None, None),
             };
             for entity in hits.keys() {
-                if let Some((root, zones)) = zones_at(*entity, position, &spans, &probe, &blocks) {
+                if let Some((root, zones)) =
+                    zones_at(*entity, position, &spans, &probe, &geometry.blocks)
+                {
                     let entry = now.entry(root).or_default();
                     entry.0.extend_from_slice(zones);
                     entry.1 = entry.1.or(position);
@@ -241,7 +236,7 @@ pub(crate) fn track_hover(
             if let Some(name) = &zone.on_hover {
                 commands.trigger(TagUnhovered {
                     entity: root,
-                    info: TagInfo::new(name, root, zone, &parents, &blocks),
+                    info: TagInfo::new(name, root, zone, &geometry),
                 });
             }
         }
@@ -251,7 +246,7 @@ pub(crate) fn track_hover(
             if let (Some(name), Some(pointer)) = (&zone.on_hover, pointer) {
                 commands.trigger(TagHovered {
                     entity: root,
-                    info: TagInfo::new(name, root, zone, &parents, &blocks),
+                    info: TagInfo::new(name, root, zone, &geometry),
                     pointer,
                 });
             }
@@ -331,8 +326,7 @@ pub(crate) fn on_click(
     spans: Query<&RichSpan>,
     probe: Query<(), With<RichTextState>>,
     roots: Query<&RichTextState>,
-    blocks: BlockQuery,
-    parents: Query<&ChildOf>,
+    geometry: Geometry,
 ) {
     // Clicks bubble up from spans to the root: handle each click once, where it started.
     // Only the primary button clicks a tag: the others are free for the game (a middle click
@@ -343,8 +337,13 @@ pub(crate) fn on_click(
         return;
     }
     let position = click.pointer.position;
-    let Some((root, zones)) = zones_at(click.entity, Some(position), &spans, &probe, &blocks)
-    else {
+    let Some((root, zones)) = zones_at(
+        click.entity,
+        Some(position),
+        &spans,
+        &probe,
+        &geometry.blocks,
+    ) else {
         return;
     };
     let Ok(state) = roots.get(root) else {
@@ -357,7 +356,7 @@ pub(crate) fn on_click(
         if let Some(name) = &zone.on_click {
             commands.trigger(TagClicked {
                 entity: root,
-                info: TagInfo::new(name, root, zone, &parents, &blocks),
+                info: TagInfo::new(name, root, zone, &geometry),
                 pointer: position,
             });
         }

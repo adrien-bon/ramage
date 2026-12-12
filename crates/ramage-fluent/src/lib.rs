@@ -327,7 +327,10 @@ mod tests {
     #[test]
     fn escaped_arguments_cannot_inject_tags() {
         let en = resolver(&[("en", EN)]);
-        let args = Args::new().with("name", "[b]Mallory[/b]").escaped();
+        let args = Args::new()
+            .with("name", "[b]Mallory[/b]")
+            .escaped()
+            .into_owned();
         let text = en.resolve("hello", &args).unwrap();
         let marked = ramage_bevy::core::parse(&text).unwrap();
         assert_eq!(marked.text(), "Hello, [b]Mallory[/b]!");

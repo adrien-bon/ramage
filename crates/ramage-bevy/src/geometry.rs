@@ -50,13 +50,22 @@ impl BlockQuery<'_, '_> {
     }
 }
 
-/// Rectangles of a span (one per visual line) or of an inline image, in logical coordinates of
-/// the render target of the text's UI camera. Empty until the text has been laid out.
-pub(crate) fn span_rects(
-    entity: Entity,
-    parents: &Query<&ChildOf>,
-    blocks: &BlockQuery,
-) -> Vec<Rect> {
+/// Layout data of text blocks, and the hierarchy to find the block of a span.
+#[derive(SystemParam)]
+pub(crate) struct Geometry<'w, 's> {
+    pub(crate) blocks: BlockQuery<'w, 's>,
+    parents: Query<'w, 's, &'static ChildOf>,
+}
+
+impl Geometry<'_, '_> {
+    /// Rectangles of a span (one per visual line) or of an inline image, in logical coordinates
+    /// of the render target of the text's UI camera. Empty until the text has been laid out.
+    pub(crate) fn span_rects(&self, entity: Entity) -> Vec<Rect> {
+        span_rects(entity, &self.parents, &self.blocks)
+    }
+}
+
+fn span_rects(entity: Entity, parents: &Query<&ChildOf>, blocks: &BlockQuery) -> Vec<Rect> {
     let mut root = entity;
     while !blocks.blocks.contains(root) {
         let Ok(child_of) = parents.get(root) else {
