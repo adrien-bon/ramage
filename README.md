@@ -60,6 +60,56 @@ Tag behaviors written in Rust drive [`bevy_nested_tooltips`](https://crates.io/c
 
 ![Nested tooltips and a highlighted panel](media/nested-tooltips.gif)
 
+## Getting started
+
+Add Bevy and `ramage-bevy` to your `Cargo.toml`:
+
+```toml
+[dependencies]
+bevy = "0.20"
+ramage-bevy = "0.1"
+```
+
+Declare your tags in a tag sheet, `assets/ui/tags.jsonc`:
+
+```jsonc
+{
+  "tags": {
+    "b":    { "style": { "font": { "variant": "bold" } } },
+    "gold": { "style": { "color": "#d4a017" } },
+    "term": { "span": {
+      "style": { "color": "#7fb3ff", "underline": true },
+      "hoverStyle": { "color": "#b3d1ff" },
+      "cursor": "help"
+    } }
+  }
+}
+```
+
+Then add `RamagePlugin` and spawn a `RichText` in `src/main.rs`:
+
+```rust
+use bevy::prelude::*;
+use ramage_bevy::prelude::*;
+
+fn main() {
+    App::new()
+        .add_plugins((DefaultPlugins, RamagePlugin::default().tags("ui/tags.jsonc")))
+        .add_systems(Startup, setup)
+        .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
+        .run();
+}
+
+fn setup(mut commands: Commands) {
+    commands.spawn(Camera2d);
+    commands.spawn(RichText::literal(
+        "The [term=iron_price]iron[/term] price rises by [b][gold]+18%[/gold][/b].",
+    ));
+}
+```
+
+Run it with `cargo run`: hovering "iron" highlights it and logs the event. With no font file, `[b]` sets the weight of the text's own font; fonts and icons are declared in two more JSONC files, given to `.fonts(…)` and `.icons(…)`. Enable Bevy's `file_watcher` feature to edit the sheet while the game runs. The [guide](#guide) covers the rest, and the [`rich-text`](examples/rich-text/assets) example has a complete asset folder.
+
 ## Crates
 
 | Crate | Role | Bevy |
