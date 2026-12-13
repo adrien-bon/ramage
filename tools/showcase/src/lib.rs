@@ -458,8 +458,6 @@ fn resize(window: &mut Window, width: f32, height: f32) {
 
 /// Sets the window's scale factor to the ratio between its actual width, in pixels, and the
 /// requested one: the UI is laid out for the requested size whatever the window manager did.
-/// (`UiScale` would do the same, but ramage's hit test of inline icons does not take it into
-/// account.)
 fn fit_scale_factor(timeline: Res<Timeline>, mut window: Single<&mut Window, With<PrimaryWindow>>) {
     let Some(reference) = timeline.reference_width else {
         return;

@@ -109,7 +109,8 @@ the workspace share the same version.
   - `TagHovered`, `TagUnhovered` and `TagClicked` on interactive spans. They deref to a
     `TagInfo`: the tag's name, value, properties, spans, on-screen rectangles and `camera`
     (the UI camera of the text, to put a tooltip on the same camera; rectangles and
-    `anchor()` are in logical coordinates of its render target); inline images inside a tag
+    `anchor()` are in logical coordinates of its render target, whatever the `UiScale`, like
+    pointer positions); inline images inside a tag
     count too. `pointer` is a `Vec2`. Only the primary button clicks. A hovered tag gets
     `TagUnhovered` when it disappears (new text, `RichText` removed, entity despawned), but
     stays hovered, without events, when the text is recomposed and the same tag is still
