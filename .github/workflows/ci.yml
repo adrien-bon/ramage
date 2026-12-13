@@ -82,22 +82,23 @@ jobs:
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
 
-  stable:
-    name: stable Rust
+  msrv:
+    name: minimum Rust (1.97.1)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       # The repository builds with the pinned nightly; users of the published crates build
-      # them with their own toolchain, usually stable: check that no nightly feature crept in.
-      - run: rustup toolchain install stable --profile minimal
+      # them with their own toolchain: check that the workspace builds on the minimum version
+      # declared by `rust-version`, so no nightly feature or newer API crept in.
+      - run: rustup toolchain install 1.97.1 --profile minimal
       # Bevy's `ui` profile links udev (gamepads) and Wayland.
       - name: System dependencies
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@v2
         with:
-          key: stable
+          key: msrv
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
-      - run: cargo +stable check --workspace --all-features --all-targets
+      - run: cargo +1.97.1 check --workspace --all-features --all-targets
 
   assets:
     name: example assets

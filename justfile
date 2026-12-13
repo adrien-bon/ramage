@@ -19,10 +19,11 @@ core:
 docs:
     RUSTDOCFLAGS="--cfg docsrs -D warnings" cargo doc --workspace --all-features --no-deps --exclude ramage-compat-tests
 
-# Checks that the workspace builds on stable Rust, as users of the published crates build it.
+# Checks that the workspace builds on its minimum Rust version (`rust-version`), with no
+# nightly feature, as users of the published crates build it.
 # (The dev container's cargo config passes nightly flags: run it outside, or in CI.)
-stable:
-    cargo +stable check --workspace --all-features --all-targets
+msrv:
+    cargo +1.97.1 check --workspace --all-features --all-targets
 
 # Checks the assets of every example; their fonts come from the `shared://` source.
 # The showcase themes are checked as the tag sheet of the `rich-text` example they replace.

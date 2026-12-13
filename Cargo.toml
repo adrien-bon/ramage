@@ -8,9 +8,9 @@ exclude = ["examples/shared"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-# Bevy 0.20 needs Rust 1.97. The repository builds with the nightly of rust-toolchain.toml;
+# Bevy 0.20 needs Rust 1.97.1. The repository builds with the nightly of rust-toolchain.toml;
 # this is the minimum for users of the published crates.
-rust-version = "1.97"
+rust-version = "1.97.1"
 repository = "https://github.com/adrien-bon/ramage"
 
 [workspace.dependencies]
