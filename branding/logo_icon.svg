@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t">
-  <title id="t">ramage: a bird singing on a leafy branch, between square brackets</title>
+  <title id="t">ramage: a great tit perched on a leafy branch, between square brackets</title>
   <!-- Brackets: the markup. -->
   <g fill="none" stroke="#d0912a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
     <path d="M72 32H32V224H72"/>
@@ -13,8 +13,17 @@
     <path d="M154 167C172 178 174 192 168 206C152 198 146 182 154 167Z"/>
     <path d="M196 173C188 158 192 144 204 136C212 150 210 164 196 173Z"/>
   </g>
-  <!-- Bird: the song. -->
-  <path d="M70 132L102 108C108 80 124 64 146 64C160 64 169 71 172 81L188 78L174 92L186 99L171 102C167 138 146 160 120 162C104 160 94 150 90 138Z" fill="#3b82c4" stroke="none"/>
-  <path d="M104 112C122 104 140 110 148 120C138 138 118 144 102 134Z" fill="#9cc7ea" stroke="none"/>
-  <circle cx="152" cy="83" r="5" fill="#fff" stroke="none"/>
+  <!-- Bird: a great tit, the song. -->
+  <path d="M122 152L118 162M136 150L136 164" fill="none" stroke="#5a4a3a" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M94 148L60 160Q60 170 70 168L102 156Z" fill="#4f6f8f" stroke="none"/>
+  <path d="M86 152C100 128 124 104 152 94C170 88 184 98 182 114C180 136 160 152 132 156C114 158 98 156 86 152Z" fill="#7d9a5c" stroke="none"/>
+  <path d="M182 114C180 136 160 152 132 156C120 157 110 156 102 154C134 146 150 130 156 112C164 106 176 106 182 114Z" fill="#f2c230" stroke="none"/>
+  <path d="M172 120C170 134 162 146 150 152" fill="none" stroke="#1d1d1f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M100 146C112 126 132 114 150 118C146 136 126 150 100 146Z" fill="#5d7f9e" stroke="none"/>
+  <path d="M110 140C122 130 134 126 146 126" fill="none" stroke="#f4f4f0" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M140 104C142 90 156 86 168 88C178 90 184 100 182 112C168 114 152 114 140 104Z" fill="#1d1d1f" stroke="none"/>
+  <path d="M148 112C154 106 166 106 174 114C166 122 154 120 148 112Z" fill="#f4f4f0" stroke="none"/>
+  <path d="M179 103L196 108L179 113Z" fill="#3a3a3a" stroke="none"/>
+  <circle cx="166" cy="100" r="5" fill="#1d1712" stroke="none"/>
+  <circle cx="167.6" cy="98.4" r="1.7" fill="#fff" stroke="none"/>
 </svg>
