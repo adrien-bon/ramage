@@ -19,7 +19,6 @@ csv.workspace = true
 fluent-syntax.workspace = true
 ramage-core = { workspace = true, features = ["schema"] }
 serde.workspace = true
-walkdir.workspace = true
 
 [lints]
 workspace = true

@@ -24,6 +24,7 @@ clap = { version = "4.6", features = ["derive"] }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 csv = "1.4"
 fluent-bundle = "0.16"
+# The 0.13 line that fluent-bundle 0.16 uses, with unic-langid: 0.14 moves to icu_locid.
 fluent-langneg = "0.13"
 fluent-syntax = "0.12"
 proptest = "1.12"
@@ -34,7 +35,6 @@ thiserror = "2.0"
 unic-langid = "0.9"
 unicode-normalization = "0.1.26"
 unicode-segmentation = "1.13"
-walkdir = "2.5"
 yarnspinner = "0.10.0"
 
 [workspace.lints.rust]

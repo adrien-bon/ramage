@@ -15,7 +15,6 @@ use ramage_core::{
     assets::from_jsonc,
     strings::{StringTable, interpolate, placeholders},
 };
-use walkdir::WalkDir;
 
 use crate::{assets::display, report::Report};
 
@@ -41,16 +40,30 @@ pub(crate) struct Text {
 }
 
 /// Every file with one of the extensions under `dir`, sorted.
+///
+/// Symbolic links are not followed and unreadable entries are skipped.
 fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = WalkDir::new(dir)
-        .into_iter()
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file())
-        .map(|e| e.into_path())
-        .filter(|p| p.extension().is_some_and(|e| e == extension))
-        .collect();
+    let mut files = Vec::new();
+    collect_files(dir, extension, &mut files);
     files.sort();
     files
+}
+
+fn collect_files(dir: &Path, extension: &str, files: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_files(&path, extension, files);
+        } else if file_type.is_file() && path.extension().is_some_and(|e| e == extension) {
+            files.push(path);
+        }
+    }
 }
 
 /// The language of a file under `<locales>/<language>/`.
