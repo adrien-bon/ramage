@@ -359,29 +359,26 @@ pub(crate) fn cut_tile(atlas: &Image, grid: &data::IconAtlas, index: u32) -> Res
 
 #[cfg(test)]
 mod tests {
-    use bevy::{
-        asset::RenderAssetUsages,
-        render::render_resource::{Extent3d, TextureDimension, TextureFormat},
-    };
-
     use super::*;
 
-    /// A 1-byte-per-pixel atlas whose pixels hold their own `x + 10 * y`.
+    /// An RGBA atlas whose pixels hold their own `x + 10 * y` in red. (Built from the default
+    /// image, which needs neither `bevy_render` nor `wgpu-types` to name its format.)
     fn atlas(width: u32, height: u32) -> Image {
-        let data = (0..height)
-            .flat_map(|y| (0..width).map(move |x| (x + 10 * y) as u8))
-            .collect();
-        Image::new(
-            Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            data,
-            TextureFormat::R8Unorm,
-            RenderAssetUsages::default(),
-        )
+        let mut image = Image::default();
+        let size = &mut image.texture_descriptor.size;
+        size.width = width;
+        size.height = height;
+        image.data = Some(
+            (0..height)
+                .flat_map(|y| (0..width).flat_map(move |x| [(x + 10 * y) as u8, 0, 0, 255]))
+                .collect(),
+        );
+        image
+    }
+
+    /// The red channel of each pixel of a tile.
+    fn reds(tile: Image) -> Vec<u8> {
+        tile.data.unwrap().iter().step_by(4).copied().collect()
     }
 
     #[test]
@@ -398,9 +395,9 @@ mod tests {
         let image = atlas(7, 7);
         let tile = cut_tile(&image, &grid, 3).unwrap();
         assert_eq!(tile.texture_descriptor.size.width, 2);
-        assert_eq!(tile.data.unwrap(), [54, 55, 64, 65]);
+        assert_eq!(reds(tile), [54, 55, 64, 65]);
         let first = cut_tile(&image, &grid, 0).unwrap();
-        assert_eq!(first.data.unwrap(), [21, 22, 31, 32]);
+        assert_eq!(reds(first), [21, 22, 31, 32]);
         assert!(cut_tile(&image, &grid, 4).is_err());
     }
 }
