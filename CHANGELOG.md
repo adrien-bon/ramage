@@ -8,6 +8,8 @@ the workspace share the same version.
 
 ## [Unreleased]
 
+## v0.2.0
+
 ### Changed
 
 - **Breaking:** the arguments of a text are given with the builder `RichText::with(name,
