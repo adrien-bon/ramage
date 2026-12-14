@@ -15,7 +15,7 @@
 //!     ))
 //!     .insert_resource(Locale::new("fr").with_fallback("en"))
 //!     .add_systems(Startup, |mut commands: Commands| {
-//!         commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
+//!         commands.spawn_scene(bsn! { RichText::key("iron-price").with("pct", 18) });
 //!     });
 //! ```
 //!

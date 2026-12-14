@@ -43,17 +43,11 @@ fn resolves_and_switches_language() {
     .insert_resource(Locale::new("en"));
     let price = app
         .world_mut()
-        .spawn(RichText::key_with(
-            "iron-price",
-            Args::new().with("pct", 18),
-        ))
+        .spawn(RichText::key("iron-price").with("pct", 18))
         .id();
     let greeting = app
         .world_mut()
-        .spawn(RichText::key_with(
-            "greeting",
-            Args::new().with("name", "[b]Mallory[/b]"),
-        ))
+        .spawn(RichText::key("greeting").with("name", "[b]Mallory[/b]"))
         .id();
     let quit = app.world_mut().spawn(RichText::key("menu-quit")).id();
     run_until(&mut app, |app| !shown(app, price).is_empty());

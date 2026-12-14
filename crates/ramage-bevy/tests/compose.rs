@@ -19,7 +19,7 @@ use bevy::{
     window::{CursorIcon, PrimaryWindow, SystemCursorIcon, WindowRef},
 };
 use ramage_bevy::{
-    AnimatedIcon, Args, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked,
+    AnimatedIcon, RamageAssets, RamagePlugin, RichSpan, RichText, RichTextState, TagClicked,
     TagHovered, TagUnhovered,
     assets::{IconAsset, IconSetAsset, TagSheetAsset},
     core::assets::{IconTint, TagDef, TagSheet, TextStyle, from_jsonc},
@@ -523,10 +523,11 @@ fn literal_arguments_are_escaped() {
     let mut app = app(SHEET);
     let root = app
         .world_mut()
-        .spawn(RichText::literal_with(
-            "Hi [b]{name}[/b] {gold} {missing}",
-            Args::new().with("name", "[u]Mallory[/u]").with("gold", 42),
-        ))
+        .spawn(
+            RichText::literal("Hi [b]{name}[/b] {gold} {missing}")
+                .with("name", "[u]Mallory[/u]")
+                .with("gold", 42),
+        )
         .id();
     app.update();
     assert_eq!(
@@ -777,7 +778,7 @@ fn an_icon_before_a_closing_tag_belongs_to_the_tag() {
 
 /// Spawns a literal with a `{n}` argument.
 fn spawn_with(app: &mut App, text: &str, n: i32) -> Entity {
-    let rich = RichText::literal_with(text, Args::new().with("n", n));
+    let rich = RichText::literal(text).with("n", n);
     let root = app.world_mut().spawn(rich).id();
     app.update();
     root

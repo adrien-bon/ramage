@@ -27,14 +27,16 @@ use crate::rich_text::RichTextState;
 /// # use bevy::prelude::*;
 /// # use ramage_bevy::prelude::*;
 /// # fn setup(mut commands: Commands) {
-/// commands.spawn((
-///     RichText::literal("Well…[pause=0.8/] the [b]iron[/b] price rises."),
-///     Reveal::per_second(30.0),
-/// ));
+/// commands.spawn_scene(bsn! {
+///     RichText::literal("Well…[pause=0.8/] the [b]iron[/b] price rises.")
+///     Reveal { speed: 45.0 }
+/// });
 /// # }
 /// ```
+///
+/// The default reveals [`Reveal::DEFAULT_SPEED`] units per second.
 #[derive(Component, Reflect, Debug, Clone)]
-#[reflect(Component, Debug, Clone)]
+#[reflect(Component, Default, Debug, Clone)]
 #[require(RevealLayout)]
 pub struct Reveal {
     /// Units revealed per second.
@@ -49,7 +51,16 @@ pub struct Reveal {
     finished: bool,
 }
 
+impl Default for Reveal {
+    fn default() -> Self {
+        Self::per_second(Self::DEFAULT_SPEED)
+    }
+}
+
 impl Reveal {
+    /// Units per second of the default reveal.
+    pub const DEFAULT_SPEED: f32 = 30.0;
+
     /// Reveals `speed` units per second.
     #[must_use]
     pub fn per_second(speed: f32) -> Self {
