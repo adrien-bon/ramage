@@ -86,7 +86,7 @@ Declare your tags in a tag sheet, `assets/ui/tags.jsonc`:
 }
 ```
 
-Then add `RamagePlugin` and spawn a `RichText` in `src/main.rs`:
+Then add `RamagePlugin` and spawn a `RichText` in a scene, in `src/main.rs`:
 
 ```rust
 use bevy::prelude::*;
@@ -96,15 +96,21 @@ fn main() {
     App::new()
         .add_plugins((DefaultPlugins, RamagePlugin::default().tags("ui/tags.jsonc")))
         .add_systems(Startup, setup)
-        .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
         .run();
 }
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    commands.spawn(RichText::literal(
-        "The [term=iron_price]iron[/term] price rises by [b][gold]+18%[/gold][/b].",
-    ));
+    commands.spawn_scene(bsn! {
+        Node { padding: UiRect::all(px(24)) }
+        Children [
+            RichText::literal(
+                "The [term=iron_price]iron[/term] price rises by [b][gold]+18%[/gold][/b]."
+            )
+            TextFont { font_size: FontSize::Px(24.0) }
+            on(|event: On<TagHovered>| info!("hovered {}", event.name))
+        ]
+    });
 }
 ```
 
@@ -128,7 +134,7 @@ The guide is the documentation of [`ramage-bevy`](crates/ramage-bevy/README.md),
 - [Markup](crates/ramage-bevy/README.md#markup): the tag syntax, shared with Yarn Spinner;
 - [Declaring tags](crates/ramage-bevy/README.md#declaring-tags): the tag sheet, fonts and icons in JSONC, with editor support;
 - [Assets and loaders](crates/ramage-bevy/README.md#assets-and-loaders), and switching themes while the game runs;
-- [Texts](crates/ramage-bevy/README.md#texts): `RichText`, arguments, progressive reveal;
+- [Texts](crates/ramage-bevy/README.md#texts): `RichText`, arguments, progressive reveal, [texts in `bsn!` scenes](crates/ramage-bevy/README.md#texts-in-scenes);
 - [Behaviors](crates/ramage-bevy/README.md#behaviors): tags whose effect is written in Rust;
 - [Hover, clicks and tooltips](crates/ramage-bevy/README.md#hover-clicks-and-tooltips), hover and visited styles;
 - [Fluent](crates/ramage-bevy/README.md#fluent), [another localization engine](crates/ramage-bevy/README.md#writing-a-localization-adapter) and [Yarn Spinner](crates/ramage-yarn/README.md);

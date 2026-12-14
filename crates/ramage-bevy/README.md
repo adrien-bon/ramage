@@ -2,7 +2,7 @@
 
 Data-driven rich text for Bevy UI, the main crate of [ramage](https://github.com/adrien-bon/ramage).
 
-Add [`RamagePlugin`], then spawn [`RichText`] entities. A JSONC tag sheet declares what each tag does: style, hoverable or clickable term, inline icon, or custom behavior written in Rust. Fonts and icons are declared in two more JSONC files. All three are Bevy assets, reloaded when they change on disk (with Bevy's `file_watcher` feature).
+Add [`RamagePlugin`], then spawn [`RichText`] entities, in scenes written with `bsn!`. A JSONC tag sheet declares what each tag does: style, hoverable or clickable term, inline icon, or custom behavior written in Rust. Fonts and icons are declared in two more JSONC files. All three are Bevy assets, reloaded when they change on disk (with Bevy's `file_watcher` feature).
 
 ```rust,no_run
 use bevy::prelude::*;
@@ -18,9 +18,11 @@ App::new()
     ))
     .add_systems(Startup, |mut commands: Commands| {
         commands.spawn(Camera2d);
-        commands.spawn(RichText::literal("The [term=iron_price]iron[/term] price rises"));
+        commands.spawn_scene(bsn! {
+            RichText::literal("The [term=iron_price]iron[/term] price rises")
+            on(|event: On<TagHovered>| info!("hovered {}", event.name))
+        });
     })
-    .add_observer(|event: On<TagHovered>| info!("hovered {}", event.name))
     .run();
 ```
 
@@ -192,14 +194,51 @@ A [`RichText`] component holds the source of a text; ramage composes it into tex
 | Constructor | Source |
 | --- | --- |
 | `RichText::literal("The [b]iron[/b] price")` | Markup |
-| `RichText::literal_with("Welcome, [b]{name}[/b]!", Args::new().with("name", player))` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
+| `RichText::literal("Welcome, [b]{name}[/b]!").with("name", player)` | Markup with `{name}` placeholders; arguments are escaped, so they cannot inject tags |
 | `RichText::plain("[not a tag]")` | Text shown as written, brackets included (a player name, for instance) |
-| `RichText::key_with("iron-price", Args::new().with("pct", 18))` | A localized string (see [Fluent](#fluent)) |
+| `RichText::key("iron-price").with("pct", 18)` | A localized string (see [Fluent](#fluent)) |
 | `RichText::attributed(marked)` | A [`MarkedText`] already parsed |
 
-`RichText::literal` and `RichText::key` take no argument. `args_mut()` changes the arguments in place (it is `None` for plain and attributed texts); setting the same source again composes nothing.
+Arguments are added one by one with `.with(name, value)`; plain and attributed texts have none, and ignore them with a warning. `args_mut()` changes the arguments in place (it is `None` for plain and attributed texts); setting the same source again composes nothing.
 
 [`Reveal`] adds a typewriter effect to a [`RichText`]: pauses on `[pause=0.5/]` (a `{ "span": { "behavior": "pause" } }` tag), `skip()`, then [`RevealFinished`]. When it reaches a self-closing `span` tag (`[sound=chime/]` with `"sound": { "span": {} }`, pauses included), it triggers [`RevealReachedTag`] (with `tag`, `value`, `properties` and `position`, named like [`TagInfo`]'s fields), to play a sound or start an animation at that point of the line; after `skip()`, the tags not reached yet are announced in order before [`RevealFinished`].
+
+### Texts in scenes
+
+Texts are spawned in scenes written with `bsn!`, like the rest of a Bevy UI; [`RichText`] and [`Reveal`] are written with their constructors, or as is for their defaults (an empty text, [`Reveal::DEFAULT_SPEED`]):
+
+```rust,no_run
+use bevy::prelude::*;
+use ramage_bevy::prelude::*;
+
+/// A line of the board: the style is shared, the text is given.
+fn body() -> impl Scene {
+    bsn! { TextFont { font_size: FontSize::Px(22.0) } }
+}
+
+fn setup(mut commands: Commands) {
+    let gold = 42;
+    commands.spawn_scene(bsn! {
+        Node { flex_direction: FlexDirection::Column, row_gap: px(12) }
+        Children [
+            RichText::key("hud-purse").with("gold", gold) @body()
+            --
+            RichText::literal("Well…[pause=0.8/] the [b]iron[/b] price rises.")
+            @body()
+            Reveal { speed: 45.0 }
+            on(|finished: On<RevealFinished>| info!("{} is shown", finished.entity))
+        ]
+    });
+}
+```
+
+- Scenes compose: `@body()` includes a scene, and what follows patches it (`TextFont { font_size: … }` after it replaces only the size).
+- `on(…)` observes the events of that text: [`TagHovered`], [`TagUnhovered`], [`TagClicked`], [`RevealReachedTag`], [`RevealFinished`]. Observers that serve every text stay on the `App`.
+- Values in `bsn!` are not converted: write `FontSize::Px(22.0)`, and compute arithmetic (`size * 0.7`) in a variable before the scene, or in `{ }`.
+- The spans of a text are children of its entity: give a [`RichText`] entity no `Children` of its own, and put it inside a `Node` instead.
+- A scene spawned with `spawn_scene` is composed on the next `PostUpdate`; one queued with `queue_spawn_scene` is applied once resolved, a frame later, and composed on that frame.
+
+[`RichText`] is an ordinary component: `commands.spawn(RichText::literal("…"))` works too, and so do `insert` and `Single<&mut RichText>` to change a text later.
 
 ## Behaviors
 
@@ -263,11 +302,28 @@ ramage draws no tooltip itself: observe the events and show your own node, holdi
 use bevy::prelude::*;
 use ramage_bevy::prelude::*;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Tooltip;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct TooltipText;
+
+/// The tooltip, hidden until a term is hovered.
+fn tooltip() -> impl Scene {
+    bsn! {
+        Tooltip
+        Node { position_type: PositionType::Absolute, padding: UiRect::all(px(10)) }
+        BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97))
+        Visibility::Hidden
+        GlobalZIndex(10)
+        Pickable::IGNORE
+        Children [
+            TooltipText
+            RichText
+            Pickable::IGNORE
+        ]
+    }
+}
 
 fn show_tooltip(
     event: On<TagHovered>,
@@ -345,7 +401,7 @@ App::new()
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"))
     .add_systems(Startup, |mut commands: Commands| {
-        commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
+        commands.spawn_scene(bsn! { RichText::key("iron-price").with("pct", 18) });
     })
     .run();
 ```

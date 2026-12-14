@@ -8,6 +8,22 @@ the workspace share the same version.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the arguments of a text are given with the builder `RichText::with(name,
+  value)`, chained after `RichText::literal` or `RichText::key`:
+  `RichText::key("greeting").with("name", name).with("gold", 42)`. `RichText::literal_with`
+  and `RichText::key_with` are removed. On plain and attributed texts, which have no
+  arguments, `with` logs a warning and does nothing.
+- The guide, the getting started and every example spawn their interface with `bsn!` scenes.
+
+### Added
+
+- `RichText` and `Reveal` implement `Default` (an empty literal text; a reveal at the new
+  `Reveal::DEFAULT_SPEED`, 30 units per second), also reflected: both can be written in
+  `bsn!`, with their constructors (`RichText::literal("…")`, `Reveal::per_second(25.0)`),
+  as is, or patched (`Reveal { speed: 45.0 }`).
+
 ## v0.1.0
 
 ### Added

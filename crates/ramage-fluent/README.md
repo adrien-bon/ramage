@@ -17,11 +17,11 @@ App::new()
     ))
     .insert_resource(Locale::new("fr").with_fallback("en"))
     .add_systems(Startup, |mut commands: Commands| {
-        commands.spawn(RichText::key_with("iron-price", Args::new().with("pct", 18)));
+        commands.spawn_scene(bsn! { RichText::key("iron-price").with("pct", 18) });
     });
 ```
 
-`RichText::key` takes no argument; `RichText::key_with` takes [`Args`], which `args_mut()` changes in place later on.
+`RichText::key` gives the key; `.with(name, value)` adds each argument, which `args_mut()` changes in place later on.
 
 Markup goes through Fluent untouched: `{ }` belongs to Fluent, `[ ]` to ramage. String arguments are escaped first, so a player named `[b]Ada[/b]` is shown as written.
 
