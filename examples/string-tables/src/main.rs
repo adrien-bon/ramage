@@ -42,41 +42,42 @@ fn main() {
         .run();
 }
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct LanguageLabel;
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    let font = || TextFont::from_font_size(24.0);
-    commands
-        .spawn(Node {
+    commands.spawn_scene(bsn! {
+        Node {
             flex_direction: FlexDirection::Column,
             row_gap: px(16),
             padding: UiRect::all(px(32)),
             width: px(760),
-            ..default()
-        })
-        .with_children(|parent| {
-            parent.spawn((LanguageLabel, RichText::literal(""), font()));
+        }
+        Children [
+            LanguageLabel RichText @body()
+            --
             // A key and its arguments; the string comes from the active language's table.
-            parent.spawn((
-                RichText::key_with("iron-price", Args::new().with("pct", 18)),
-                font(),
-            ));
+            RichText::key("iron-price").with("pct", 18) @body()
+            --
             // String arguments are escaped: the brackets of this name are shown as is.
-            parent.spawn((
-                RichText::key_with("greeting", Args::new().with("name", "[b]Mallory[/b]")),
-                font(),
-            ));
-            parent.spawn((RichText::key("menu-quit"), font()));
+            RichText::key("greeting").with("name", "[b]Mallory[/b]") @body()
+            --
+            RichText::key("menu-quit") @body()
+            --
             // A key no table has: the key itself is shown (and a warning logged once).
-            parent.spawn((RichText::key("missing-key"), font()));
-            parent.spawn((
-                RichText::literal("[small][b]L[/b]: next language[/small]"),
-                font(),
-                TextColor(Color::srgb(0.6, 0.6, 0.6)),
-            ));
-        });
+            RichText::key("missing-key") @body()
+            --
+            RichText::literal("[small][b]L[/b]: next language[/small]")
+            @body()
+            TextColor(Color::srgb(0.6, 0.6, 0.6))
+        ]
+    });
+}
+
+/// The style of every line.
+fn body() -> impl Scene {
+    bsn! { TextFont { font_size: FontSize::Px(24.0) } }
 }
 
 fn switch_language(keys: Res<ButtonInput<KeyCode>>, mut locale: ResMut<Locale>) {

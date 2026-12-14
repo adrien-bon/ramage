@@ -22,7 +22,6 @@ use bevy::{
     picking::hover::HoverMap,
     platform::collections::HashMap,
     prelude::*,
-    scene::bsn,
     ui::RelativeCursorPosition,
 };
 use bevy_nested_tooltips::{
@@ -199,86 +198,88 @@ fn setup(mut commands: Commands, assets: Res<AssetServer>) {
         bold: assets.load("shared://fonts/DejaVuSans-Bold.ttf"),
     });
     commands.spawn(Camera2d);
-    let paragraph = |text: &str| (RichText::literal(text), TextFont::from_font_size(22.0));
-    commands
-        .spawn(Node {
+    commands.spawn_scene(bsn! {
+        Node {
             column_gap: px(28),
             padding: UiRect::all(px(28)),
-            ..default()
-        })
-        .with_children(|parent| {
-            parent
-                .spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(16),
-                    width: px(640),
-                    ..default()
-                })
-                .with_children(|column| {
-                    column.spawn((
-                        RichText::literal("[b]Nested tooltips[/b]"),
-                        TextFont::from_font_size(28.0),
-                    ));
-                    column.spawn(paragraph(
-                        "The [icon=iron/] [tip=iron]iron[/tip] price keeps rising: the army buys \
-                         everything, and the [tip=roads]northern roads[/tip] are not safe \
-                         anymore.",
-                    ));
-                    column.spawn(paragraph(
-                        "The [tip=guild][b]smiths' guild[/b][/tip] blames the war. Check the \
-                         [hl=market]market board[/hl] and your [icon=gold/] [hl=purse]purse[/hl] \
-                         before you buy.",
-                    ));
-                    column.spawn((
-                        RichText::literal(
-                            "[small]Hover an [u]underlined[/u] term: its tooltip has terms too. \
-                             A tooltip closes when the pointer leaves it and its nested \
-                             tooltips: middle click it to lock it, then explore its terms, or \
-                             drag it. Hovering a \
-                             [gold]gold[/gold] word highlights a panel.[/small]",
-                        ),
-                        TextFont::from_font_size(22.0),
-                        TextColor(Color::srgb(0.65, 0.65, 0.65)),
-                    ));
-                });
-            parent
-                .spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(20),
-                    width: px(300),
-                    ..default()
-                })
-                .with_children(|column| {
-                    panel(
-                        column,
-                        "market",
-                        "[b]Market board[/b]\n[icon=iron/] Iron [red]+18%[/red]\n[icon=wheat/] Wheat \
-                         [green]-3%[/green]",
-                    );
-                    panel(
-                        column,
-                        "purse",
-                        "[b]Purse[/b]\n[icon=gold/] [gold]42[/gold] gold\n[small]Guild dues: \
-                         [red]-5[/red] a week[/small]",
-                    );
-                });
-        });
+        }
+        Children [
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(16),
+                width: px(640),
+            }
+            Children [
+                RichText::literal("[b]Nested tooltips[/b]")
+                TextFont { font_size: FontSize::Px(28.0) }
+                --
+                @paragraph(
+                    "The [icon=iron/] [tip=iron]iron[/tip] price keeps rising: the army buys \
+                     everything, and the [tip=roads]northern roads[/tip] are not safe \
+                     anymore."
+                )
+                --
+                @paragraph(
+                    "The [tip=guild][b]smiths' guild[/b][/tip] blames the war. Check the \
+                     [hl=market]market board[/hl] and your [icon=gold/] [hl=purse]purse[/hl] \
+                     before you buy."
+                )
+                --
+                @paragraph(
+                    "[small]Hover an [u]underlined[/u] term: its tooltip has terms too. \
+                     A tooltip closes when the pointer leaves it and its nested \
+                     tooltips: middle click it to lock it, then explore its terms, or \
+                     drag it. Hovering a [gold]gold[/gold] word highlights a panel.[/small]"
+                )
+                TextColor(Color::srgb(0.65, 0.65, 0.65))
+            ]
+            --
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(20),
+                width: px(300),
+            }
+            Children [
+                @panel(
+                    "market",
+                    "[b]Market board[/b]\n[icon=iron/] Iron [red]+18%[/red]\n[icon=wheat/] Wheat \
+                     [green]-3%[/green]"
+                )
+                --
+                @panel(
+                    "purse",
+                    "[b]Purse[/b]\n[icon=gold/] [gold]42[/gold] gold\n[small]Guild dues: \
+                     [red]-5[/red] a week[/small]"
+                )
+            ]
+        ]
+    });
+}
+
+/// A paragraph of the left column.
+fn paragraph(text: &'static str) -> impl Scene {
+    bsn! {
+        RichText::literal(text)
+        TextFont { font_size: FontSize::Px(22.0) }
+    }
 }
 
 /// A panel that tooltips may highlight, by `key`.
-fn panel(parent: &mut ChildSpawnerCommands, key: &str, text: &str) {
-    parent
-        .spawn((
-            Node {
-                padding: UiRect::all(px(14)),
-                border: UiRect::all(px(2)),
-                ..default()
-            },
-            BackgroundColor(PANEL),
-            BorderColor::all(PANEL_BORDER),
-            TooltipHighlight(vec![key.to_owned()]),
-        ))
-        .with_child((RichText::literal(text), TextFont::from_font_size(20.0)));
+fn panel(key: &'static str, text: &'static str) -> impl Scene {
+    bsn! {
+        Node {
+            padding: UiRect::all(px(14)),
+            border: UiRect::all(px(2)),
+        }
+        BackgroundColor(PANEL)
+        BorderColor::all(PANEL_BORDER)
+        // `TooltipHighlight` is not `Clone`: built by a template.
+        template(move |_| Ok(TooltipHighlight(vec![key.to_owned()])))
+        Children [
+            RichText::literal(text)
+            TextFont { font_size: FontSize::Px(20.0) }
+        ]
+    }
 }
 
 /// `bevy_nested_tooltips` is headless: the look of a tooltip is set when it spawns.

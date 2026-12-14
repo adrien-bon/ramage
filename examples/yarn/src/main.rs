@@ -71,78 +71,66 @@ fn main() {
         .run();
 }
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Stock(u32);
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Tooltip;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct TooltipText;
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    let font = || TextFont::from_font_size(22.0);
-    commands
-        .spawn((
-            Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: px(12),
-                margin: UiRect::all(px(24)),
-                padding: UiRect::all(px(18)),
-                width: px(760),
-                ..default()
-            },
-            BackgroundColor(Color::srgb(0.11, 0.11, 0.14)),
-        ))
-        .with_children(|board| {
-            board.spawn((RichText::key("hud-title"), TextFont::from_font_size(28.0)));
-            board.spawn((
-                RichText::key_with("hud-purse", Args::new().with("gold", 42)),
-                font(),
-            ));
-            board.spawn((
-                RichText::key_with("iron-price", Args::new().with("pct", 18)),
-                font(),
-            ));
-            board.spawn((
-                RichText::key_with(
-                    "iron-price-breakdown",
-                    Args::new().with("military", 12).with("roads", 6),
-                ),
-                font(),
-            ));
-            board.spawn((
-                Stock(3),
-                RichText::key_with("stock", Args::new().with("count", 3)),
-                font(),
-            ));
-            board.spawn((
-                RichText::key("hud-help"),
-                font(),
-                TextColor(Color::srgb(0.6, 0.6, 0.6)),
-            ));
-        });
-    commands
-        .spawn((
-            Tooltip,
-            Node {
-                position_type: PositionType::Absolute,
-                padding: UiRect::all(px(10)),
-                max_width: px(380),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97)),
-            Visibility::Hidden,
-            GlobalZIndex(10),
-            Pickable::IGNORE,
-        ))
-        .with_child((
-            TooltipText,
-            RichText::key("tooltip-iron_price"),
-            TextFont::from_font_size(18.0),
-            Pickable::IGNORE,
-        ));
+    commands.spawn_scene(bsn! {
+        Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(12),
+            margin: UiRect::all(px(24)),
+            padding: UiRect::all(px(18)),
+            width: px(760),
+        }
+        BackgroundColor(Color::srgb(0.11, 0.11, 0.14))
+        Children [
+            RichText::key("hud-title")
+            TextFont { font_size: FontSize::Px(28.0) }
+            --
+            RichText::key("hud-purse").with("gold", 42) @body()
+            --
+            RichText::key("iron-price").with("pct", 18) @body()
+            --
+            RichText::key("iron-price-breakdown").with("military", 12).with("roads", 6) @body()
+            --
+            Stock(3) RichText::key("stock").with("count", 3) @body()
+            --
+            RichText::key("hud-help")
+            @body()
+            TextColor(Color::srgb(0.6, 0.6, 0.6))
+        ]
+    });
+    commands.spawn_scene(bsn! {
+        Tooltip
+        Node {
+            position_type: PositionType::Absolute,
+            padding: UiRect::all(px(10)),
+            max_width: px(380),
+        }
+        BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97))
+        Visibility::Hidden
+        GlobalZIndex(10)
+        Pickable::IGNORE
+        Children [
+            TooltipText
+            RichText::key("tooltip-iron_price")
+            TextFont { font_size: FontSize::Px(18.0) }
+            Pickable::IGNORE
+        ]
+    });
+}
+
+/// The style of the board's lines.
+fn body() -> impl Scene {
+    bsn! { TextFont { font_size: FontSize::Px(22.0) } }
 }
 
 fn spawn_runner(mut commands: Commands, project: Res<YarnProject>) {

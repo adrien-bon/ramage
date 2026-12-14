@@ -107,49 +107,45 @@ impl Plugin for DialoguePlugin {
 }
 
 fn spawn_view(mut commands: Commands, style: Res<DialogueStyle>) {
-    let font = TextFont::from_font_size(style.font_size);
+    let (size, hint_size, speed) = (style.font_size, style.font_size * 0.7, style.reveal_speed);
+    let (name_color, background) = (style.name_color, style.background);
     let name = commands
-        .spawn((
-            RichText::literal(""),
-            font.clone(),
-            TextColor(style.name_color),
-            Pickable::IGNORE,
-        ))
+        .spawn_scene(bsn! {
+            RichText
+            TextFont { font_size: FontSize::Px(size) }
+            TextColor(name_color)
+            Pickable::IGNORE
+        })
         .id();
     let line = commands
-        .spawn((
-            RichText::literal(""),
-            font.clone(),
-            Reveal::per_second(style.reveal_speed),
-            Node {
-                width: percent(100),
-                ..default()
-            },
-        ))
+        .spawn_scene(bsn! {
+            RichText
+            TextFont { font_size: FontSize::Px(size) }
+            Reveal { speed: speed }
+            Node { width: percent(100) }
+        })
         .id();
     let options = commands
-        .spawn(Node {
-            flex_direction: FlexDirection::Column,
-            row_gap: px(4),
-            ..default()
+        .spawn_scene(bsn! {
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(4),
+            }
         })
         .id();
     let hint = commands
-        .spawn((
+        .spawn_scene(bsn! {
             // Rich texts use the font set, which has the glyph (Bevy's default font does not).
-            RichText::literal("▼"),
-            TextFont::from_font_size(style.font_size * 0.7),
-            TextColor(style.name_color),
-            Node {
-                align_self: AlignSelf::End,
-                ..default()
-            },
-            Visibility::Hidden,
-            Pickable::IGNORE,
-        ))
+            RichText::literal("▼")
+            TextFont { font_size: FontSize::Px(hint_size) }
+            TextColor(name_color)
+            Node { align_self: AlignSelf::End }
+            Visibility::Hidden
+            Pickable::IGNORE
+        })
         .id();
     let root = commands
-        .spawn((
+        .spawn_scene(bsn! {
             Node {
                 position_type: PositionType::Absolute,
                 left: px(24),
@@ -160,14 +156,13 @@ fn spawn_view(mut commands: Commands, style: Res<DialogueStyle>) {
                 row_gap: px(10),
                 flex_direction: FlexDirection::Column,
                 border_radius: BorderRadius::all(px(8)),
-                ..default()
-            },
-            BackgroundColor(style.background),
-            Visibility::Hidden,
-            GlobalZIndex(5),
-        ))
+            }
+            BackgroundColor(background)
+            Visibility::Hidden
+            GlobalZIndex(5)
+            on(click_box)
+        })
         .add_children(&[name, line, options, hint])
-        .observe(click_box)
         .id();
     commands.insert_resource(DialogueView {
         root,
@@ -234,6 +229,7 @@ fn present_options(
             .collect(),
     );
     commands.entity(view.options).despawn_children();
+    let (parent, size, name_color) = (view.options, style.font_size, style.name_color);
     for (index, option) in present.options.iter().enumerate() {
         let (_, marked) = convert_line(&option.line);
         let color = if option.is_available {
@@ -241,33 +237,33 @@ fn present_options(
         } else {
             style.option_unavailable
         };
-        let font = TextFont::from_font_size(style.font_size);
-        commands
-            .spawn((
-                DialogueOptionButton {
-                    id: option.id,
-                    available: option.is_available,
-                },
-                Node {
-                    column_gap: px(8),
-                    padding: UiRect::axes(px(8), px(2)),
-                    ..default()
-                },
-                BackgroundColor(Color::NONE),
-                ChildOf(view.options),
-                children![
-                    (
-                        RichText::literal(format!("{}.", index + 1)),
-                        font.clone(),
-                        TextColor(style.name_color),
-                        Pickable::IGNORE,
-                    ),
-                    (RichText::attributed(marked), font, TextColor(color)),
-                ],
-            ))
-            .observe(click_option)
-            .observe(hover_option)
-            .observe(unhover_option);
+        let button = DialogueOptionButton {
+            id: option.id,
+            available: option.is_available,
+        };
+        let number = format!("{}.", index + 1);
+        commands.spawn_scene(bsn! {
+            button
+            Node {
+                column_gap: px(8),
+                padding: UiRect::axes(px(8), px(2)),
+            }
+            BackgroundColor(Color::NONE)
+            ChildOf(parent)
+            on(click_option)
+            on(hover_option)
+            on(unhover_option)
+            Children [
+                RichText::literal(number)
+                TextFont { font_size: FontSize::Px(size) }
+                TextColor(name_color)
+                Pickable::IGNORE
+                --
+                RichText::attributed(marked)
+                TextFont { font_size: FontSize::Px(size) }
+                TextColor(color)
+            ]
+        });
     }
 }
 

@@ -15,6 +15,9 @@ example registers that folder as the `shared` asset source, and its `ui/fonts.js
 Bevy's `file_watcher` feature is on: edit an asset while an example runs and the texts
 follow, without recompiling.
 
+Every example builds its interface with `bsn!` scenes (`commands.spawn_scene`), the way the
+[guide](../crates/ramage-bevy/README.md#texts-in-scenes) recommends.
+
 `just check-assets` validates the assets of every example with `ramage check`.
 
 Most examples add `showcase::ShowcasePlugin`: it records the animations of the main README

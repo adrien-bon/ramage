@@ -14,7 +14,6 @@ use bevy::{
     asset::{AssetPlugin, io::AssetSourceBuilder},
     ecs::change_detection::Tick,
     prelude::*,
-    scene::bsn,
     text::{ComputedTextBlock, PositionedGlyph, TextLayoutInfo},
     ui::UiSystems,
 };
@@ -110,45 +109,53 @@ fn setup(mut commands: Commands) {
                 .into(),
         ),
     ];
-    commands
-        .spawn(Node {
+    let sections: Vec<_> = sections
+        .into_iter()
+        .map(|(title, text)| section(title, text))
+        .collect();
+    commands.spawn_scene(bsn! {
+        Node {
             flex_direction: FlexDirection::Column,
             row_gap: px(8),
             padding: UiRect::all(px(24)),
             // A definite width: Bevy 0.20.1 can measure a text one line short when its
             // container only has a `max_width`.
             width: px(820),
-            ..default()
-        })
-        .with_children(|parent| {
-            parent.spawn((
-                RichText::literal("[b]ramage[/b]: rich text from data"),
-                TextFont::from_font_size(30.0),
-            ));
-            for (title, text) in sections {
-                parent.spawn((
-                    RichText::literal(format!("[small][gold]{}[/gold][/small]", escape(title))),
-                    TextFont::from_font_size(20.0),
-                    Node {
-                        margin: UiRect::top(px(6)),
-                        ..default()
-                    },
-                ));
-                parent.spawn((RichText::literal(text), TextFont::from_font_size(22.0)));
-            }
-            parent.spawn((
-                RichText::literal(
-                    "[small]Edit [u]assets/ui/tags.jsonc[/u] (colors) or \
-                     [u]assets/ui/tags_base.jsonc[/u] (styles) while this runs.[/small]",
-                ),
-                TextFont::from_font_size(22.0),
-                TextColor(Color::srgb(0.6, 0.6, 0.6)),
-                Node {
-                    margin: UiRect::top(px(10)),
-                    ..default()
-                },
-            ));
-        });
+        }
+        Children [
+            RichText::literal("[b]ramage[/b]: rich text from data")
+            TextFont { font_size: FontSize::Px(30.0) }
+            --
+            {sections}
+            --
+            RichText::literal(
+                "[small]Edit [u]assets/ui/tags.jsonc[/u] (colors) or \
+                 [u]assets/ui/tags_base.jsonc[/u] (styles) while this runs.[/small]"
+            )
+            TextFont { font_size: FontSize::Px(22.0) }
+            TextColor(Color::srgb(0.6, 0.6, 0.6))
+            Node { margin: UiRect::top(px(10)) }
+        ]
+    });
+}
+
+/// A section: its title, then its text.
+fn section(title: &str, text: String) -> impl Scene {
+    let title = format!("[small][gold]{}[/gold][/small]", escape(title));
+    bsn! {
+        Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(8),
+            margin: UiRect::top(px(6)),
+        }
+        Children [
+            RichText::literal(title)
+            TextFont { font_size: FontSize::Px(20.0) }
+            --
+            RichText::literal(text)
+            TextFont { font_size: FontSize::Px(22.0) }
+        ]
+    }
 }
 
 /// `[pulse]`: the span's alpha oscillates. Changing a color does not lay the text out again.

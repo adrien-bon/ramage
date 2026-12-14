@@ -49,83 +49,69 @@ fn main() {
         .run();
 }
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Stock(u32);
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Tooltip;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct TooltipText;
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    let font = || TextFont::from_font_size(24.0);
-    commands
-        .spawn(Node {
+    commands.spawn_scene(bsn! {
+        Node {
             flex_direction: FlexDirection::Column,
             row_gap: px(16),
             padding: UiRect::all(px(32)),
             width: px(780),
-            ..default()
-        })
-        .with_children(|parent| {
+        }
+        Children [
             // `{ $name }` is a player's name: escaped, its brackets are shown as written.
-            parent.spawn((
-                RichText::key_with(
-                    "greeting",
-                    Args::new().with("name", "[b]Mallory[/b]").with("gold", 42),
-                ),
-                font(),
-            ));
-            parent.spawn((
-                RichText::key_with("iron-price", Args::new().with("pct", 18)),
-                font(),
-            ));
-            parent.spawn((
-                RichText::key_with(
-                    "iron-price-breakdown",
-                    Args::new().with("military", 12).with("roads", 6),
-                ),
-                font(),
-            ));
+            RichText::key("greeting").with("name", "[b]Mallory[/b]").with("gold", 42) @body()
+            --
+            RichText::key("iron-price").with("pct", 18) @body()
+            --
+            RichText::key("iron-price-breakdown").with("military", 12).with("roads", 6) @body()
+            --
             // A message attribute: `iron-price-breakdown.tooltip`.
-            parent.spawn((RichText::key("iron-price-breakdown.tooltip"), font()));
+            RichText::key("iron-price-breakdown.tooltip") @body()
+            --
             // Plural rules: `[one]` / `[other]` in the `.ftl` (in French, 0 is singular).
-            parent.spawn((
-                Stock(1),
-                RichText::key_with("stock", Args::new().with("count", 1)),
-                font(),
-            ));
-            parent.spawn((
-                RichText::literal(
-                    "[small][b]L[/b]: language   [b]↑[/b] [b]↓[/b]: crates   hover the \
-                     underlined terms[/small]",
-                ),
-                font(),
-                TextColor(Color::srgb(0.6, 0.6, 0.6)),
-            ));
-        });
-    commands
-        .spawn((
-            Tooltip,
-            Node {
-                position_type: PositionType::Absolute,
-                padding: UiRect::all(px(10)),
-                max_width: px(380),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97)),
-            Visibility::Hidden,
-            GlobalZIndex(10),
-            Pickable::IGNORE,
-        ))
-        .with_child((
-            TooltipText,
-            RichText::key("tooltip-iron_price"),
-            TextFont::from_font_size(18.0),
-            Pickable::IGNORE,
-        ));
+            Stock(1) RichText::key("stock").with("count", 1) @body()
+            --
+            RichText::literal(
+                "[small][b]L[/b]: language   [b]↑[/b] [b]↓[/b]: crates   hover the \
+                 underlined terms[/small]"
+            )
+            @body()
+            TextColor(Color::srgb(0.6, 0.6, 0.6))
+        ]
+    });
+    commands.spawn_scene(bsn! {
+        Tooltip
+        Node {
+            position_type: PositionType::Absolute,
+            padding: UiRect::all(px(10)),
+            max_width: px(380),
+        }
+        BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97))
+        Visibility::Hidden
+        GlobalZIndex(10)
+        Pickable::IGNORE
+        Children [
+            TooltipText
+            RichText::key("tooltip-iron_price")
+            TextFont { font_size: FontSize::Px(18.0) }
+            Pickable::IGNORE
+        ]
+    });
+}
+
+/// The style of every line.
+fn body() -> impl Scene {
+    bsn! { TextFont { font_size: FontSize::Px(24.0) } }
 }
 
 fn switch_language(keys: Res<ButtonInput<KeyCode>>, mut locale: ResMut<Locale>) {

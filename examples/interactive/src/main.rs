@@ -64,16 +64,16 @@ fn tooltip_text(term: &str) -> Option<&'static str> {
     })
 }
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Tooltip;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct TooltipText;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct LogText;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Status;
 
 #[derive(Resource, Default)]
@@ -81,92 +81,88 @@ struct EventLog(Vec<String>);
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    let paragraph = |text: &str| (RichText::literal(text), TextFont::from_font_size(22.0));
-    commands
-        .spawn(Node {
+    commands.spawn_scene(bsn! {
+        Node {
             width: percent(100),
             column_gap: px(24),
             padding: UiRect::all(px(28)),
-            ..default()
-        })
-        .with_children(|parent| {
-            parent
-                .spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(16),
-                    width: px(620),
-                    ..default()
-                })
-                .with_children(|column| {
-                    column.spawn((
-                        RichText::literal("[b]Hover the terms, click the links[/b]"),
-                        TextFont::from_font_size(28.0),
-                    ));
-                    column.spawn(paragraph(
-                        "The [icon=iron/] [term=iron_price]iron[/term] price keeps rising: \
-                         the army buys everything, and the [term=road_danger]roads[/term] \
-                         are not safe anymore.",
-                    ));
-                    column.spawn(paragraph(
-                        "A term can hold an icon: [term=wheat][icon=wheat/] wheat[/term] \
-                         (hover the icon too). A long term wraps over two lines and keeps \
-                         one tooltip: [term=road_danger]the roads leading north to the \
-                         mountain mines[/term].",
-                    ));
-                    column.spawn(paragraph(
-                        "Links: [link=ledger]open the ledger[/link] or \
-                         [link=map]look at the map[/link].",
-                    ));
-                    column.spawn((
-                        Status,
-                        RichText::literal("[small]No link clicked yet.[/small]"),
-                        TextFont::from_font_size(22.0),
-                        TextColor(Color::srgb(0.7, 0.7, 0.7)),
-                    ));
-                });
-            parent
-                .spawn((
-                    Node {
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(8),
-                        padding: UiRect::all(px(12)),
-                        width: px(440),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgb(0.1, 0.1, 0.13)),
-                ))
-                .with_children(|log| {
-                    log.spawn((
-                        RichText::literal("[b]Tag events[/b]"),
-                        TextFont::from_font_size(20.0),
-                    ));
-                    log.spawn((
-                        LogText,
-                        RichText::literal(""),
-                        TextFont::from_font_size(16.0),
-                    ));
-                });
-        });
-    commands
-        .spawn((
-            Tooltip,
+        }
+        Children [
             Node {
-                position_type: PositionType::Absolute,
-                padding: UiRect::all(px(10)),
-                max_width: px(360),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97)),
-            Visibility::Hidden,
-            GlobalZIndex(10),
-            Pickable::IGNORE,
-        ))
-        .with_child((
-            TooltipText,
-            RichText::literal(""),
-            TextFont::from_font_size(18.0),
-            Pickable::IGNORE,
-        ));
+                flex_direction: FlexDirection::Column,
+                row_gap: px(16),
+                width: px(620),
+            }
+            Children [
+                RichText::literal("[b]Hover the terms, click the links[/b]")
+                TextFont { font_size: FontSize::Px(28.0) }
+                --
+                @paragraph(
+                    "The [icon=iron/] [term=iron_price]iron[/term] price keeps rising: \
+                     the army buys everything, and the [term=road_danger]roads[/term] \
+                     are not safe anymore."
+                )
+                --
+                @paragraph(
+                    "A term can hold an icon: [term=wheat][icon=wheat/] wheat[/term] \
+                     (hover the icon too). A long term wraps over two lines and keeps \
+                     one tooltip: [term=road_danger]the roads leading north to the \
+                     mountain mines[/term]."
+                )
+                --
+                @paragraph(
+                    "Links: [link=ledger]open the ledger[/link] or \
+                     [link=map]look at the map[/link]."
+                )
+                --
+                Status
+                @paragraph("[small]No link clicked yet.[/small]")
+                TextColor(Color::srgb(0.7, 0.7, 0.7))
+            ]
+            --
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(8),
+                padding: UiRect::all(px(12)),
+                width: px(440),
+            }
+            BackgroundColor(Color::srgb(0.1, 0.1, 0.13))
+            Children [
+                RichText::literal("[b]Tag events[/b]")
+                TextFont { font_size: FontSize::Px(20.0) }
+                --
+                LogText
+                RichText
+                TextFont { font_size: FontSize::Px(16.0) }
+            ]
+        ]
+    });
+    commands.spawn_scene(bsn! {
+        Tooltip
+        Node {
+            position_type: PositionType::Absolute,
+            padding: UiRect::all(px(10)),
+            max_width: px(360),
+        }
+        BackgroundColor(Color::srgba(0.16, 0.16, 0.24, 0.97))
+        Visibility::Hidden
+        GlobalZIndex(10)
+        Pickable::IGNORE
+        Children [
+            TooltipText
+            RichText
+            TextFont { font_size: FontSize::Px(18.0) }
+            Pickable::IGNORE
+        ]
+    });
+}
+
+/// A paragraph of the left column.
+fn paragraph(text: &'static str) -> impl Scene {
+    bsn! {
+        RichText::literal(text)
+        TextFont { font_size: FontSize::Px(22.0) }
+    }
 }
 
 /// Shows a rich tooltip under the hovered term, anchored on the term's rectangles.
@@ -208,10 +204,8 @@ fn links(
     if event.name == "link_click" {
         visited.mark(&event);
         let target = event.value.as_deref().unwrap_or("?");
-        **status = RichText::literal_with(
-            "[small]You clicked the link to [b]{target}[/b].[/small]",
-            Args::new().with("target", target),
-        );
+        **status = RichText::literal("[small]You clicked the link to [b]{target}[/b].[/small]")
+            .with("target", target);
     }
 }
 

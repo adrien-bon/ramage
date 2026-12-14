@@ -39,7 +39,6 @@ fn main() {
         .add_plugins(showcase::ShowcasePlugin)
         .add_systems(Startup, setup)
         .add_systems(Update, (controls, show_status))
-        .add_observer(finished)
         .run();
 }
 
@@ -48,45 +47,42 @@ const STORY: &str = "Well…[pause=0.8/] the [icon=iron/] [term=iron_price]iron[
      [mark]northern roads[/mark] are closed.[pause=0.6/] [icon=wheat/] Wheat is next, \
      they say. [pause=1.0/][b][gold]Buy now.[/gold][/b]";
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Story;
 
-#[derive(Component)]
+#[derive(Component, Default, Clone)]
 struct Status;
 
 /// How many times the reveal finished.
-#[derive(Component, Default)]
+#[derive(Component, Default, Clone)]
 struct Finished(u32);
 
 fn setup(mut commands: Commands) {
     commands.spawn(Camera2d);
-    commands
-        .spawn(Node {
+    commands.spawn_scene(bsn! {
+        Node {
             flex_direction: FlexDirection::Column,
             row_gap: px(20),
             padding: UiRect::all(px(32)),
             width: px(760),
-            ..default()
-        })
-        .with_children(|parent| {
-            parent.spawn((
-                RichText::literal("[b]Typewriter[/b]"),
-                TextFont::from_font_size(28.0),
-            ));
-            parent.spawn((
-                Story,
-                RichText::literal(STORY),
-                TextFont::from_font_size(26.0),
-                Reveal::per_second(25.0),
-                Finished::default(),
-            ));
-            parent.spawn((
-                Status,
-                RichText::literal(""),
-                TextFont::from_font_size(18.0),
-                TextColor(Color::srgb(0.6, 0.6, 0.6)),
-            ));
-        });
+        }
+        Children [
+            RichText::literal("[b]Typewriter[/b]")
+            TextFont { font_size: FontSize::Px(28.0) }
+            --
+            Story
+            RichText::literal(STORY)
+            TextFont { font_size: FontSize::Px(26.0) }
+            Reveal { speed: 25.0 }
+            Finished
+            on(finished)
+            --
+            Status
+            RichText
+            TextFont { font_size: FontSize::Px(18.0) }
+            TextColor(Color::srgb(0.6, 0.6, 0.6))
+        ]
+    });
 }
 
 fn controls(keys: Res<ButtonInput<KeyCode>>, mut reveal: Single<&mut Reveal, With<Story>>) {
